@@ -12,8 +12,15 @@ cd sim && python3 -m harness.noisebench   # local, single ngspice units, minutes
 
 Commit `plan.json` and the harness first; the run refuses otherwise, so a
 record always names the commit that declared its tolerance. It writes a new
-file under `records/` and never edits an old one. Exit status is 0 only if the
-density check passes and every mis-scaled control fails.
+JSON and Markdown pair under `records/`. At least one mis-scaled control is
+required. Each amplitude must be positive, finite, distinct from the others,
+and different from the nominal amplitude of 1. Exit status is 0 only if the
+density check passes and every declared control fails. In the JSON, unbounded
+dB values use the strings `"+inf"` and `"-inf"`. Finite dB values are numbers.
+
+Use `--work DIR` to retain sample files and waveforms. Each invocation prints
+the path to its own scratch directory under `DIR`. By default the bench uses
+a temporary directory and removes it on exit.
 
 ## Method
 

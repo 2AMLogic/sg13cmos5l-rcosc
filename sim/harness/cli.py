@@ -134,7 +134,7 @@ def _select_corners(args: argparse.Namespace, tb) -> list[Corner] | None:
         return None
 
 
-def _allocate_workspace(parent: Path | str, kind: str) -> Path | None:
+def allocate_workspace(parent: Path | str, kind: str) -> Path | None:
     """Create this invocation's exclusive scratch workspace under ``parent``.
 
     ``parent`` is ``--workdir`` (or the experiment's default scratch root);
@@ -328,7 +328,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     # This invocation's own scratch workspace (see the module docstring),
     # allocated before any record is reserved so a failure here leaves
     # nothing behind that looks like evidence.
-    workdir = _allocate_workspace(
+    workdir = allocate_workspace(
         args.workdir or tb.experiment_dir / "_build",
         "sabotage" if args.sabotage else "nowrite" if args.no_write else "run",
     )
@@ -520,7 +520,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
 
     # One exclusive workspace per invocation, with the two grids as children,
     # so concurrent selftests never share a deck.
-    workdir = _allocate_workspace(args.workdir or tb.experiment_dir / "_selftest", "selftest")
+    workdir = allocate_workspace(args.workdir or tb.experiment_dir / "_selftest", "selftest")
     if workdir is None:
         return 1
     if not _freeze_inputs(tb, workdir / FROZEN_DIRNAME):

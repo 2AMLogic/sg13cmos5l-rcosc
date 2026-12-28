@@ -23,11 +23,13 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import datetime, timezone
+from contextlib import nullcontext
 from pathlib import Path
 
 from . import noise
+from .cli import allocate_workspace
 from .pdk import SIM_DIR, find_pdk, pre_osdi_command, sha256_file
+from .report import finalize_bundle, reserve_record_id
 from .runner import _ERROR_RE, ngspice_executable, ngspice_version
 from .toolchain import check, format_drifts
 
@@ -36,6 +38,37 @@ BENCH = SIM_DIR / "noise-bench"
 
 class BenchError(RuntimeError):
     pass
+
+
+def control_scales(validation: dict) -> dict[str, float]:
+    """Make one unambiguous run/record key per declared negative control."""
+    scales = validation.get("control_amplitude_scales")
+    if not isinstance(scales, list) or not scales:
+        raise ValueError("control_amplitude_scales must declare at least one mis-scaled control")
+    controls = {}
+    for scale in scales:
+        # 0 and 1 already have dedicated noise-off and nominal runs.
+        if (type(scale) not in (int, float) or not 0 < scale <= sys.float_info.max
+                or scale == 1):
+            raise ValueError(
+                f"control amplitude must be positive, finite and different from 1: {scale!r}")
+        value = float(scale)
+        key = str(value).removesuffix(".0")
+        if key in controls:
+            raise ValueError(f"duplicate control amplitude: {key}")
+        controls[key] = value
+    return controls
+
+
+def graded_band(ratio: dict, tolerance_db: float) -> dict:
+    """Grade using numeric bounds, then encode unbounded dB values for the record."""
+    def record_db(value: float) -> float | str:
+        return f"{value:+g}" if math.isinf(value) else value
+
+    bounds = ratio["interval_db"]
+    return {**ratio, "grade": noise.grade(bounds, tolerance_db),
+            "error_db": record_db(ratio["error_db"]),
+            "interval_db": [record_db(v) for v in bounds]}
 
 
 class Bench:
@@ -151,7 +184,7 @@ class Bench:
             f"Cl out 0 {val['load_c_f']}",
         ]
 
-    def validate(self, spectra: dict, currents: dict) -> dict:
+    def validate(self, spectra: dict, currents: dict, controls: dict[str, float]) -> dict:
         val = self.plan["validation"]
         vload = self.plan["bias_v"]["vds"] + val["load_r_ohm"] * (currents["nmos"]
                                                                 - currents["pmos"])
@@ -174,8 +207,8 @@ class Bench:
                 f"{key}.samples", [(*spectra["nmos"], seeds[0]), (*spectra["pmos"], seeds[1])],
                 n, dt, wrap, n + wrap + 1)
             entry = {"seeds": seeds, "samples_sha256": digest, "scales": {}}
-            for scale in [1.0, *val["control_amplitude_scales"], 0.0]:
-                name = f"val-{key}-x{scale:g}"
+            for label, scale in {"1": 1.0, **controls, "0": 0.0}.items():
+                name = f"val-{key}-x{label}"
                 out = f"{name}.out"
                 self.run(name, self.deck(name, circuit + self.inject(
                     f"{key}.samples", [("out", "0"), ("out", "vdd")], scale), [
@@ -191,17 +224,18 @@ class Bench:
                     entry["noise_off_rms_v"] = math.sqrt(
                         math.fsum((v - mean) ** 2 for v in trace) / n)
                     continue
-                bands = [noise.band_ratio(trace, dt, freqs, asd, band, val["confidence_z"])
-                         for band in run["bands_hz"]]
-                for b in bands:
-                    b["grade"] = noise.grade(b["interval_db"], val["tolerance_db"])
-                entry["scales"][f"{scale:g}"] = {
+                bands = [graded_band(
+                    noise.band_ratio(trace, dt, freqs, asd, band, val["confidence_z"]),
+                    val["tolerance_db"]) for band in run["bands_hz"]]
+                entry["scales"][label] = {
                     "bands": bands, "grade": noise.combine([b["grade"] for b in bands])}
             result["runs"][key] = entry
-        grades = {s: noise.combine([r["scales"][s]["grade"] for r in result["runs"].values()])
-                  for s in next(iter(result["runs"].values()))["scales"]}
-        result["grade"] = grades.pop("1")
-        result["controls"] = grades
+
+        def grade_scale(label: str) -> str:
+            return noise.combine([r["scales"][label]["grade"] for r in result["runs"].values()])
+
+        result["grade"] = grade_scale("1")
+        result["controls"] = {key: grade_scale(key) for key in controls}
         return result
 
     # ---- 3. ring ---------------------------------------------------------
@@ -286,8 +320,8 @@ def projection(plan: dict, ring: dict) -> dict:
     }
 
 
-def _db(x: float) -> str:
-    return f"{x:+.2f}"
+def _db(x: float | str) -> str:
+    return f"{float(x):+.2f}"
 
 
 def markdown(r: dict) -> str:
@@ -357,8 +391,8 @@ def markdown(r: dict) -> str:
         "model reports it (channel thermal and flicker, plus whatever else the model puts "
         "in the drain), one independent source per device, "
         f"{1 / (2 ** plan['ring']['log2_samples'] * plan['ring']['noise_dt_s']):.3g} Hz to "
-        f"{0.5 / plan['ring']['noise_dt_s']:.3g} Hz. The density check covers only "
-        "1 MHz to 5 GHz.",
+        f"{0.5 / plan['ring']['noise_dt_s']:.3g} Hz. The density check covers the bands "
+        "listed in the validation table above.",
         "- **Stationary at one bias**: the sources do not follow the switching cycle "
         "(cyclostationary modulation is not modelled). Density ratio to the injected "
         "bias at other bias points (amplitude, dB):",
@@ -415,11 +449,34 @@ def _git(*args: str) -> str:
                           text=True, check=True).stdout.strip()
 
 
+def write_record(records: Path, record: dict) -> None:
+    """Stage both complete files, then publish each without replacing an older record."""
+    records.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".pending-", dir=records) as tmp:
+        data = Path(tmp) / f"{record['id']}.json"
+        report = data.with_suffix(".md")
+        data.write_text(json.dumps(record, indent=1, allow_nan=False) + "\n", encoding="utf-8")
+        report.write_text(markdown(record), encoding="utf-8")
+        published = records / data.name
+        published.hardlink_to(data)
+        try:
+            (records / report.name).hardlink_to(report)
+        except BaseException:
+            published.unlink()
+            raise
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--work", type=Path, help="scratch directory (default: temporary)")
+    parser.add_argument("--work", type=Path,
+                        help="parent in which to retain this run's scratch directory")
     args = parser.parse_args(argv)
     plan = json.loads((BENCH / "plan.json").read_text())
+    try:
+        controls = control_scales(plan["validation"])
+    except ValueError as exc:
+        print(f"invalid validation plan: {exc}", file=sys.stderr)
+        return 3
     pdk = find_pdk(SIM_DIR)
     version = ngspice_version()
     drifts = check(pdk.version, version, sys.version.split()[0])
@@ -432,9 +489,6 @@ def main(argv: list[str] | None = None) -> int:
         return 3
 
     sha = _git("rev-parse", "--short", "HEAD")
-    record_id = f"{datetime.now(timezone.utc):%Y%m%d-%H%M%S}-{sha}"
-    keep = BENCH / "corners" / record_id
-    keep.mkdir(parents=True)
     env = {
         "ngspice": version, "pdk": pdk.provenance(), "python": sys.version.split()[0],
         "git": f"{sha} on {_git('rev-parse', '--abbrev-ref', 'HEAD')}",
@@ -442,9 +496,12 @@ def main(argv: list[str] | None = None) -> int:
         "plan_sha256": sha256_file(BENCH / "plan.json"),
         "load_average": os.getloadavg()[0], "cpus": os.cpu_count(),
     }
-    with tempfile.TemporaryDirectory() as tmp:
-        work = args.work.resolve() if args.work else Path(tmp)
-        work.mkdir(parents=True, exist_ok=True)
+    scratch = tempfile.TemporaryDirectory() if args.work is None else nullcontext(args.work)
+    with scratch as parent:
+        work = allocate_workspace(parent, "noise-bench")
+        if work is None:
+            return 3
+        record_id, keep = reserve_record_id(SIM_DIR.parent, BENCH, git={"short": sha})
         bench = Bench(plan, pdk, work, keep)
         bias = plan["bias_v"]
         spectra, currents, ratios = {}, {}, []
@@ -458,21 +515,16 @@ def main(argv: list[str] | None = None) -> int:
                     f"db_{label}": 20 * math.log10(noise.loglog_interp(f2, a2, f)
                                                    / noise.loglog_interp(freqs, asd, f))
                     for label, f in (("10MHz", 1e7), ("1GHz", 1e9))}})
-        validation = bench.validate(spectra, currents)
+        validation = bench.validate(spectra, currents, controls)
         ring = bench.rings(spectra)
         units = bench.units
 
     record = {"id": record_id, "plan": plan, "environment": env, "drain_current_a": currents,
               "bias_ratios": ratios, "validation": validation, "ring": ring,
               "projection": projection(plan, ring), "units": units}
-    records = BENCH / "records"
-    records.mkdir(exist_ok=True)
-    with open(records / f"{record_id}.json", "x") as f:
-        json.dump(record, f, indent=1, allow_nan=False)
-        f.write("\n")
-    with open(records / f"{record_id}.md", "x") as f:
-        f.write(markdown(record))
-    controls_ok = all(g == "fail" for g in validation["controls"].values())
+    write_record(BENCH / "records", record)
+    finalize_bundle(keep)
+    controls_ok = validation["controls"] == dict.fromkeys(controls, "fail")
     print(f"record {record_id}: injection {validation['grade']}, controls "
           f"{validation['controls']}")
     return 0 if validation["grade"] == "pass" and controls_ok else 1
