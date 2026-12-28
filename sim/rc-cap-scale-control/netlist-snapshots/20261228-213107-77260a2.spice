@@ -1,0 +1,15 @@
+* Frozen netlist snapshot for record 20261228-213107-77260a2
+* sha256     : 4114a60a488770b7863c4ef53ecb5069acf67350216ecf9554ed642b785b1c97
+* This is a verbatim copy taken at record time. Do not edit.
+* RC relaxation on an ideal resistor and an ideal hysteretic switch, so the
+* period is proportional to C alone. Control circuit, not the oscillator.
+Vdd vdd 0 {vdd_val}
+R1 vdd nc 100k
+* MINUS is grounded. m={cap_scale} is the factor under test.
+Xc nc 0 cap_cmomi w=30u l=30u mmin=1 mmax=4 m={cap_scale}
+S1 nc 0 nc 0 swrelax
+* Periods are timed at 0.55 V, away from the switch midpoint vt, where the
+* ngspice switch can produce a spurious extra crossing.
+.model swrelax sw vt=0.6 vh=0.2 ron=10k roff=1e12
+* the factor, readable from the measurement block
+Vfac fac 0 {cap_scale}

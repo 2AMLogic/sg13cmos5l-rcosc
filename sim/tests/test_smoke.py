@@ -66,6 +66,18 @@ class Smoke(unittest.TestCase):
                 self.assertNotEqual(result.status, "ok")
                 self.assertIn(f"{family}_no_such_section not found", result.message)
 
+    def test_scale_factor_sets_the_relaxation_period(self):
+        tb = testbench.load(SIM / "rc-cap-scale-control")
+        with tempfile.TemporaryDirectory() as tmp:
+            periods = {
+                name: runner.run_point(
+                    tb, self.pdk, corners.PvtPoint(corners.CORNERS[name], 27.0, 1.2),
+                    Path(tmp)).measurements["period_s"]
+                for name in ("tt", "tt_cap_lo", "tt_cap_hi")
+            }
+        self.assertAlmostEqual(periods["tt_cap_lo"] / periods["tt"], 0.75, delta=0.00375)
+        self.assertAlmostEqual(periods["tt_cap_hi"] / periods["tt"], 1.25, delta=0.00625)
+
 
 if __name__ == "__main__":
     unittest.main()

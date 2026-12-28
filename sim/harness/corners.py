@@ -10,8 +10,11 @@ GENERIC CORE:
   valid evidence matrix on its own).
 
   The PDK's ``cap_*`` sections all load the same nominal MoM model, so
-  switching them models no capacitor spread at all. Capacitor spread has to be
-  an explicit scale factor in the deck (see CLAUDE.md).
+  switching them models no capacitor spread at all. Capacitor spread is an
+  explicit scale factor instead: :attr:`Corner.cap_scale`, emitted as
+  ``.param cap_scale`` and applied by the fragment as ``m={cap_scale}`` on
+  each timing capacitor. ``<mos>_cap_lo`` / ``<mos>_cap_hi`` cross it with the
+  MOS corners (set ``mos_cap``). It is an assumption, not a PDK corner.
 - :class:`Corner`, :class:`PvtPoint`, :func:`build_grid`, :func:`supply_points`,
   :func:`resolve_corners` -- the PVT-grid arithmetic itself (a corner ×
   temperature × supply full factorial, in a stable order).
@@ -41,6 +44,7 @@ as-is). Two ways to extend:
 from __future__ import annotations
 
 import itertools
+import math
 from dataclasses import dataclass, field
 
 # Default PVT axes. A block's own CLAUDE.md / spec should state its PVT
@@ -61,11 +65,20 @@ FAMILIES: tuple[str, ...] = ("mos", "res", "cap")
 @dataclass(frozen=True)
 class Corner:
     """A named process corner: an ordered list of model ``.lib`` sections,
-    one per entry in :data:`FAMILIES`."""
+    one per entry in :data:`FAMILIES`, plus the capacitor scale factor and
+    where that factor comes from."""
 
     name: str
     sections: tuple[str, ...]
     description: str = ""
+    cap_scale: float = 1.0
+    cap_source: str = "nominal PDK model, no spread applied"
+
+    def __post_init__(self) -> None:
+        if not (math.isfinite(self.cap_scale) and self.cap_scale > 0):
+            raise ValueError(f"corner {self.name!r}: cap_scale must be finite and > 0")
+        if not self.cap_source.strip():
+            raise ValueError(f"corner {self.name!r}: cap_scale needs a source")
 
 
 #: The classic five MOS corners; resistors and capacitors stay typical.
@@ -88,9 +101,36 @@ CORNER_SETS: dict[str, tuple[str, ...]] = {
 }
 DEFAULT_CORNER_SET = "mos"
 
+#: Assumed fractional spread of the MoM timing capacitor. NOT a PDK figure.
+CAP_SPREAD = 0.25
+CAP_SOURCE = (
+    "assumed +/-25 %, not a PDK corner or foundry MoM figure "
+    "(spec/decision-records/0001-timing-capacitor.md)"
+)
+CAP_SCALES = {"cap_lo": 1.0 - CAP_SPREAD, "cap_hi": 1.0 + CAP_SPREAD}
+
+# The assumed capacitor extremes crossed with each MOS corner.
+for _mos in CORNER_SETS["mos"]:
+    for _suffix, _scale in CAP_SCALES.items():
+        CORNERS[f"{_mos}_{_suffix}"] = Corner(
+            f"{_mos}_{_suffix}", CORNERS[_mos].sections,
+            f"{CORNERS[_mos].description}; capacitor x{_scale:g}",
+            cap_scale=_scale, cap_source=CAP_SOURCE,
+        )
+CORNER_SETS["mos_cap"] = tuple(
+    f"{mos}{suffix}" for mos in CORNER_SETS["mos"] for suffix in ("", "_cap_lo", "_cap_hi")
+)
+# The PDK's own capacitor sections: a control that they change nothing.
+for _section in ("cap_bcs", "cap_wcs"):
+    CORNERS[f"tt_{_section}"] = Corner(
+        f"tt_{_section}", ("mos_tt", "res_typ", _section),
+        f"typical MOS, PDK section {_section} (same nominal MoM model)",
+    )
+
 
 def register_corner(
-    name: str, sections: tuple[str, ...], description: str = "", *, sets: tuple[str, ...] = ()
+    name: str, sections: tuple[str, ...], description: str = "", *, sets: tuple[str, ...] = (),
+    cap_scale: float = 1.0, cap_source: str | None = None,
 ) -> None:
     """Extension point: add a block-specific corner (and optionally the
     corner set(s) it belongs to) on top of the generic core.
@@ -104,7 +144,11 @@ def register_corner(
             f"corner {name!r}: {len(sections)} section(s) given, "
             f"expected one per family {FAMILIES!r}"
         )
-    CORNERS[name] = Corner(name=name, sections=sections, description=description)
+    if cap_scale != 1.0 and not cap_source:
+        raise ValueError(f"corner {name!r}: cap_scale={cap_scale} needs a cap_source")
+    extra = {"cap_source": cap_source} if cap_source else {}
+    CORNERS[name] = Corner(name=name, sections=sections, description=description,
+                           cap_scale=cap_scale, **extra)
     for set_name in sets:
         CORNER_SETS[set_name] = CORNER_SETS.get(set_name, ()) + (name,)
 
@@ -213,6 +257,7 @@ def sabotage(corner_list: list[Corner]) -> list[Corner]:
     this is used -- a sabotaged run must never enter the evidence tree.
     """
     typical = CORNERS["tt"].sections
+    # cap_scale is left at 1.0: a sabotaged run applies no spread either.
     return [
         Corner(name=corner.name, sections=typical, description=f"SABOTAGED ({corner.description})")
         for corner in corner_list
@@ -287,6 +332,7 @@ class PvtPoint:
         return {
             "corner": self.corner.name,
             "corner_sections": list(self.corner.sections),
+            "cap_scale": self.corner.cap_scale,
             "temp_c": self.temp_c,
             "vdd": self.vdd,
             "corner_id": self.corner_id,

@@ -1,0 +1,37 @@
+{
+  "name": "rc-cap-scale-control",
+  "netlist": "rc_relax.spice",
+  "description": "The capacitor scale factor changes an RC relaxation period by the predicted amount.",
+  "claim": "The period of an RC relaxation whose only capacitor is a cap_cmomi with m={cap_scale} is proportional to the factor: period / factor agrees across factors 0.75, 1 and 1.25 within 0.5 % (the tolerance), and the period itself moves by more than 45 %. It says nothing about the real spread of the capacitor or about the oscillator.",
+  "netlist_provenance": "schematic (hand-written control circuit, not the oscillator design)",
+  "nominal_supply_v": 1.2,
+  "supply_tolerance": 0,
+  "temperatures_c": [
+    27
+  ],
+  "corners": [
+    "tt_cap_lo",
+    "tt",
+    "tt_cap_hi"
+  ],
+  "analyses": [
+    "tran 0.01n 1.2u 0 0.01n uic",
+    "meas tran t_a when v(nc)=0.55 rise=3",
+    "meas tran t_b when v(nc)=0.55 rise=8"
+  ],
+  "measure": {
+    "period_s": "(t_b - t_a) / 5",
+    "cap_factor": "v(fac)[0]",
+    "period_per_factor_s": "(t_b - t_a) / 5 / v(fac)[0]"
+  },
+  "checks": {
+    "period_per_factor_s": {
+      "max_spread_pct": 0.5,
+      "description": "period is predicted by the factor within 0.5 %"
+    },
+    "period_s": {
+      "min_spread_pct": 45,
+      "description": "the factor really moved the period (predicted 50 %)"
+    }
+  }
+}
