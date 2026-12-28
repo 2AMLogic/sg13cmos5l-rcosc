@@ -14,6 +14,13 @@ this package was distilled from — but this package *is* the generic core
 already extracted from that reading. Extend it in place per block; don't
 re-derive it.
 
+## Capacitor scale factor (this repo)
+
+`Corner.cap_scale` / `Corner.cap_source` reach the deck as `.param cap_scale`.
+The factor is an assumption recorded with its source, not a PDK corner. A
+manifest may also name extra model sections in `extra_libs`
+(`{"cornerMOSCAP.lib": "moscap_tt"}`).
+
 ## What's here
 
 | Module | Generic core covers |
