@@ -11,6 +11,14 @@
   },
   "osdi_dir": "libs.tech/ngspice/osdi",
   "osdi_models": ["psp103", "psp103_nqs", "r3_cmc", "mosvar", "cap_cmomi", "cap_cmomf"],
+  "osdi_devices": {
+    "psp103": "PSP103VA",
+    "psp103_nqs": "PSPNQS103VA",
+    "r3_cmc": "r3_cmc",
+    "mosvar": "mosvar",
+    "cap_cmomi": "cap_cmomi",
+    "cap_cmomf": "cap_cmomf"
+  },
   "pinned_commit": "f7bca32694fe3d58be0cc7d9df4b9f5db7161a14",
   "setup": {
     "repository": "https://github.com/IHP-GmbH/IHP-Open-PDK.git",

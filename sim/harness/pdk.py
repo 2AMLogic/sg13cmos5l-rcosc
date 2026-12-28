@@ -60,6 +60,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -120,6 +121,34 @@ class PdkNotFound(RuntimeError):
     """Raised when no usable PDK install can be located."""
 
 
+def pre_osdi_command(path: Path) -> str:
+    """The control-block line that loads the OSDI object at ``path``.
+
+    ngspice splits an unquoted path at spaces; single quotes keep it whole.
+    Even quoted it expands ``$`` and braces, ends the word at ``'`` and
+    collapses runs of whitespace, so such a path is refused.
+    """
+    text = str(path)
+    if re.search(r"['${}]|\s\s|[^\S ]", text):
+        raise PdkConfigError(
+            f"ngspice cannot load an OSDI model from {text!r}: move the install to a path "
+            "without quotes, '$', braces or repeated whitespace")
+    return f"pre_osdi '{text}'"
+
+
+def read_osdi_manifest(path: Path) -> dict | None:
+    """The build manifest at ``path``, or ``None`` if unreadable or malformed."""
+    try:
+        manifest = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    if (not isinstance(manifest, dict)
+            or not isinstance(manifest.get("pdk_commit"), str)
+            or not isinstance(manifest.get("sha256"), dict)):
+        return None
+    return manifest
+
+
 @dataclass(frozen=True)
 class Pdk:
     """A located PDK install."""
@@ -133,6 +162,10 @@ class Pdk:
     sibling: str | None = None  # tree next to ``path`` at the same revision
     osdi_dir_rel: str | None = None
     osdi_models: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        for path in self.osdi_paths:
+            pre_osdi_command(path)  # refuse here, not in the middle of a run
 
     def model_lib(self, family: str) -> Path:
         """Model ``.lib`` file holding ``family``'s corner sections."""
@@ -171,14 +204,11 @@ class Pdk:
         """Why the compiled models cannot be tied to this PDK revision."""
         if not self.osdi_paths:
             return []
-        manifest_path = self.path / self.osdi_dir_rel / OSDI_MANIFEST
-        try:
-            manifest = json.loads(manifest_path.read_text())
-            built_from = manifest["pdk_commit"]
-            hashes = manifest["sha256"]
-        except (OSError, ValueError, KeyError, TypeError):
+        manifest = read_osdi_manifest(self.path / self.osdi_dir_rel / OSDI_MANIFEST)
+        if manifest is None:
             return [f"no usable {OSDI_MANIFEST} beside the OSDI models, so what they "
                     "were compiled from is unknown (run sim/setup_env.py)"]
+        built_from, hashes = manifest["pdk_commit"], manifest["sha256"]
         problems = []
         if built_from != self.version:
             problems.append(f"OSDI models were compiled from {built_from}, "

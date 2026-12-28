@@ -8,12 +8,12 @@ Reads sim/pdk.json and, re-running cheaply when already done:
 1. checks out ``ihp-sg13cmos5l`` and ``ihp-sg13g2`` (model files only) from the
    one pinned IHP-Open-PDK commit into ``pdks/ihp-open-pdk/`` -- the CMOS5L
    tree is largely symlinks into the SG13G2 one, so they must match;
-2. uses ``ngspice`` from PATH if it is new enough for OSDI 0.4, else builds the
-   pinned release into ``.cache/ngspice/`` (needs gcc, make, bison, flex);
+2. uses ``ngspice`` from PATH if it is new enough for OSDI 0.4 and was built
+   with OSDI support, else builds the pinned release into ``.cache/ngspice/`` (needs gcc, make, bison, flex);
 3. downloads the pinned OpenVAF-Reloaded into ``.cache/openvaf-r/`` (the
-   published binary is linux-x86_64; elsewhere put that version on PATH);
+   published binary is linux-x86_64, the only platform this script supports);
 4. compiles all OSDI models from the pinned tree, records their hashes in
-   ``BUILD.json`` beside them, and checks that ngspice loads each one.
+   ``BUILD.json`` beside them, and checks that ngspice registers each device.
 
 Nothing outside the checkout is written. Every download is pinned: the PDK by
 git commit, the tarballs by sha256.
@@ -25,6 +25,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -36,7 +37,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "sim"))
 
-from harness.pdk import OSDI_MANIFEST, sha256_file, tree_revision  # noqa: E402
+from harness.pdk import (  # noqa: E402
+    OSDI_MANIFEST,
+    PdkConfigError,
+    pre_osdi_command,
+    read_osdi_manifest,
+    sha256_file,
+    tree_revision,
+)
 from harness.runner import LOCAL_NGSPICE, ngspice_executable  # noqa: E402
 from harness.toolchain import parse_ngspice_major  # noqa: E402
 
@@ -87,6 +95,20 @@ def extract(tarball: Path, dest: Path) -> None:
             archive.extractall(dest)
 
 
+def refuse_local_edits(root: Path) -> None:
+    """Stop before touching a checkout whose tracked files were modified."""
+    has_head = subprocess.run(["git", "-C", str(root), "rev-parse", "-q", "--verify", "HEAD"],
+                              capture_output=True, check=False).returncode == 0
+    if not has_head:
+        return
+    changed = run("git", "-C", str(root), "status", "--porcelain", "--untracked-files=no")
+    if changed.strip():
+        raise SetupError(
+            f"local changes in {root}; nothing was modified:\n{changed}"
+            f"For a clean pinned install, move {root} aside (or delete it, losing the "
+            "changes) and run this again.")
+
+
 def setup_pdk(config: dict) -> Path:
     commit = config["pinned_commit"]
     root = ROOT / config["search_roots"][0]
@@ -96,12 +118,13 @@ def setup_pdk(config: dict) -> Path:
         run("git", "init", "-q", str(root))
         run("git", "-C", str(root), "remote", "add", "origin", config["setup"]["repository"])
     if any(tree_revision(root / tree) != commit for tree in trees):
+        refuse_local_edits(root)
         print(f"setup: fetching IHP-Open-PDK {commit}")
         sparse = [f"{tree}/{sub}" for tree in trees for sub in config["setup"]["sparse_paths"]]
         run("git", "-C", str(root), "sparse-checkout", "set", *sparse)
         run("git", "-C", str(root), "fetch", "-q", "--depth", "1", "--filter=blob:none",
             "origin", commit)
-        run("git", "-C", str(root), "checkout", "-q", "--force", commit)
+        run("git", "-C", str(root), "checkout", "-q", commit)
     for tree in trees:
         found = tree_revision(root / tree)
         if found != commit:
@@ -115,11 +138,29 @@ def setup_pdk(config: dict) -> Path:
     return variant
 
 
+def control_output(ngspice: str, *commands: str) -> str:
+    """What ``ngspice -b`` prints for a control block running ``commands``."""
+    with tempfile.TemporaryDirectory() as scratch:
+        deck = Path(scratch) / "probe.spice"
+        body = "".join(f"{command}\n" for command in (*commands, "quit"))
+        deck.write_text(f"* probe\n.control\n{body}.endc\n.end\n")
+        return run(ngspice, "-n", "-b", str(deck))
+
+
+def has_osdi(ngspice: str) -> bool:
+    """Whether this build has the OSDI loader (``--disable-osdi`` removes it)."""
+    out = control_output(ngspice, "pre_osdi no-such-file.osdi")
+    return "no such command" not in out.lower()
+
+
 def setup_ngspice(pin: dict) -> str:
     def major(exe: str | None) -> int:
         return (parse_ngspice_major(run(exe, "--version")) or 0) if exe else 0
 
-    if major(ngspice_executable()) < pin["floor_major"]:
+    def usable(exe: str | None) -> bool:
+        return major(exe) >= pin["floor_major"] and has_osdi(exe)
+
+    if not usable(ngspice_executable()):
         print(f"setup: building ngspice {pin['version']} (several minutes)")
         tarball = fetch_verified(pin["url"], pin["sha256"], CACHE / "ngspice.tar.gz")
         build = CACHE / "ngspice-build"
@@ -131,8 +172,8 @@ def setup_ngspice(pin: dict) -> str:
         run("make", "-j2", cwd=source)
         run("make", "install", cwd=source)
     exe = ngspice_executable()
-    if major(exe) < pin["floor_major"]:
-        raise SetupError(f"ngspice >= {pin['floor_major']} not available")
+    if not usable(exe):
+        raise SetupError(f"ngspice >= {pin['floor_major']} with OSDI support not available")
     print(f"setup: ngspice {major(exe)} ({exe})")
     return exe
 
@@ -144,11 +185,9 @@ def setup_openvaf(pin: dict) -> str:
     if found and stamp.is_file() and stamp.read_text() == pin["version"]:
         return str(found[0])
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
-        exe = shutil.which("openvaf-r")
-        if exe and pin["version"] in run(exe, "--version"):
-            return exe
-        raise SetupError(f"no pinned OpenVAF binary for this platform; put openvaf-r "
-                         f"{pin['version']} on PATH")
+        # the banner does not name the release, so a PATH binary cannot be checked
+        raise SetupError("the pinned OpenVAF binary is linux-x86_64 only; "
+                         "this setup does not support other platforms")
     print(f"setup: fetching openvaf-r {pin['version']}")
     tarball = fetch_verified(pin["url"], pin["sha256"], CACHE / "openvaf-r.tar.gz")
     extract(tarball, home)
@@ -160,18 +199,23 @@ def setup_openvaf(pin: dict) -> str:
     return str(found[0])
 
 
+def check_registers(ngspice: str, path: Path, device: str) -> None:
+    """Require ``devhelp`` to list ``device`` once ``path`` is loaded."""
+    out = control_output(ngspice, pre_osdi_command(path), "devhelp")
+    listed = rf"^{re.escape(device)}\s*:.*loaded with OSDI"
+    if not re.search(listed, out, re.MULTILINE):
+        raise SetupError(f"ngspice did not register {device} from {path.name}:\n{out[-4000:]}")
+
+
 def setup_osdi(config: dict, variant: Path, openvaf: str, ngspice: str) -> None:
     osdi = variant / config["osdi_dir"]
     models = [osdi / f"{name}.osdi" for name in config["osdi_models"]]
     manifest = osdi / OSDI_MANIFEST
     wanted = {"pdk_commit": config["pinned_commit"],
               "openvaf": config["setup"]["openvaf"]["version"]}
-    try:
-        built = json.loads(manifest.read_text())
-    except (OSError, ValueError):
-        built = {}
-    current = all(built.get(k) == v for k, v in wanted.items()) and all(
-        p.is_file() and built.get("sha256", {}).get(p.name) == sha256_file(p) for p in models)
+    built = read_osdi_manifest(manifest)
+    current = built is not None and all(built.get(k) == v for k, v in wanted.items()) and all(
+        p.is_file() and built["sha256"].get(p.name) == sha256_file(p) for p in models)
     if not current:
         print("setup: compiling OSDI models")
         manifest.unlink(missing_ok=True)
@@ -183,15 +227,8 @@ def setup_osdi(config: dict, variant: Path, openvaf: str, ngspice: str) -> None:
         missing = [p.name for p in models if not p.is_file()]
         if missing:  # the PDK script does not stop on a failed compile
             raise SetupError(f"not compiled: {', '.join(missing)}\n{log[-4000:]}")
-    for path in models:
-        with tempfile.TemporaryDirectory() as scratch:
-            deck = Path(scratch) / "load.spice"
-            deck.write_text(f"* load check\n.control\npre_osdi {path}\ndevhelp\nquit\n.endc\n.end\n")
-            out = run(ngspice, "-n", "-b", str(deck))
-        lowered = out.lower()
-        if any(s in lowered for s in ("only supports osdi", "couldn't be loaded",
-                                      "undefined symbol", "error")):
-            raise SetupError(f"ngspice cannot load {path.name}:\n{out[-4000:]}")
+    for name, path in zip(config["osdi_models"], models, strict=True):
+        check_registers(ngspice, path, config["osdi_devices"][name])
         print(f"setup: OSDI ok {path.name}")
     manifest.write_text(json.dumps(
         {**wanted, "sha256": {p.name: sha256_file(p) for p in models}}, indent=2) + "\n")
@@ -204,7 +241,7 @@ def main() -> int:
         ngspice = setup_ngspice(config["setup"]["ngspice"])
         openvaf = setup_openvaf(config["setup"]["openvaf"])
         setup_osdi(config, variant, openvaf, ngspice)
-    except (SetupError, OSError, tarfile.TarError) as exc:
+    except (SetupError, PdkConfigError, OSError, tarfile.TarError) as exc:
         print(f"setup: error: {exc}", file=sys.stderr)
         return 1
     print("setup: done")

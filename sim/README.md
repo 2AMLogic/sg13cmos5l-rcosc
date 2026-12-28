@@ -17,13 +17,18 @@ It puts everything inside this checkout (`pdks/`, `.cache/`, both git-ignored):
 | What | Pin ([pdk.json](pdk.json)) |
 |---|---|
 | `ihp-sg13cmos5l` and `ihp-sg13g2`, model files only | IHP-Open-PDK commit `f7bca326` (both trees) |
-| ngspice | the one on `PATH` if 44 or later, else 47 built from a sha256-pinned tarball |
+| ngspice | the one on `PATH` if 44 or later with OSDI support, else 47 built from a sha256-pinned tarball |
 | OpenVAF-Reloaded | `osdi_0.4-153-g2e066436`, sha256-pinned |
 | `psp103`, `psp103_nqs`, `r3_cmc`, `mosvar`, `cap_cmomi`, `cap_cmomf` OSDI | compiled from the pinned tree; hashes recorded in `osdi/BUILD.json` |
 
-Needs Python 3.10+, git and network access; building ngspice also needs gcc,
-make, bison and flex. The published OpenVAF binary is linux-x86_64 only; on
-another platform put that OpenVAF version on `PATH`.
+Needs linux-x86_64, Python 3.10+, git and network access; building ngspice also
+needs gcc, make, bison and flex. Other platforms are not supported: the pinned
+OpenVAF binary is linux-x86_64 only, and its version banner does not identify
+the release, so a locally installed compiler cannot be checked against the pin.
+
+Setup stops without touching the PDK checkout if its tracked files were edited.
+Install paths may contain single spaces, but not quotes, `$`, braces or repeated
+whitespace.
 
 The harness then finds the PDK by itself. `PDK_ROOT` and `SG13CMOS5L_PDK_PATH`
 override it, and a run refuses (exit 3) a PDK whose two trees are not both at

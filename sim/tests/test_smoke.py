@@ -3,10 +3,12 @@
 Skips, saying why, when the pinned PDK or the simulator is absent.
 """
 
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SIM = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM))
@@ -36,6 +38,10 @@ class Smoke(unittest.TestCase):
     def setUpClass(cls):
         cls.pdk = pinned_pdk()
         cls.tb = testbench.load(SIM / "rc-inverter-smoke")
+        # one OpenMP thread: on a busy host more of them stall this tiny bench
+        env = mock.patch.dict(os.environ, {"OMP_THREAD_LIMIT": "1"})
+        env.start()
+        cls.addClassCleanup(env.stop)
 
     def simulate(self, corner: corners.Corner) -> runner.PointResult:
         with tempfile.TemporaryDirectory() as tmp:

@@ -32,7 +32,7 @@ from pathlib import Path
 from collections.abc import Callable
 
 from .corners import FAMILIES, PvtPoint, check_unique_artifact_ids
-from .pdk import REPO_ROOT, Pdk
+from .pdk import REPO_ROOT, Pdk, pre_osdi_command
 from .testbench import (
     _reserved_param_message,
     Testbench,
@@ -175,7 +175,7 @@ def compose_deck(
     ]
     # OSDI models must be loaded before the circuit is parsed; ``pre_`` does
     # that, and only works from inside the control block.
-    lines += [f"  pre_osdi {absolute_path(path)}" for path in pdk.osdi_paths]
+    lines += [f"  {pre_osdi_command(absolute_path(path))}" for path in pdk.osdi_paths]
     if num_threads:
         lines.append(f"set num_threads={num_threads}")
     lines += [f"  {analysis}" for analysis in tb.analyses]
