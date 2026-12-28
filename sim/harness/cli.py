@@ -253,6 +253,11 @@ def _toolchain_preflight(
               file=sys.stderr)
         return 1
     drifts = toolchain_mod.check(pdk.version, ngspice, sys.version.split()[0], pins)
+    drifts += [
+        toolchain_mod.Drift(tool="osdi", pinned="built from the pinned PDK",
+                            found="unverified", detail=problem)
+        for problem in pdk.osdi_problems()
+    ]
     if drifts and not allow_drift:
         print(toolchain_mod.format_drifts(drifts), file=sys.stderr)
         return 3

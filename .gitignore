@@ -15,6 +15,9 @@ sim/*/_selftest/
 .venv/
 # this machine's PDK location (sim/pdk.py)
 sim/pdk.local.json
+# checkout-local PDK and tool cache (sim/setup_env.py)
+/pdks/
+/.cache/
 # >>> loom-managed (do not edit) >>>
 # Loom runtime state (don't commit these)
 .loom-in-use

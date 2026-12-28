@@ -1,0 +1,30 @@
+{
+  "_comment": "IHP SG13CMOS5L pin and layout. 'pinned_commit' is the one IHP-Open-PDK commit both trees come from (no release carries SG13CMOS5L yet); sim/toolchain.json repeats it for the run-time drift check and a test keeps the two equal. Fetched by sim/setup_env.py. See sim/README.md.",
+  "name": "sg13cmos5l",
+  "default_variant": "ihp-sg13cmos5l",
+  "sibling": "ihp-sg13g2",
+  "search_roots": ["pdks/ihp-open-pdk"],
+  "model_libs": {
+    "mos": "libs.tech/ngspice/models/cornerMOSlv.lib",
+    "res": "libs.tech/ngspice/models/cornerRES.lib",
+    "cap": "libs.tech/ngspice/models/cornerCAP.lib"
+  },
+  "osdi_dir": "libs.tech/ngspice/osdi",
+  "osdi_models": ["psp103", "psp103_nqs", "r3_cmc", "mosvar", "cap_cmomi", "cap_cmomf"],
+  "pinned_commit": "f7bca32694fe3d58be0cc7d9df4b9f5db7161a14",
+  "setup": {
+    "repository": "https://github.com/IHP-GmbH/IHP-Open-PDK.git",
+    "sparse_paths": ["libs.tech/ngspice", "libs.tech/verilog-a"],
+    "ngspice": {
+      "floor_major": 44,
+      "version": "47",
+      "url": "https://downloads.sourceforge.net/project/ngspice/ng-spice-rework/47/ngspice-47.tar.gz",
+      "sha256": "894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f"
+    },
+    "openvaf": {
+      "version": "osdi_0.4-153-g2e066436",
+      "url": "https://fides.fe.uni-lj.si/openvaf/download/openvaf-reloaded-osdi_0.4-153-g2e066436-linux_x64.tar.gz",
+      "sha256": "9c570bf8f3e29fed5bac66298bf0b631a40a9075c5fe1ce3f6754cadd106df04"
+    }
+  }
+}

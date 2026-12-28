@@ -3,9 +3,15 @@
 GENERIC CORE:
 
 - The classic five-corner MOS process sweep (``tt``, ``ff``, ``ss``, ``fs``,
-  ``sf``) most open PDKs ship a ``.lib`` section for, registered below as the
-  default ``CORNER_SETS["mos"]``. ``CORNER_SETS["tt"]`` is the reduced,
-  single-corner smoke-test set (not a valid evidence matrix on its own).
+  ``sf``), registered below as the default ``CORNER_SETS["mos"]``, with this
+  PDK's real section names (``mos_tt`` and so on) and the resistor and
+  capacitor libraries held at ``res_typ`` / ``cap_typ``.
+  ``CORNER_SETS["tt"]`` is the reduced, single-corner smoke-test set (not a
+  valid evidence matrix on its own).
+
+  The PDK's ``cap_*`` sections all load the same nominal MoM model, so
+  switching them models no capacitor spread at all. Capacitor spread has to be
+  an explicit scale factor in the deck (see CLAUDE.md).
 - :class:`Corner`, :class:`PvtPoint`, :func:`build_grid`, :func:`supply_points`,
   :func:`resolve_corners` -- the PVT-grid arithmetic itself (a corner ×
   temperature × supply full factorial, in a stable order).
@@ -25,10 +31,7 @@ are PDK-specific), and *which* additional corners matter is block-specific
 resistor and BJT corners; plenty of blocks need only the five MOS corners
 as-is). Two ways to extend:
 
-1. Edit the ``sections`` tuple on the built-in :data:`CORNERS` entries if
-   this PDK's model library uses different section names than the
-   ``tt``/``ff``/``ss``/``fs``/``sf`` default (most open PDKs use exactly
-   these names; if not, this is the one edit new to this PDK).
+1. Edit the ``sections`` tuple on the built-in :data:`CORNERS` entries.
 2. Call :func:`register_corner` (and optionally :func:`register_corner_set`)
    to add block-specific corners on top -- see
    ``gf180-sar-adc/sim/harness/corners.py`` for a worked example that adds
@@ -50,8 +53,9 @@ DEFAULT_NOMINAL_SUPPLY_V: float = 1.2  # sg13_lv core supply (README draft spec)
 #: Device families in the order their ``.lib`` sections are included in the
 #: generated deck (see runner.compose_deck). The generic core sweeps only
 #: "mos" by default; a block adds families (and per-corner sections for them)
-#: as it needs them.
-FAMILIES: tuple[str, ...] = ("mos",)
+#: as it needs them. ``sim/pdk.json``'s ``model_libs`` names one file per
+#: family.
+FAMILIES: tuple[str, ...] = ("mos", "res", "cap")
 
 
 @dataclass(frozen=True)
@@ -64,16 +68,16 @@ class Corner:
     description: str = ""
 
 
-#: The classic five MOS corners. Section names match FAMILIES = ("mos",);
-#: most open PDKs use exactly these strings as their `.lib` section names --
-#: if this PDK's model library uses different ones, edit the tuples below
-#: rather than the surrounding mechanics.
+#: The classic five MOS corners; resistors and capacitors stay typical.
 CORNERS: dict[str, Corner] = {
-    "tt": Corner("tt", ("tt",), "typical NMOS / typical PMOS"),
-    "ff": Corner("ff", ("ff",), "fast NMOS / fast PMOS"),
-    "ss": Corner("ss", ("ss",), "slow NMOS / slow PMOS"),
-    "fs": Corner("fs", ("fs",), "fast NMOS / slow PMOS"),
-    "sf": Corner("sf", ("sf",), "slow NMOS / fast PMOS"),
+    name: Corner(name, (f"mos_{name}", "res_typ", "cap_typ"), description)
+    for name, description in (
+        ("tt", "typical NMOS / typical PMOS"),
+        ("ff", "fast NMOS / fast PMOS"),
+        ("ss", "slow NMOS / slow PMOS"),
+        ("fs", "fast NMOS / slow PMOS"),
+        ("sf", "slow NMOS / fast PMOS"),
+    )
 }
 
 CORNER_SETS: dict[str, tuple[str, ...]] = {

@@ -31,8 +31,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from collections.abc import Callable
 
-from .corners import PvtPoint, check_unique_artifact_ids
-from .pdk import Pdk
+from .corners import FAMILIES, PvtPoint, check_unique_artifact_ids
+from .pdk import REPO_ROOT, Pdk
 from .testbench import (
     _reserved_param_message,
     Testbench,
@@ -41,6 +41,8 @@ from .testbench import (
 )
 
 NGSPICE = "ngspice"
+#: Where ``sim/setup_env.py`` builds ngspice when the one on PATH is too old.
+LOCAL_NGSPICE = REPO_ROOT / ".cache" / "ngspice" / "bin" / "ngspice"
 DEFAULT_TIMEOUT_S = 300
 
 # `print` output for a length-1 vector: "m_vout = 6.9043645202e-01"
@@ -77,8 +79,13 @@ class NgspiceMissing(RuntimeError):
     pass
 
 
+def ngspice_executable() -> str | None:
+    """The checkout-local build if there is one, else ``ngspice`` on PATH."""
+    return str(LOCAL_NGSPICE) if LOCAL_NGSPICE.is_file() else shutil.which(NGSPICE)
+
+
 def ngspice_version() -> str:
-    exe = shutil.which(NGSPICE)
+    exe = ngspice_executable()
     if not exe:
         raise NgspiceMissing(
             "ngspice not found on PATH.\n"
@@ -143,8 +150,8 @@ def compose_deck(
     lines += ["", f"* ---- {pdk.name} models -----------------------------------------------"]
     if pdk.design_include is not None:
         lines.append(f'.include "{absolute_path(pdk.design_include)}"')
-    for section in point.corner.sections:
-        lines.append(f'.lib "{absolute_path(pdk.model_lib)}" {section}')
+    for family, section in zip(FAMILIES, point.corner.sections, strict=True):
+        lines.append(f'.lib "{absolute_path(pdk.model_lib(family))}" {section}')
 
     if extra_subckts is not None:
         lines += ["", *extra_subckts(pdk)]
@@ -166,6 +173,9 @@ def compose_deck(
         "set numdgt=10",
         "set noaskquit",
     ]
+    # OSDI models must be loaded before the circuit is parsed; ``pre_`` does
+    # that, and only works from inside the control block.
+    lines += [f"  pre_osdi {absolute_path(path)}" for path in pdk.osdi_paths]
     if num_threads:
         lines.append(f"set num_threads={num_threads}")
     lines += [f"  {analysis}" for analysis in tb.analyses]
@@ -291,7 +301,7 @@ def run_point(
     started = time.monotonic()
     try:
         proc = subprocess.run(
-            [NGSPICE, "-b", str(deck_path)],
+            [ngspice_executable() or NGSPICE, "-n", "-b", str(deck_path)],
             capture_output=True,
             text=True,
             timeout=timeout_s,
