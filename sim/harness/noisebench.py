@@ -324,6 +324,21 @@ def _db(x: float | str) -> str:
     return f"{float(x):+.2f}"
 
 
+def _density_coverage(validation: dict) -> str:
+    bands = sorted(b["band_hz"] for run in validation["runs"].values()
+                   for b in run["scales"]["1"]["bands"])
+    if not bands or any(a[1] != b[0] for a, b in zip(bands, bands[1:])):
+        return "the bands listed in the validation table above"
+
+    def frequency(hz: float) -> str:
+        for factor, unit in ((1e9, "GHz"), (1e6, "MHz"), (1e3, "kHz")):
+            if hz >= factor:
+                return f"{hz / factor:g} {unit}"
+        return f"{hz:g} Hz"
+
+    return f"{frequency(bands[0][0])} to {frequency(bands[-1][1])}"
+
+
 def markdown(r: dict) -> str:
     plan, val, ring, proj = r["plan"], r["validation"], r["ring"], r["projection"]
     env = r["environment"]
@@ -391,8 +406,8 @@ def markdown(r: dict) -> str:
         "model reports it (channel thermal and flicker, plus whatever else the model puts "
         "in the drain), one independent source per device, "
         f"{1 / (2 ** plan['ring']['log2_samples'] * plan['ring']['noise_dt_s']):.3g} Hz to "
-        f"{0.5 / plan['ring']['noise_dt_s']:.3g} Hz. The density check covers the bands "
-        "listed in the validation table above.",
+        f"{0.5 / plan['ring']['noise_dt_s']:.3g} Hz. The density check covers only "
+        f"{_density_coverage(val)}.",
         "- **Stationary at one bias**: the sources do not follow the switching cycle "
         "(cyclostationary modulation is not modelled). Density ratio to the injected "
         "bias at other bias points (amplitude, dB):",

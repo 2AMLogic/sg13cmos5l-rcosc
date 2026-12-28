@@ -44,6 +44,15 @@ class Controls(unittest.TestCase):
 
 
 class Records(unittest.TestCase):
+    def test_archived_markdown_reproduces_and_a_narrow_band_reports_its_range(self):
+        record = json.loads(RECORD.read_text())
+        self.assertEqual(noisebench.markdown(record), RECORD.with_suffix(".md").read_text())
+        runs = record["validation"]["runs"]
+        del runs["lf"]
+        runs["hf"]["scales"]["1"]["bands"] = [
+            {**runs["hf"]["scales"]["1"]["bands"][0], "band_hz": [760_000, 770_000]}]
+        self.assertIn("covers only 760 kHz to 770 kHz", noisebench.markdown(record))
+
     def test_unbounded_band_measurements_round_trip(self):
         n, dt = 32, 1 / 32
         tone = [math.sqrt(2) * math.sin(2 * math.pi * i / n) for i in range(n)]
