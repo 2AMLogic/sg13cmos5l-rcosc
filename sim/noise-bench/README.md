@@ -32,3 +32,18 @@ density check passes and every mis-scaled control fails.
 
 `plan.json` holds every number. What the noise model leaves out, and the cost
 of a spec-sized window, are listed in each record.
+
+## Reading the ring number
+
+The sources hold one bias, the switching midpoint. That is **not** an upper
+bound: a device's noise amplitude at other points of the cycle is up to about
+18 dB above the injected one, and far below it when the device is off (table in
+each record). The ring's picosecond figure shows that the bench resolves
+injected noise above the solver floor. It is not a jitter estimate. Before the
+oscillator is measured, the bias dependence has to be modelled or bounded.
+
+## Records
+
+- [20261228-212934-09daacd](records/20261228-212934-09daacd.md): density check
+  passes, both controls fail; the spec-sized window does not fit one batch job
+  (1.07 × the ceiling for this 6-device ring).
