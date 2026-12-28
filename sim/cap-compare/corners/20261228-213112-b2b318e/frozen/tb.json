@@ -1,0 +1,63 @@
+{
+  "name": "cap-compare",
+  "netlist": "cap_compare.spice",
+  "description": "Modelled capacitance, voltage dependence, substrate coupling and leakage of the candidate timing capacitors (typical models).",
+  "claim": "Values the pinned PDK models return for cap_cmomi and cap_cmomf (30 x 30 um, Metal1-Metal4) and for sg13_moscap_n / sg13_moscap_p (10 x 10 um). Model outputs only: not silicon data and not evidence about capacitor spread.",
+  "netlist_provenance": "schematic (hand-written characterization circuit)",
+  "nominal_supply_v": 1.2,
+  "supply_tolerance": 0,
+  "temperatures_c": [
+    -40,
+    27,
+    125
+  ],
+  "corners": [
+    "tt"
+  ],
+  "extra_libs": {
+    "cornerMOSCAP.lib": "moscap_tt"
+  },
+  "analyses": [
+    "tran 1n 3u 0 2n",
+    "meas tran i_c_mi_0v6 find i(vmi) at=0.7u",
+    "meas tran i_c_mr_0v6 find i(vmr) at=0.7u",
+    "meas tran i_c_mf_0v6 find i(vmf) at=0.7u",
+    "meas tran i_c_mn_0v05 find i(vmn) at=0.15000000000000002u",
+    "meas tran i_c_mn_0v3 find i(vmn) at=0.4u",
+    "meas tran i_c_mn_0v6 find i(vmn) at=0.7u",
+    "meas tran i_c_mn_0v9 find i(vmn) at=1.0u",
+    "meas tran i_c_mn_1v15 find i(vmn) at=1.25u",
+    "meas tran i_c_mp_0v05 find i(vmp) at=0.15000000000000002u",
+    "meas tran i_c_mp_0v3 find i(vmp) at=0.4u",
+    "meas tran i_c_mp_0v6 find i(vmp) at=0.7u",
+    "meas tran i_c_mp_0v9 find i(vmp) at=1.0u",
+    "meas tran i_c_mp_1v15 find i(vmp) at=1.25u",
+    "meas tran i_leak_mi find i(vmi) at=2.9u",
+    "meas tran i_leak_mf find i(vmf) at=2.9u",
+    "meas tran i_leak_mn find i(vmn) at=2.9u",
+    "meas tran i_leak_mp find i(vmp) at=2.9u"
+  ],
+  "measure": {
+    "c_mi_0v6": "-i_c_mi_0v6 / 1e6",
+    "c_mr_0v6": "-i_c_mr_0v6 / 1e6",
+    "c_mf_0v6": "-i_c_mf_0v6 / 1e6",
+    "c_mn_0v05": "-i_c_mn_0v05 / 1e6",
+    "c_mn_0v3": "-i_c_mn_0v3 / 1e6",
+    "c_mn_0v6": "-i_c_mn_0v6 / 1e6",
+    "c_mn_0v9": "-i_c_mn_0v9 / 1e6",
+    "c_mn_1v15": "-i_c_mn_1v15 / 1e6",
+    "c_mp_0v05": "-i_c_mp_0v05 / 1e6",
+    "c_mp_0v3": "-i_c_mp_0v3 / 1e6",
+    "c_mp_0v6": "-i_c_mp_0v6 / 1e6",
+    "c_mp_0v9": "-i_c_mp_0v9 / 1e6",
+    "c_mp_1v15": "-i_c_mp_1v15 / 1e6",
+    "leak_mi_1v2_a": "-i_leak_mi",
+    "leak_mf_1v2_a": "-i_leak_mf",
+    "leak_mn_1v2_a": "-i_leak_mn",
+    "leak_mp_1v2_a": "-i_leak_mp"
+  },
+  "evidence": {
+    "record_kind": "characterization",
+    "data_provenance": "ngspice transient on a 1 V/us ramp; C = -i(source)/(dV/dt); leakage is the source current 1.6 us after the ramp ends at 1.2 V"
+  }
+}
