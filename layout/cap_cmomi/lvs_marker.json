@@ -1,0 +1,375 @@
+{
+  "schema_version": 3,
+  "engine": "klayout",
+  "layout": {
+    "path": "layout/cap_cmomi/cap_cmomi_30x30.gds",
+    "scope": "repo"
+  },
+  "reference": {
+    "path": "layout/cap_cmomi/ref_marker.spice",
+    "scope": "repo"
+  },
+  "top": "cap_cmomi_30x30",
+  "reference_top": "CAP_CMOMI_30X30",
+  "parameter_tolerance": null,
+  "options": {
+    "combine_devices": false,
+    "combine_devices_per_circuit": null,
+    "combine_devices_max_attempts": 25,
+    "flatten_layout": false,
+    "flatten_reference": false,
+    "netgen_setup": null,
+    "parameter_tolerance": null,
+    "compare_parameters": null,
+    "power_connectivity": null,
+    "anchor_top_level_pins": null,
+    "strict_top_level_pin_count": false,
+    "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
+    "supply_nets": [
+      "GND",
+      "VCC",
+      "VDD",
+      "VGND",
+      "VPWR",
+      "VSS"
+    ],
+    "finfet_bulk": null,
+    "normalize_stacks": false
+  },
+  "hints_applied": null,
+  "constant_nets_applied": null,
+  "status": "match",
+  "power_connectivity": {
+    "status": "unchecked",
+    "reason": "reference.form is 'plain-element', whose reference netlist carries its own power/ground pins and nets -- they take part in the ordinary compare, so this check (which exists to cover the signal-only 'gate-level-verilog' form) does not apply",
+    "power_pins": [],
+    "power_pins_derivation": null,
+    "instance_count": 0,
+    "expected_nets": null,
+    "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
+    "findings": [],
+    "finding_count": 0
+  },
+  "body_verification": {
+    "status": "unchecked",
+    "reason": "no MOS device was eligible for the body check: the layout's top circuit extracted no 'nfet' or 'pfet' device, under either the deck's generic class names or their compare_mos_flavour-suffixed variants (e.g. 'nfet__<flavour>'), so there was no body terminal to inspect and this run verified nothing about the device bodies",
+    "device_classes": [],
+    "device_count": 0,
+    "inspected_count": 0,
+    "findings": [],
+    "finding_count": 0
+  },
+  "top_level_pin_anchoring": {
+    "enabled": false,
+    "anchored_pin_count": 0
+  },
+  "device_parameter_coverage": [],
+  "mismatches_omitted": false,
+  "mismatch_count": 4,
+  "error_count": 0,
+  "category_counts": {
+    "topology": 4
+  },
+  "category_error_counts": {},
+  "counts": {
+    "nets": {
+      "layout": 2,
+      "reference": 2,
+      "matched": 2
+    },
+    "devices": {
+      "layout": 1,
+      "reference": 1,
+      "matched": 1
+    },
+    "pins": {
+      "layout": 0,
+      "reference": 0,
+      "matched": 0
+    }
+  },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [],
+    "layout_only_pins_count": 0,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [
+    {
+      "layer": 160,
+      "datatype": 0,
+      "shapes": 1
+    }
+  ],
+  "warnings": [
+    "Top cell 'cap_cmomi_30x30' has no text on the deck's pin label layers. Text is drawn on 63/0. Check layout.label_layers."
+  ],
+  "device_classes": [
+    "nfet",
+    "pfet",
+    "cap_cmomi",
+    "cap_cmomf",
+    "resistor",
+    "inductor",
+    "inductor3"
+  ],
+  "environment": {
+    "engine": "klayout",
+    "engine_version": "0.30.14",
+    "netgen_binary": null,
+    "layout_sha256": "8c0d1b7d4430995078f7bac29d260ca694d03626c25783b7b2cc67e2136e8615",
+    "reference_sha256": "0eeb956f1c0ee713def7e14493351ea56758467224187729ad2756b69b8cd6d1",
+    "reference_netlist_closure": [
+      {
+        "path": "layout/cap_cmomi/ref_marker.spice",
+        "scope": "repo",
+        "sha256": "0eeb956f1c0ee713def7e14493351ea56758467224187729ad2756b69b8cd6d1"
+      }
+    ],
+    "extracted_netlist": null
+  },
+  "provenance": {
+    "klt_version": "0.10.15.dev615+ga14b44f11295",
+    "klt_git_commit": "a14b44f112950352b0c3ee8b27615917e21b952c",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@a14b44f112950352b0c3ee8b27615917e21b952c",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": {
+      "name": "sg13cmos5l",
+      "content_hash": "sha256:418c3ca27bfa5003ac09f169eeb794e4f6cc6941770d625ed7aa8b6c8a0ef86a",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:8c0d1b7d4430995078f7bac29d260ca694d03626c25783b7b2cc67e2136e8615",
+      "role": "layout"
+    },
+    "klayout_version_mismatch": false
+  },
+  "mismatches": [
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "both sides pair a net that touches exactly one device terminal and carries no declared pin -- there is no DC path through this node on either side, so this is a real connectivity finding (e.g. an undriven MOS gate), not a routine ambiguous-pairing/hints.same_nets nit; see klt extract's single_terminal_nets[] for the layout-side terminal detail",
+      "side": "both",
+      "net": {
+        "layout": "\\$1",
+        "layout_id": 0,
+        "layout_structural_id": "$1.a",
+        "layout_circuit": "cap_cmomi_30x30",
+        "layout_anchor": {
+          "cell": "cap_cmomi_30x30",
+          "layer": 8,
+          "datatype": 0,
+          "bbox_um": {
+            "left": -15.6,
+            "bottom": -14.79,
+            "right": 14.75,
+            "top": -14.58
+          }
+        },
+        "reference": "N",
+        "reference_id": 1,
+        "reference_structural_id": "C1.b",
+        "reference_circuit": "CAP_CMOMI_30X30",
+        "reference_anchor": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "both sides pair a net that touches exactly one device terminal and carries no declared pin -- there is no DC path through this node on either side, so this is a real connectivity finding (e.g. an undriven MOS gate), not a routine ambiguous-pairing/hints.same_nets nit; see klt extract's single_terminal_nets[] for the layout-side terminal detail",
+      "side": "both",
+      "net": {
+        "layout": "\\$2",
+        "layout_id": 1,
+        "layout_structural_id": "$1.b",
+        "layout_circuit": "cap_cmomi_30x30",
+        "layout_anchor": {
+          "cell": "cap_cmomi_30x30",
+          "layer": 8,
+          "datatype": 0,
+          "bbox_um": {
+            "left": -14.75,
+            "bottom": -13.9,
+            "right": 15.6,
+            "top": -13.69
+          }
+        },
+        "reference": "P",
+        "reference_id": 0,
+        "reference_structural_id": "C1.a",
+        "reference_circuit": "CAP_CMOMI_30X30",
+        "reference_anchor": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch: 'nfet'",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "nfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch: 'pfet'",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "pfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    }
+  ],
+  "net_correspondence": [
+    {
+      "layout": "\\$1",
+      "layout_id": 0,
+      "layout_structural_id": "$1.a",
+      "layout_circuit": "cap_cmomi_30x30",
+      "layout_anchor": {
+        "cell": "cap_cmomi_30x30",
+        "layer": 8,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -15.6,
+          "bottom": -14.79,
+          "right": 14.75,
+          "top": -14.58
+        }
+      },
+      "reference": "N",
+      "reference_id": 1,
+      "reference_structural_id": "C1.b",
+      "reference_circuit": "CAP_CMOMI_30X30",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$2",
+      "layout_id": 1,
+      "layout_structural_id": "$1.b",
+      "layout_circuit": "cap_cmomi_30x30",
+      "layout_anchor": {
+        "cell": "cap_cmomi_30x30",
+        "layer": 8,
+        "datatype": 0,
+        "bbox_um": {
+          "left": -14.75,
+          "bottom": -13.9,
+          "right": 15.6,
+          "top": -13.69
+        }
+      },
+      "reference": "P",
+      "reference_id": 0,
+      "reference_structural_id": "C1.a",
+      "reference_circuit": "CAP_CMOMI_30X30",
+      "reference_anchor": null,
+      "pin": false
+    }
+  ],
+  "device_correspondence": [
+    {
+      "reference": {
+        "circuit": "CAP_CMOMI_30X30",
+        "class": "cap_cmomi",
+        "name": "C1",
+        "members": [
+          {
+            "name": "C1",
+            "class": "cap_cmomi",
+            "placement": null,
+            "source": {
+              "circuit": "CAP_CMOMI_30X30",
+              "device": "C1",
+              "instance": "XC1"
+            }
+          }
+        ]
+      },
+      "layout": {
+        "circuit": "cap_cmomi_30x30",
+        "class": "cap_cmomi",
+        "name": "$1",
+        "members": [
+          {
+            "name": "$1",
+            "class": "cap_cmomi",
+            "placement": {
+              "cell": "cap_cmomi_30x30",
+              "instance_path": [],
+              "x_um": -15.6,
+              "y_um": -15.005
+            },
+            "source": {
+              "circuit": "cap_cmomi_30x30",
+              "device": "$1",
+              "instance": null
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "timing": {
+    "stages": {
+      "extract_layout": 0.255,
+      "reference_preparation": 0.005,
+      "netlist_preparation": 0.0,
+      "compare": 0.005
+    },
+    "total_seconds": 0.314,
+    "unattributed_seconds": 0.049,
+    "extract_layout": {
+      "stages": {
+        "read_layout": 0.005,
+        "l2n_extract_netlist": 0.123,
+        "region_preparation": 0.125,
+        "netlist_postprocess": 0.001,
+        "device_extraction": 0.0,
+        "diagnostics": 0.0,
+        "unsupported_devices": 0.0,
+        "unmodeled_marker_diagnostic": 0.0,
+        "extract_layout": 0.001
+      },
+      "total_seconds": 0.255,
+      "unattributed_seconds": 0.0
+    }
+  }
+}

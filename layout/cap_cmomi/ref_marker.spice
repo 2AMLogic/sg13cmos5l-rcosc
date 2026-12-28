@@ -1,0 +1,4 @@
+* reference: the marker extents, as extracted
+.SUBCKT cap_cmomi_30x30
+XC1 p n cap_cmomi W=30.01U L=31.2U
+.ENDS
