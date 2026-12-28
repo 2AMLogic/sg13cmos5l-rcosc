@@ -7,14 +7,22 @@ relative to its own directory, so the same bytes run locally and as a
 
 from __future__ import annotations
 
+import hashlib
+import json
 import shutil
+import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PDK = ROOT / "pdks" / "ihp-open-pdk" / "ihp-sg13cmos5l" / "libs.tech" / "ngspice"
 NETLIST = ROOT / "design" / "rcosc.spice"
 OSDI = ("psp103", "psp103_nqs", "r3_cmc", "mosvar", "cap_cmomi", "cap_cmomf")
+#: Written by stage() beside the decks: what the run's simulator inputs were.
+INPUTS = "inputs.json"
+
+sys.path.insert(0, str(ROOT / "sim"))
+from harness import pdk as harness_pdk  # noqa: E402
+from harness import toolchain  # noqa: E402
 
 #: Solver settings. "base" is graded; "tight" is the convergence check.
 SOLVER = {
@@ -41,12 +49,65 @@ class Point:
         return f"{self.mos}_{self.res}_{temp}c_{self.vdd:.2f}v_{self.solver}{'_held' if self.hold else ''}".replace(".", "p")
 
 
+def checked_pdk() -> harness_pdk.Pdk:
+    """The PDK install, refused unless it is the pinned revision and its OSDI
+    objects match their build manifest (the harness's own checks)."""
+    pdk = harness_pdk.find_pdk()
+    pinned = toolchain.load_pins()["pdk_version"]
+    problems = pdk.osdi_problems()
+    if pdk.version != pinned:
+        problems.insert(0, f"PDK is at {pdk.version}, not the pinned {pinned}")
+    if problems:
+        sys.exit("unverified model inputs; nothing was simulated:\n  " + "\n  ".join(problems))
+    return pdk
+
+
+def sources(pdk: harness_pdk.Pdk) -> dict[str, Path]:
+    """Staged relative path -> the file it must be a copy of."""
+    ngspice = pdk.path / "libs.tech" / "ngspice"
+    files = {p.relative_to(ngspice).as_posix(): p
+             for p in sorted((ngspice / "models").rglob("*")) if p.is_file()}
+    files.update({f"{name}.osdi": ngspice / "osdi" / f"{name}.osdi" for name in OSDI})
+    files["dut.spice"] = NETLIST
+    return files
+
+
+def input_mismatches(workdir: Path, expected: dict[str, str]) -> list[str]:
+    """Staged files that are missing, extra or differ from ``expected`` hashes."""
+    names = set(expected) | {p.relative_to(workdir).as_posix()
+                             for p in (workdir / "models").rglob("*") if p.is_file()}
+    return sorted(n for n in names
+                  if not (workdir / n).is_file()
+                  or harness_pdk.sha256_file(workdir / n) != expected.get(n))
+
+
+def manifest(pdk: harness_pdk.Pdk) -> dict:
+    return {"pdk_commit": pdk.version,
+            "sha256": {n: harness_pdk.sha256_file(p) for n, p in sources(pdk).items()}}
+
+
 def stage(workdir: Path) -> None:
-    """Copy the models, OSDI objects and DUT netlist next to the decks."""
-    shutil.copytree(PDK / "models", workdir / "models", dirs_exist_ok=True)
-    for name in OSDI:
-        shutil.copy2(PDK / "osdi" / f"{name}.osdi", workdir / f"{name}.osdi")
-    shutil.copy2(NETLIST, workdir / "dut.spice")
+    """Copy the verified models, OSDI objects and DUT netlist next to the decks."""
+    pdk = checked_pdk()
+    for name, source in sources(pdk).items():
+        (workdir / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, workdir / name)
+    (workdir / INPUTS).write_text(json.dumps(manifest(pdk), indent=1) + "\n")
+    verify_staged(workdir)
+
+
+def verify_staged(workdir: Path) -> dict:
+    """The run's input manifest, refused unless the staged files, the manifest
+    and the pinned install with today's netlist all still agree."""
+    if not (workdir / INPUTS).is_file():
+        sys.exit(f"{workdir}: no {INPUTS}, so the staged inputs cannot be verified")
+    recorded = json.loads((workdir / INPUTS).read_text())
+    if recorded != manifest(checked_pdk()):
+        sys.exit(f"{workdir}: the PDK or netlist differs from what this run staged")
+    bad = input_mismatches(workdir, recorded["sha256"])
+    if bad:
+        sys.exit(f"{workdir}: staged inputs changed: {', '.join(bad)}")
+    return recorded
 
 
 def compose(p: Point) -> str:

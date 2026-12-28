@@ -9,6 +9,7 @@ it composes its own decks and sends them as a `klt sim` deck list.
 python3 sim/rcosc-core/campaign.py run              # batch fleet; writes runs/<id>/
 python3 sim/rcosc-core/report.py sim/rcosc-core/runs/<id>   # writes records/
 python3 sim/rcosc-core/probe.py mos_tt 27 1.2        # one local point, debugging
+python3 sim/rcosc-core/campaign.py regrade <id>     # re-analyze cached waveforms
 ```
 
 `campaign.py` refuses to run with uncommitted changes under `design/` or here.

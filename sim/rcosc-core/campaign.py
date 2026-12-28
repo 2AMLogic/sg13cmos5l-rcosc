@@ -3,6 +3,7 @@
 
     python3 sim/rcosc-core/campaign.py run        # submit, collect, write runs/<id>/
     python3 sim/rcosc-core/campaign.py run <id>   # resume after the free-bias job passed
+    python3 sim/rcosc-core/campaign.py regrade <id>   # re-analyze collected waveforms
     python3 sim/rcosc-core/report.py runs/<id>    # write the records from it
 
 Bounds below were committed before the graded run; they are not edited to fit
@@ -100,7 +101,7 @@ def measure(work: Path, stage: str, points: list[deck.Point]) -> dict:
     results = {}
     for p in points:
         wave = work / stage / p.id / "wave.txt"
-        metrics = analyze.analyze(wave, p.vdd, p.t_en_ns)
+        metrics = analyze.analyze(wave, p.vdd, p.t_en_ns, p.t_stop_ns)
         metrics["point"] = {"mos": p.mos, "temp_c": p.temp, "vdd": p.vdd, "res": p.res,
                             "solver": p.solver, "hold": p.hold}
         metrics["wave_sha256"] = hashlib.sha256(wave.read_bytes()).hexdigest()
@@ -126,12 +127,12 @@ def run(resume: str | None = None) -> None:
         for p in points:
             if (work / f"{p.id}.spice").read_text() != deck.compose(p):
                 sys.exit(f"{p.id}: deck changed since that run")
-        if (work / "dut.spice").read_bytes() != deck.NETLIST.read_bytes():
-            sys.exit("netlist changed since that run")
     else:
         work.mkdir(parents=True)
         deck.stage(work)
         submit(work, "natural", {p.id: deck.compose(p) for p in points})
+    # before the free-bias results are reused and the second job is submitted
+    inputs = deck.verify_staged(work)
     results = measure(work, "natural", points)
 
     held = []
@@ -159,10 +160,11 @@ def run(resume: str | None = None) -> None:
         {"run_id": run_id, "git_commit": sha, "convergence_bound": CONVERGENCE_BOUND,
          "settle_limit": analyze.SETTLE_LIMIT, "grade_from_ns": analyze.GRADE_FROM_NS,
          "netlist_sha256": hashlib.sha256(deck.NETLIST.read_bytes()).hexdigest(),
-         "points": results, "resistors": resistors}, indent=1) + "\n")
+         "inputs": inputs, "points": results, "resistors": resistors}, indent=1) + "\n")
     for stage in ("natural", "held"):
         shutil.copy2(work / f"{stage}-request.json", out / f"{stage}-request.json")
         shutil.copy2(work / f"{stage}-report.json", out / f"{stage}-report.json")
+    shutil.copy2(work / deck.INPUTS, out / deck.INPUTS)
     for spice in sorted(work.glob("*.spice")):
         if spice.name != "dut.spice":
             (out / "decks").mkdir(exist_ok=True)
@@ -170,7 +172,43 @@ def run(resume: str | None = None) -> None:
     print(out)
 
 
+def regrade(run_id: str) -> None:
+    """Grade a run's collected waveforms again with today's analysis, into a
+    new ``<id>-regrade`` run. Nothing is simulated and ``<id>`` is not touched.
+    """
+    old = json.loads((HERE / "runs" / run_id / "results.json").read_text())
+    work = deck.ROOT / ".cache" / "rcosc-runs" / run_id
+    sha = subprocess.run(["git", "rev-parse", "--short=7", "HEAD"], cwd=HERE,
+                         capture_output=True, text=True, check=True).stdout.strip()
+    pdk = deck.checked_pdk()
+    inputs = deck.manifest(pdk)
+    bad = deck.input_mismatches(work, inputs["sha256"])
+    if bad:
+        sys.exit(f"staged inputs of {run_id} are not the pinned ones: {', '.join(bad)}")
+    points = {}
+    for name, was in old["points"].items():
+        p = was["point"]
+        point = deck.Point(mos=p["mos"], temp=p["temp_c"], vdd=p["vdd"], res=p["res"],
+                           solver=p["solver"], hold=p["hold"] and tuple(p["hold"]))
+        wave = work / ("held" if p["hold"] else "natural") / name / "wave.txt"
+        digest = hashlib.sha256(wave.read_bytes()).hexdigest()
+        if digest != was["wave_sha256"]:
+            sys.exit(f"{name}: waveform is not the one {run_id} recorded")
+        points[name] = analyze.analyze(wave, point.vdd, point.t_en_ns, point.t_stop_ns)
+        points[name].update(point=p, wave_sha256=digest)
+
+    out = HERE / "runs" / f"{run_id}-regrade"
+    out.mkdir()
+    (out / "results.json").write_text(json.dumps(
+        {**old, "run_id": out.name, "regrade_of": run_id, "analysis_commit": sha,
+         "inputs": inputs, "points": points}, indent=1) + "\n")
+    print(out)
+
+
 if __name__ == "__main__":
-    if sys.argv[1:2] != ["run"] or len(sys.argv) > 3:
+    if sys.argv[1:2] == ["run"] and len(sys.argv) <= 3:
+        run(*sys.argv[2:])
+    elif sys.argv[1:2] == ["regrade"] and len(sys.argv) == 3:
+        regrade(sys.argv[2])
+    else:
         sys.exit(__doc__)
-    run(*sys.argv[2:])

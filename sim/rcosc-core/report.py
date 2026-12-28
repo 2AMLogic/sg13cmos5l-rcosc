@@ -11,6 +11,7 @@ import math
 import sys
 from pathlib import Path
 
+import analyze
 import campaign
 import deck
 
@@ -37,33 +38,44 @@ class Run:
     def convergence(self, keys) -> tuple[list[str], bool]:
         """Table of the tight-solver change for (mos, temp, vdd, held) keys."""
         bound = self.data["convergence_bound"]
-        rows = ["| Point | T_core base (ns) | T_core tight (ns) | change | settle spread base / tight | verdict |",
-                "|---|---|---|---|---|---|"]
+        rows = ["| Point | T_core base (ns) | T_core tight (ns) | change | settle spread base / tight | output clock | verdict |",
+                "|---|---|---|---|---|---|---|"]
         ok = True
         for mos, temp, vdd, held in keys:
             a, b = (self.get(mos, temp, vdd, s, held) for s in campaign.SOLVERS)
             change = b["t_core_s"] / a["t_core_s"] - 1
-            good = abs(change) <= bound and a["settled"] and b["settled"]
+            faults = a["clock_faults"] + b["clock_faults"]
+            clock = a["clock_ok"] and b["clock_ok"]
+            good = abs(change) <= bound and a["settled"] and b["settled"] and clock
             ok &= good
             rows.append(
                 f"| {mos} {temp:g} C {vdd:.2f} V{' (bias held)' if held else ''} | "
                 f"{a['t_core_s'] * 1e9:.4f} | {b['t_core_s'] * 1e9:.4f} | {change * 100:+.4f} % | "
                 f"{a['settle_spread'] * 100:.4f} % / {b['settle_spread'] * 100:.4f} % | "
-                f"{'pass' if good else 'FAIL'} |")
+                f"{'ok' if clock else '; '.join(faults)} | {'pass' if good else 'FAIL'} |")
         return rows, ok
 
     def write(self, name: str, title: str, ok: bool, body: list[str], keys=None) -> None:
         d = self.data
+        raw = d.get("regrade_of", d["run_id"])
         head = [
             f"# {title}", "",
             f"- Record: `{d['run_id']}-{name}`",
-            f"- Verdict: **{'pass' if ok else 'fail'}** (solver convergence and settling; "
+            f"- Verdict: **{'pass' if ok else 'fail'}** (solver convergence, settling and output clock; "
             "no spec row is ratified, issue #1)",
             f"- Commit `{d['git_commit']}`, netlist `design/rcosc.spice` sha256 `{d['netlist_sha256'][:16]}`",
-            f"- Raw results, requests, klt reports and decks: `../runs/{d['run_id']}/`",
-            "",
+            f"- Raw results, requests, klt reports and decks: `../runs/{raw}/`",
         ]
-        notes = self.dir / "NOTES.md"
+        if raw != d["run_id"]:
+            head += [f"- Supersedes `{raw}-{name}`: the same waveforms (hashes checked, nothing "
+                     f"re-simulated) graded at commit `{d['analysis_commit']}`, which also checks the "
+                     "clock at the output pin through the stop time and takes f_out from it. "
+                     f"Results: `../runs/{d['run_id']}/results.json`",
+                     "- Model inputs: the run's staged files match the pinned PDK "
+                     f"`{d['inputs']['pdk_commit'][:12]}` and netlist. This was checked after the "
+                     "run; the batch reports carry no per-unit input hashes"]
+        head += [""]
+        notes = self.dir.parent / raw / "NOTES.md"
         if notes.exists():
             head += ["## Run provenance", "", notes.read_text().rstrip(), ""]
         if keys is not None:
@@ -73,7 +85,9 @@ class Run:
                 f"Bounds fixed in `campaign.py` / `analyze.py` before the run: the period may move by at most "
                 f"{d['convergence_bound'] * 100:.2f} % from the base setting (tmax 50 ps, reltol 1e-4) to the tight "
                 f"one (tmax 20 ps, reltol 1e-5). Graded periods start {d['grade_from_ns']:g} ns after EN, and "
-                f"their (max - min) / mean must not exceed {d['settle_limit'] * 100:.1f} %.", "",
+                f"their (max - min) / mean must not exceed {d['settle_limit'] * 100:.1f} %. "
+                f"The output must have edges up to the stop time, and every graded output period must "
+                f"span two driver edges and be within {analyze.DIVIDE_TOL * 100:.1f} % of two core periods.", "",
             ] + rows + [""]
         out = HERE / "records" / f"{d['run_id']}-{name}.md"
         out.parent.mkdir(exist_ok=True)
@@ -165,6 +179,10 @@ def supply(run: Run) -> None:
     run.write("supply", "Supply sensitivity, split", run.convergence(keys)[1], body, keys)
 
 
+def startup_us(r: dict) -> str:
+    return "not reached" if r["startup_s"] is None else f"{r['startup_s'] * 1e6:.4f} us"
+
+
 def startup_row(r: dict, label: str) -> str:
     return (f"| {label} | {r['f_out_hz'] / 1e6:.3f} | {r['first_edge_s'] * 1e9:.1f} | "
             f"{'not reached' if r['startup_s'] is None else format(r['startup_s'] * 1e9, '.1f')} | "
@@ -187,7 +205,7 @@ def typical(run: Run) -> None:
                      startup_row(run.get("mos_tt", 27.0, 1.2), "mos_tt 27 C 1.20 V"), ""]
     body += ["Against the draft (unratified) README rows, at 25 C:", "",
              "| Row | Draft | Measured |", "|---|---|---|",
-             f"| Startup to within +/-5 % | <= 2.0 us | {r['startup_s'] * 1e6:.4f} us |",
+             f"| Startup to within +/-5 % | <= 2.0 us | {startup_us(r)} |",
              f"| Duty cycle, 20 fF | 48 to 52 % | {r['duty_min'] * 100:.2f} to {r['duty_max'] * 100:.2f} % |",
              f"| Active current | <= 120 uA | {r['i_vdd_a'] * 1e6:.1f} uA |",
              f"| Output frequency | 16.0 MHz (after trim) | {r['f_out_hz'] / 1e6:.3f} MHz (untrimmed, no trim bank yet) |"]
@@ -198,8 +216,12 @@ def cold_start(run: Run) -> None:
     keys = [(m, -40.0, 1.08, False) for m in MOS]
     body = ["## Start from EN rising at -40 C, 1.08 V, five MOS corners", "", PASSIVES, "", STIMULUS, ""]
     body += TABLE + [startup_row(run.get(m, -40.0, 1.08), f"{m} -40 C 1.08 V") for m in MOS]
-    body += ["", "Each corner oscillates through the whole graded window. This covers `res_typ` only."]
-    run.write("cold-start", "Cold, low-supply startup", run.convergence(keys)[1], body, keys)
+    ok = run.convergence(keys)[1]
+    running = all(run.get(m, -40.0, 1.08, s)["clock_ok"] for m in MOS for s in campaign.SOLVERS)
+    body += ["", ("Each corner's output toggles through to the stop time." if running else
+                  "**At least one corner's output does not run through to the stop time**; see the "
+                  "output clock column.") + " This covers `res_typ` only."]
+    run.write("cold-start", "Cold, low-supply startup", ok, body, keys)
 
 
 def resistors(run: Run) -> None:
@@ -224,5 +246,9 @@ def resistors(run: Run) -> None:
 
 if __name__ == "__main__":
     run = Run(Path(sys.argv[1]).resolve())
-    for step in (share, supply, typical, cold_start, resistors):
+    steps = (share, supply, typical, cold_start)
+    # a regrade has no new resistor result: those are DC points, not waveforms
+    if "regrade_of" not in run.data:
+        steps += (resistors,)
+    for step in steps:
         step(run)
