@@ -31,13 +31,13 @@ Model values at `tt` from
 | Shield | none drawn (`subblock` adds a PWell block, not a shield) | same | n/a | n/a |
 | Process spread | none | none | typical only (`moscap_tt`); a statistical section exists, not examined | same |
 | Capacitor temperature coefficient / mismatch | none / none | none / none | via PSP103 / a mismatch section exists, not examined | same |
-| LVS | recognised (see below) | recognised by the PDK runset; not checked here | in the PDK runset; no MOS capacitor class found in klt's curated deck | same |
+| LVS | recognised (see below) | PDK runset has an extraction rule; not checked here | in the PDK runset; no MOS capacitor class found in klt's curated deck | same |
 
 ### Why not the MOS capacitors
 
 About ten times denser (n type), but the capacitance follows the voltage on it.
 A relaxation timing node swings from near 0 V, where the n type loses most of
-its capacitance and the p type is at its minimum across most of the 1.2 V range.
+its capacitance and the p type is low over the lower half of the 1.2 V range.
 The period would then depend on threshold, swing and supply. The n type also
 leaks tens of nA, rising with temperature. The models have no process corners,
 so the spread problem would not go away.
@@ -85,7 +85,7 @@ MoM figure supersedes it.
 
 Consequence for the design: with the draft's `rppd` range of 0.87 to 1.13, R·C
 runs from **0.65 to 1.41** of nominal (the draft row says 0.69 to 1.37). The trim
-range needed rises from a ratio of 1.98 to 2.16.
+range needed rises from a ratio of 1.99 to 2.16.
 
 ## Temperature term: ±100 ppm/K
 
