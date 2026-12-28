@@ -52,6 +52,8 @@ python3 -m unittest discover -s sim/tests -v
 ## Experiments
 
 - [rc-inverter-smoke](rc-inverter-smoke/README.md): toolchain bring-up, one point.
+- [noise-bench](noise-bench/README.md): injected device noise checked against
+  `.noise`, on a 3-stage ring. Grades no spec row.
 
 ## Capacitor corners
 

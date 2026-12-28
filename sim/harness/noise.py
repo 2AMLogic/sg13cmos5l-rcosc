@@ -68,7 +68,8 @@ def _spectrum(freqs, asd, n: int, dt: float, seed: int) -> list[complex]:
 
 def synthesize(sources: list[tuple], n: int, dt: float) -> list[list[float]]:
     """One sequence per ``(freqs, asd, seed)``: independent Gaussian noise
-    whose expected periodogram is ``asd**2``. The seed fixes the sequence."""
+    whose expected periodogram is ``asd**2``. The seed fixes the sequence (to
+    rounding if the grouping into pairs changes; exactly for the same call)."""
     out: list[list[float]] = []
     for i in range(0, len(sources), 2):
         specs = [_spectrum(f, a, n, dt, s) for f, a, s in sources[i:i + 2]]
