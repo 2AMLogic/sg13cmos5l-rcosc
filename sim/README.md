@@ -52,6 +52,8 @@ python3 -m unittest discover -s sim/tests -v
 ## Experiments
 
 - [rc-inverter-smoke](rc-inverter-smoke/README.md): toolchain bring-up, one point.
+- [rcosc-core](rcosc-core/README.md): timing core and comparators (comparator
+  share, supply split, startup, resistor choice).
 
 ## Capacitor corners
 

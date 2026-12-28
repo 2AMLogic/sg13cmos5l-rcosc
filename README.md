@@ -13,7 +13,7 @@ frequency for the spread of the resistor and capacitor in manufacturing.
 
 ```
 Area (measured, post-layout): not yet measured
-Design stage: spec
+Design stage: schematic-sim
 ```
 
 <!-- The two fields above are correct as they stand for a repo where nothing is
@@ -32,15 +32,15 @@ Design stage: spec
      — describing what this repo has produced and recorded evidence for, never
      what it is aiming at. One token; not a range, not a hedge, not prose. -->
 
-**Just opened, specification phase.** Nothing is designed yet, nothing has been
-taped out, and nothing has been measured.
+**Early schematic stage.** The oscillator core has a schematic and recorded
+simulations ([design/](design/README.md), [sim/rcosc-core/](sim/rcosc-core/README.md)).
+No spec row is ratified, nothing is laid out, and nothing has been taped out or
+measured on silicon.
 
 **Not being built yet:**
 
-- **Everything in the circuit.** There is no schematic, no oscillator testbench
-  and no layout. The harness in `sim/harness/` is connected to this process and
-  has run one toolchain smoke bench (see `sim/README.md`), which says nothing
-  about the oscillator.
+- **Trim bank, capacitor device and layout.** The core uses an ideal placeholder
+  capacitor (issue #3) and has no trim bank (issue #5).
 - **On-chip storage of the trim word.** The trim word is an input. Where it is
   stored is the integrator's choice.
 - **Locking to an external clock.** This is a free-running oscillator. A

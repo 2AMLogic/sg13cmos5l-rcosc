@@ -2,6 +2,7 @@
 """Graded runs for issue #4, on the batch fleet through ``klt sim``.
 
     python3 sim/rcosc-core/campaign.py run        # submit, collect, write runs/<id>/
+    python3 sim/rcosc-core/campaign.py run <id>   # resume after the free-bias job passed
     python3 sim/rcosc-core/report.py runs/<id>    # write the records from it
 
 Bounds below were committed before the graded run; they are not edited to fit
@@ -67,7 +68,7 @@ set numdgt=10
 """
 
 
-def submit(work: Path, stage: str, decks: dict[str, str], outputs: list[str]) -> dict:
+def submit(work: Path, stage: str, decks: dict[str, str]) -> dict:
     """One deck-list batch job; returns the klt report and leaves unit dirs."""
     for unit, text in decks.items():
         (work / f"{unit}.spice").write_text(text)
@@ -76,7 +77,9 @@ def submit(work: Path, stage: str, decks: dict[str, str], outputs: list[str]) ->
         "backend": "batch",
         "models": {"pdk": "ihp-sg13cmos5l"},
         "decks": [{"id": u, "deck": f"{u}.spice", "inputs": inputs,
-                   "outputs": outputs, "timeout_s": 1200} for u in decks],
+                   "outputs": [] if u in RES_CORNERS else ["wave.txt"],
+                   "timeout_s": 1200} for u in decks],
+        "options": {"max_workers": 8},
         "batch": {"job_timeout_s": 3000},
     }
     path = work / f"{stage}-request.json"
@@ -106,24 +109,29 @@ def measure(work: Path, stage: str, points: list[deck.Point]) -> dict:
     return results
 
 
-def run() -> None:
+def run(resume: str | None = None) -> None:
     sha = subprocess.run(["git", "rev-parse", "--short=7", "HEAD"], cwd=HERE,
                          capture_output=True, text=True, check=True).stdout.strip()
     dirty = subprocess.run(["git", "status", "--porcelain", "--", "design", "sim/rcosc-core"],
                            cwd=deck.ROOT, capture_output=True, text=True, check=True).stdout
     if dirty.strip():
         sys.exit(f"commit the design and testbench first:\n{dirty}")
-    run_id = f"{datetime.datetime.now(datetime.timezone.utc):%Y%m%d-%H%M%S}-{sha}"
+    run_id = resume or f"{datetime.datetime.now(datetime.timezone.utc):%Y%m%d-%H%M%S}-{sha}"
     work = deck.ROOT / ".cache" / "rcosc-runs" / run_id
-    work.mkdir(parents=True)
-    deck.stage(work)
-
     points = natural_points()
-    decks = {p.id: deck.compose(p) for p in points}
-    decks.update({c: resistor_deck(c) for c in RES_CORNERS})
-    # two jobs: the resistor units write no waveform
-    natural = submit(work, "natural", {p.id: decks[p.id] for p in points}, ["wave.txt"])
-    resistor = submit(work, "resistor", {c: decks[c] for c in RES_CORNERS}, [])
+    if resume:
+        # reuse the collected free-bias job only if it simulated today's decks
+        if json.loads((work / "natural-report.json").read_text())["status"] != "pass":
+            sys.exit("the free-bias job did not pass; start a new run")
+        for p in points:
+            if (work / f"{p.id}.spice").read_text() != deck.compose(p):
+                sys.exit(f"{p.id}: deck changed since that run")
+        if (work / "dut.spice").read_bytes() != deck.NETLIST.read_bytes():
+            sys.exit("netlist changed since that run")
+    else:
+        work.mkdir(parents=True)
+        deck.stage(work)
+        submit(work, "natural", {p.id: deck.compose(p) for p in points})
     results = measure(work, "natural", points)
 
     held = []
@@ -132,12 +140,15 @@ def run() -> None:
             ref = results[deck.Point(mos=m, temp=t, vdd=1.2, solver=s).id]
             hold = (ref["v_nb"], ref["v_sg_pb"])
             held += [deck.Point(mos=m, temp=t, vdd=v, solver=s, hold=hold) for v in SUPPLIES]
-    held_report = submit(work, "held", {p.id: deck.compose(p) for p in held}, ["wave.txt"])
+    # the resistor DC decks ride in the same job, to need one launch, not two
+    decks = {p.id: deck.compose(p) for p in held}
+    decks.update({c: resistor_deck(c) for c in RES_CORNERS})
+    submit(work, "held", decks)
     results.update(measure(work, "held", held))
 
     resistors = {}
     for c in RES_CORNERS:
-        text = (work / "resistor" / c / "stdout.bin").read_text()
+        text = (work / "held" / c / "stdout.bin").read_text()
         for block in re.split(r"^RES ", text, flags=re.M)[1:]:
             values = dict(re.findall(r"^(r_\w+) = (\S+)", block, flags=re.M))
             resistors[f"{c}@{block.split()[0]}"] = {k: float(v) for k, v in values.items()}
@@ -149,7 +160,7 @@ def run() -> None:
          "settle_limit": analyze.SETTLE_LIMIT, "grade_from_ns": analyze.GRADE_FROM_NS,
          "netlist_sha256": hashlib.sha256(deck.NETLIST.read_bytes()).hexdigest(),
          "points": results, "resistors": resistors}, indent=1) + "\n")
-    for stage in ("natural", "resistor", "held"):
+    for stage in ("natural", "held"):
         shutil.copy2(work / f"{stage}-request.json", out / f"{stage}-request.json")
         shutil.copy2(work / f"{stage}-report.json", out / f"{stage}-report.json")
     for spice in sorted(work.glob("*.spice")):
@@ -160,6 +171,6 @@ def run() -> None:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] != ["run"]:
+    if sys.argv[1:2] != ["run"] or len(sys.argv) > 3:
         sys.exit(__doc__)
-    run()
+    run(*sys.argv[2:])
