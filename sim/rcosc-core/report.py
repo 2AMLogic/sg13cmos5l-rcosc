@@ -63,6 +63,9 @@ class Run:
             f"- Raw results, requests, klt reports and decks: `../runs/{d['run_id']}/`",
             "",
         ]
+        notes = self.dir / "NOTES.md"
+        if notes.exists():
+            head += ["## Run provenance", "", notes.read_text().rstrip(), ""]
         if keys is not None:
             rows, _ = self.convergence(keys)
             head += [

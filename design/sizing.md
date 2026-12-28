@@ -62,3 +62,23 @@ remove, and a wider corner spread. Figures: the `-resistor` record in
 
 Trim bank (#5), capacitor device (#3), layout, mismatch, jitter, standby
 current, and passive corners on the oscillator itself (`res_bcs`, `res_wcs`).
+
+## What the first records show
+
+Run `20261228-220645-a512430`, `res_typ`, placeholder capacitor.
+
+| Quantity | `mos_tt` 27 C 1.2 V | `mos_ss` -40 C 1.08 V | `mos_ss` 125 C 1.08 V |
+|---|---|---|---|
+| Delay share of the period | 15.55 % | 21.75 % | 17.72 % |
+| Frequency change, 1.08 to 1.32 V | +4.77 % | +6.60 % (`ss`, -40 C) | +5.15 % (`ss`, 125 C) |
+| of which delay | +4.00 % | +5.75 % | +4.68 % |
+
+**Supply sensitivity is the open problem.** The draft row allows +/-2.5 % over
+supply and temperature together with the code held (not ratified, issue #1).
+The supply change alone spans about that much or more. The thresholds cancel as
+intended (about -0.01 %) and the bias adds little (0.2 to 0.6 %); most of it is
+delay that changes with VDD at constant bias. Lowering it needs less delay
+(more current, against the 120 uA draft row) or delay compensation. This issue
+measures it and does not fix it.
+
+At typical: 16.08 MHz untrimmed, 105 uA at 25 C, duty 49.9 %, startup 27 ns.

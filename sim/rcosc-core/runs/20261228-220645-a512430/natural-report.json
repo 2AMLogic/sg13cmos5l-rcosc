@@ -1,0 +1,825 @@
+{
+  "schema_version": 4,
+  "mode": "decks",
+  "backend": "batch",
+  "engine": "ngspice",
+  "status": "pass",
+  "unit_count": 28,
+  "passed": 28,
+  "errored": 0,
+  "timed_out": 0,
+  "units": [
+    {
+      "id": "mos_tt_res_typ_27c_1p08v_base",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 21.974,
+      "engine_version": "47",
+      "deck": "mos_tt_res_typ_27c_1p08v_base.spice",
+      "deck_sha256": "ddaba75af4eb54a95f881be094dd0b53d322fd2fe5ab53b2671172001fde9721",
+      "stdout": "mos_tt_res_typ_27c_1p08v_base/stdout.bin",
+      "stderr": "mos_tt_res_typ_27c_1p08v_base/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_tt_res_typ_27c_1p08v_tight",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 50.385,
+      "engine_version": "47",
+      "deck": "mos_tt_res_typ_27c_1p08v_tight.spice",
+      "deck_sha256": "f3081c7707f6c358c9da12a2d3d49cda73eae8f3b77ac655d6504a71c55f70c4",
+      "stdout": "mos_tt_res_typ_27c_1p08v_tight/stdout.bin",
+      "stderr": "mos_tt_res_typ_27c_1p08v_tight/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_tt_res_typ_27c_1p20v_base",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 22.313,
+      "engine_version": "47",
+      "deck": "mos_tt_res_typ_27c_1p20v_base.spice",
+      "deck_sha256": "0cc2dd77fa1300d4cdcec74b44d5550d8da7885d796da37ea0e5039f4612f966",
+      "stdout": "mos_tt_res_typ_27c_1p20v_base/stdout.bin",
+      "stderr": "mos_tt_res_typ_27c_1p20v_base/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_tt_res_typ_27c_1p20v_tight",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 51.27,
+      "engine_version": "47",
+      "deck": "mos_tt_res_typ_27c_1p20v_tight.spice",
+      "deck_sha256": "b241131cacd3a6704dc1adb10b870b218353fea8c8ea146bd246f3169a525114",
+      "stdout": "mos_tt_res_typ_27c_1p20v_tight/stdout.bin",
+      "stderr": "mos_tt_res_typ_27c_1p20v_tight/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_tt_res_typ_27c_1p32v_base",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 22.842,
+      "engine_version": "47",
+      "deck": "mos_tt_res_typ_27c_1p32v_base.spice",
+      "deck_sha256": "773228e80ec53c3bc8b85e6222b7027215cf330f40d8dc67eb91d552d563b2da",
+      "stdout": "mos_tt_res_typ_27c_1p32v_base/stdout.bin",
+      "stderr": "mos_tt_res_typ_27c_1p32v_base/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_tt_res_typ_27c_1p32v_tight",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 52.547,
+      "engine_version": "47",
+      "deck": "mos_tt_res_typ_27c_1p32v_tight.spice",
+      "deck_sha256": "1707866af7a452d043a5b7fd65cb0a147fc8adbc323a85991313f622b670ca5b",
+      "stdout": "mos_tt_res_typ_27c_1p32v_tight/stdout.bin",
+      "stderr": "mos_tt_res_typ_27c_1p32v_tight/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_ss_res_typ_m40c_1p08v_base",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 21.668,
+      "engine_version": "47",
+      "deck": "mos_ss_res_typ_m40c_1p08v_base.spice",
+      "deck_sha256": "9037163682934420056413663fbc256470b26fad4433d741a18a48816f10c7c7",
+      "stdout": "mos_ss_res_typ_m40c_1p08v_base/stdout.bin",
+      "stderr": "mos_ss_res_typ_m40c_1p08v_base/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_ss_res_typ_m40c_1p08v_tight",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 49.943,
+      "engine_version": "47",
+      "deck": "mos_ss_res_typ_m40c_1p08v_tight.spice",
+      "deck_sha256": "e136e780dfc544459fc2d594fa5cb1536118770a3eff5db3eaae3e5473e66b80",
+      "stdout": "mos_ss_res_typ_m40c_1p08v_tight/stdout.bin",
+      "stderr": "mos_ss_res_typ_m40c_1p08v_tight/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_ss_res_typ_m40c_1p20v_base",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 22.19,
+      "engine_version": "47",
+      "deck": "mos_ss_res_typ_m40c_1p20v_base.spice",
+      "deck_sha256": "cef06ef24cdeb4cafab9c01eaf481a4a97ee3015fc59b75a025061dd7e92ccb2",
+      "stdout": "mos_ss_res_typ_m40c_1p20v_base/stdout.bin",
+      "stderr": "mos_ss_res_typ_m40c_1p20v_base/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_ss_res_typ_m40c_1p20v_tight",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 50.873,
+      "engine_version": "47",
+      "deck": "mos_ss_res_typ_m40c_1p20v_tight.spice",
+      "deck_sha256": "775e94dfcf86619c09896917d1e73dc7b83f45b67dcb96bb95b869d86ba4941f",
+      "stdout": "mos_ss_res_typ_m40c_1p20v_tight/stdout.bin",
+      "stderr": "mos_ss_res_typ_m40c_1p20v_tight/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_ss_res_typ_m40c_1p32v_base",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 22.711,
+      "engine_version": "47",
+      "deck": "mos_ss_res_typ_m40c_1p32v_base.spice",
+      "deck_sha256": "beee9ed4229ad9627bd3b63f50b60cd380a777b7a701e4019797c88e63682de9",
+      "stdout": "mos_ss_res_typ_m40c_1p32v_base/stdout.bin",
+      "stderr": "mos_ss_res_typ_m40c_1p32v_base/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_ss_res_typ_m40c_1p32v_tight",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 52.213,
+      "engine_version": "47",
+      "deck": "mos_ss_res_typ_m40c_1p32v_tight.spice",
+      "deck_sha256": "873295de25e066c628de95ccbd6ffa3e8a3826f82558ac15ad159838ca17a01d",
+      "stdout": "mos_ss_res_typ_m40c_1p32v_tight/stdout.bin",
+      "stderr": "mos_ss_res_typ_m40c_1p32v_tight/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_ss_res_typ_125c_1p08v_base",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 20.92,
+      "engine_version": "47",
+      "deck": "mos_ss_res_typ_125c_1p08v_base.spice",
+      "deck_sha256": "9ed5410fd06143fc053888d4de78dcb808f6f3b4d183cbf6a59f464283fc4e5b",
+      "stdout": "mos_ss_res_typ_125c_1p08v_base/stdout.bin",
+      "stderr": "mos_ss_res_typ_125c_1p08v_base/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_ss_res_typ_125c_1p08v_tight",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 48.677,
+      "engine_version": "47",
+      "deck": "mos_ss_res_typ_125c_1p08v_tight.spice",
+      "deck_sha256": "8c8680ad7aa2ec0cf3bf01bfa8808c4acd301713484923449393c197c3e56876",
+      "stdout": "mos_ss_res_typ_125c_1p08v_tight/stdout.bin",
+      "stderr": "mos_ss_res_typ_125c_1p08v_tight/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_ss_res_typ_125c_1p20v_base",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 21.492,
+      "engine_version": "47",
+      "deck": "mos_ss_res_typ_125c_1p20v_base.spice",
+      "deck_sha256": "f365ddc3e11b281df80e47ea0de29cf46b30729c7cc4bf4799ad3c53fa9b82c8",
+      "stdout": "mos_ss_res_typ_125c_1p20v_base/stdout.bin",
+      "stderr": "mos_ss_res_typ_125c_1p20v_base/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_ss_res_typ_125c_1p20v_tight",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 49.825,
+      "engine_version": "47",
+      "deck": "mos_ss_res_typ_125c_1p20v_tight.spice",
+      "deck_sha256": "ae5a21f4e00d20462e4a389c96a25bedc874585cfa62745faa5a76f38c2e024c",
+      "stdout": "mos_ss_res_typ_125c_1p20v_tight/stdout.bin",
+      "stderr": "mos_ss_res_typ_125c_1p20v_tight/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_ss_res_typ_125c_1p32v_base",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 22.106,
+      "engine_version": "47",
+      "deck": "mos_ss_res_typ_125c_1p32v_base.spice",
+      "deck_sha256": "fb583700d7c3378e2b4e1b4a540df76affe0e38af466228a4e196bacb08d7a05",
+      "stdout": "mos_ss_res_typ_125c_1p32v_base/stdout.bin",
+      "stderr": "mos_ss_res_typ_125c_1p32v_base/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_ss_res_typ_125c_1p32v_tight",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 50.917,
+      "engine_version": "47",
+      "deck": "mos_ss_res_typ_125c_1p32v_tight.spice",
+      "deck_sha256": "1d73067866b64149d679b31b206fd6035b34b10b0bd77758f0e228a95d50b02a",
+      "stdout": "mos_ss_res_typ_125c_1p32v_tight/stdout.bin",
+      "stderr": "mos_ss_res_typ_125c_1p32v_tight/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_tt_res_typ_m40c_1p08v_base",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 21.628,
+      "engine_version": "47",
+      "deck": "mos_tt_res_typ_m40c_1p08v_base.spice",
+      "deck_sha256": "ca807d76bb4cc0f7e645a6c48aea4a67673249f5df5c8e399e8584830b01aba7",
+      "stdout": "mos_tt_res_typ_m40c_1p08v_base/stdout.bin",
+      "stderr": "mos_tt_res_typ_m40c_1p08v_base/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_tt_res_typ_m40c_1p08v_tight",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 50.65,
+      "engine_version": "47",
+      "deck": "mos_tt_res_typ_m40c_1p08v_tight.spice",
+      "deck_sha256": "f5a13dd2bfc8fd6dd433b6314e6bcb15f1d0ae312b902142c941744f209a7fb9",
+      "stdout": "mos_tt_res_typ_m40c_1p08v_tight/stdout.bin",
+      "stderr": "mos_tt_res_typ_m40c_1p08v_tight/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_ff_res_typ_m40c_1p08v_base",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 22.095,
+      "engine_version": "47",
+      "deck": "mos_ff_res_typ_m40c_1p08v_base.spice",
+      "deck_sha256": "765fd49e097c48ad4736a451a03d935f16f97c1e80eef500efc6cefe876552b7",
+      "stdout": "mos_ff_res_typ_m40c_1p08v_base/stdout.bin",
+      "stderr": "mos_ff_res_typ_m40c_1p08v_base/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_ff_res_typ_m40c_1p08v_tight",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 50.991,
+      "engine_version": "47",
+      "deck": "mos_ff_res_typ_m40c_1p08v_tight.spice",
+      "deck_sha256": "19993c1d1a09da6bcd324412ce23d9203ee89f4af72aa71f100e0ba91b7ec114",
+      "stdout": "mos_ff_res_typ_m40c_1p08v_tight/stdout.bin",
+      "stderr": "mos_ff_res_typ_m40c_1p08v_tight/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_sf_res_typ_m40c_1p08v_base",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 21.681,
+      "engine_version": "47",
+      "deck": "mos_sf_res_typ_m40c_1p08v_base.spice",
+      "deck_sha256": "43c433838c09ac0e17220f27b2e58936f01575ed8288212723f3cccd77e8b1eb",
+      "stdout": "mos_sf_res_typ_m40c_1p08v_base/stdout.bin",
+      "stderr": "mos_sf_res_typ_m40c_1p08v_base/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_sf_res_typ_m40c_1p08v_tight",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 50.346,
+      "engine_version": "47",
+      "deck": "mos_sf_res_typ_m40c_1p08v_tight.spice",
+      "deck_sha256": "2a77644b3338b967e7f427426e110c5ea550679a1374d4f05dd7027b43dda724",
+      "stdout": "mos_sf_res_typ_m40c_1p08v_tight/stdout.bin",
+      "stderr": "mos_sf_res_typ_m40c_1p08v_tight/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_fs_res_typ_m40c_1p08v_base",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 21.709,
+      "engine_version": "47",
+      "deck": "mos_fs_res_typ_m40c_1p08v_base.spice",
+      "deck_sha256": "678deb45fb3948de6b7a62e1e05b582aa5ad311b07a9d2fd1333111d0c6f11f6",
+      "stdout": "mos_fs_res_typ_m40c_1p08v_base/stdout.bin",
+      "stderr": "mos_fs_res_typ_m40c_1p08v_base/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_fs_res_typ_m40c_1p08v_tight",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 50.332,
+      "engine_version": "47",
+      "deck": "mos_fs_res_typ_m40c_1p08v_tight.spice",
+      "deck_sha256": "91b9fdcc1433fbe507eaa9ec563602894888f733891fbba58fa66a41d6de4ad1",
+      "stdout": "mos_fs_res_typ_m40c_1p08v_tight/stdout.bin",
+      "stderr": "mos_fs_res_typ_m40c_1p08v_tight/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_tt_res_typ_25c_1p20v_base",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 22.086,
+      "engine_version": "47",
+      "deck": "mos_tt_res_typ_25c_1p20v_base.spice",
+      "deck_sha256": "82bd8b364a7eb4fc668a871802e6f3430cf306312c435c6c0f7c7a1a90636461",
+      "stdout": "mos_tt_res_typ_25c_1p20v_base/stdout.bin",
+      "stderr": "mos_tt_res_typ_25c_1p20v_base/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    },
+    {
+      "id": "mos_tt_res_typ_25c_1p20v_tight",
+      "status": "pass",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_s": 50.741,
+      "engine_version": "47",
+      "deck": "mos_tt_res_typ_25c_1p20v_tight.spice",
+      "deck_sha256": "8d3306bb7f800cfe7896ac4cf3d923dc77c418eca4bd74e48dfe0d9ea77f62b6",
+      "stdout": "mos_tt_res_typ_25c_1p20v_tight/stdout.bin",
+      "stderr": "mos_tt_res_typ_25c_1p20v_tight/stderr.bin",
+      "outputs": [
+        "wave.txt"
+      ],
+      "missing_outputs": [],
+      "host_resolved": [],
+      "diagnostics": [],
+      "output_sha256": {
+        "wave.txt": null
+      },
+      "input_sha256": null,
+      "include_sha256": null,
+      "stdout_sha256": null,
+      "stderr_sha256": null
+    }
+  ],
+  "outdir": {
+    "path": null,
+    "scope": "external"
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "klt_version": "0.10.0",
+    "max_workers": 8,
+    "engine_host": "worker",
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-a134824503e6",
+      "capacity": "spot",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "c7i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 176,
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.15.dev615+ga14b44f11295",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "decks"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+        },
+        "pdk": {
+          "variant": "ihp-sg13cmos5l",
+          "root": "/opt/pdk",
+          "stamp_scheme": "store-version-sha256",
+          "stamp_sha256": "035cfffffd8cebde300248a30740ecbd3882b1717a2dbab0a223cb33c7ddd1a7",
+          "stamp_text": "store:f7bca32694fe3d58be0cc7d9df4b9f5db7161a14",
+          "models_staged": false,
+          "stamp_scope": "image",
+          "install": {
+            "sha256": "2be84a2b05f0cdea1a2e517268118604f5c231a84fbd8190b805e76201a9ebd7",
+            "version": "f7bca32694fe3d58be0cc7d9df4b9f5db7161a14",
+            "via": null,
+            "synced": null
+          },
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "diagnostics": [
+          "pdk stamp unreadable: FileNotFoundError"
+        ],
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "ngspice_init": null,
+        "threads_per_worker": null
+      },
+      "runner_model_inputs": null,
+      "capacity_wait": {
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 74.188,
+        "attempts": 2
+      },
+      "client_submitted_at": "2026-12-28T22:06:52.558551Z",
+      "client_launched_at": "2026-12-28T22:15:56.250130Z",
+      "client_status_terminal_at": "2026-12-28T22:19:07.069675Z",
+      "client_collected_at": "2026-12-28T22:19:11.538148Z",
+      "job_ceiling": {
+        "basis": "caller_job_timeout",
+        "unit_count": 28,
+        "per_unit_timeout_s": 1200.0,
+        "overhead_s": 0.0,
+        "job_bound_s": 3000.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 28,
+        "recommended_hosts": 1,
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "not_comparable",
+        "reason": "runner_hash_unavailable"
+      }
+    },
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314",
+      "probe": "ok",
+      "reason": null
+    }
+  }
+}
