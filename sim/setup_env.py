@@ -9,7 +9,8 @@ Reads sim/pdk.json and, re-running cheaply when already done:
    one pinned IHP-Open-PDK commit into ``pdks/ihp-open-pdk/`` -- the CMOS5L
    tree is largely symlinks into the SG13G2 one, so they must match;
 2. uses ``ngspice`` from PATH if it is new enough for OSDI 0.4 and was built
-   with OSDI support, else builds the pinned release into ``.cache/ngspice/`` (needs gcc, make, bison, flex);
+   with OSDI support, else builds the
+   pinned release into ``.cache/ngspice/`` (needs gcc, make, bison, flex);
 3. downloads the pinned OpenVAF-Reloaded into ``.cache/openvaf-r/`` (the
    published binary is linux-x86_64, the only platform this script supports);
 4. compiles all OSDI models from the pinned tree, records their hashes in
