@@ -54,7 +54,12 @@ class Config(unittest.TestCase):
 
     def test_corners_use_real_section_names(self):
         for name, corner in corners.CORNERS.items():
-            self.assertEqual(corner.sections, (f"mos_{name}", "res_typ", "cap_typ"))
+            # <mos>, <mos>_cap_lo, <mos>_cap_hi, and the tt_cap_bcs/wcs controls
+            mos, _, variant = name.partition("_")
+            cap = variant if variant in ("cap_bcs", "cap_wcs") else "cap_typ"
+            self.assertIn(mos, corners.CORNER_SETS["mos"])
+            self.assertIn(variant, ("", "cap_lo", "cap_hi", "cap_bcs", "cap_wcs"))
+            self.assertEqual(corner.sections, (f"mos_{mos}", "res_typ", cap))
 
 
 class Deck(WithTempDir):

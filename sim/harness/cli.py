@@ -94,7 +94,7 @@ from .report import (
     write_record,
 )
 from .runner import NgspiceMissing, absolute_path, ngspice_version, run_grid
-from .testbench import discover, freeze, load
+from .testbench import check_cap_scale_applied, discover, freeze, load
 
 SIM_DIR = Path(__file__).resolve().parent.parent
 
@@ -279,6 +279,11 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     corners = _select_corners(args, tb)
     if corners is None:
+        return 2
+    try:
+        check_cap_scale_applied(tb, corners)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
         return 2
 
     pdk = _resolve_pdk()

@@ -43,8 +43,12 @@ From a rising `EN`, `CAP` starts below `VL` and the latch is set.
 
 ## Capacitors
 
-- **Timing capacitor, placeholder:** `CTIM` = 400 fF, an ideal capacitor. Issue
-  #3 decides the real device and its spread.
+- **Timing capacitor, placeholder:** `CTIM` = 400 fF, an ideal capacitor.
+  [Decision record 0001](../spec/decision-records/0001-timing-capacitor.md)
+  (issue #3, **proposed**, merged while this design was being simulated) names
+  `cap_cmomi` with MINUS grounded and an assumed +/-25 % spread. The netlist and
+  records here do not use it yet; swapping it in, crossing the assumed spread
+  with the resistor and MOS corners, and re-recording is still to do.
 - **Layout capacitance allowance:** `CLAY_CAP` = 50 fF on `CAP`, and 5 fF on
   each comparator internal node (`HO`, `HD`, `LO`, `LD`). These are
   allowances, not extracted values. Post-layout extraction replaces them.
@@ -60,7 +64,7 @@ remove, and a wider corner spread. Figures: the `-resistor` record in
 
 ## Not covered
 
-Trim bank (#5), capacitor device (#3), layout, mismatch, jitter, standby
+Trim bank (#5), the `cap_cmomi` device and its assumed spread, layout, mismatch, jitter, standby
 current, and passive corners on the oscillator itself (`res_bcs`, `res_wcs`).
 
 ## What the first records show

@@ -612,6 +612,8 @@ def matrix_conformance(tb: Testbench, points) -> dict:
     temps = {round(p.temp_c, 6) for p in points}
     supplies = {round(p.vdd, 6) for p in points}
     process = {p.corner.name for p in points}
+    # Capacitor variants of one MOS section are not further process corners.
+    mos = {p.corner.sections[0] for p in points}
 
     required_temps = {round(t, 6) for t in DEFAULT_TEMPERATURES_C}
     nominal = tb.nominal_supply_v
@@ -630,9 +632,9 @@ def matrix_conformance(tb: Testbench, points) -> dict:
         missing.append(
             "supply: missing " + ", ".join(f"{v:.2f} V" for v in sorted(required_supplies - supplies))
         )
-    if len(process) < MIN_PROCESS_CORNERS:
+    if len(mos) < MIN_PROCESS_CORNERS:
         missing.append(
-            f"process: only {len(process)} corner(s) ({', '.join(sorted(process))}); "
+            f"process: only {len(mos)} corner(s) ({', '.join(sorted(mos))}); "
             f"at least {MIN_PROCESS_CORNERS} expected"
         )
 
@@ -751,7 +753,8 @@ def build_record(
             seen.add(point.corner.name)
             corners.append(
                 {"name": point.corner.name, "sections": list(point.corner.sections),
-                 "description": point.corner.description}
+                 "description": point.corner.description,
+                 "cap_scale": point.corner.cap_scale, "cap_source": point.corner.cap_source}
             )
 
     point_records = [r.as_dict(base=tb.experiment_dir) for r in results]
@@ -913,6 +916,11 @@ def render_markdown(record: dict) -> str:
         lines.append("  - **Subset of the mandated PVT matrix.** Gaps: "
                      + "; ".join(record["matrix"]["missing"]) + ".")
         lines.append("  - Justification: " + (record["subset_reason"] or "(none given)"))
+
+    scaled = [c for c in grid["corners"] if "cap_scale" in c]
+    if scaled:
+        lines.append("- **Capacitor scale factor** (multiplies each `m={cap_scale}` capacitor):")
+        lines += [f"  - `{c['name']}`: {c['cap_scale']:g} -- {c['cap_source']}" for c in scaled]
 
     tbp = record.get("testbench") or {}
     if tbp.get("manifest_sha256") or tbp.get("netlist_sha256"):

@@ -40,7 +40,8 @@ measured on silicon.
 **Not being built yet:**
 
 - **Trim bank, capacitor device and layout.** The core uses an ideal placeholder
-  capacitor (issue #3) and has no trim bank (issue #5).
+  capacitor (decision record 0001 proposes `cap_cmomi`) and has no trim bank
+  (issue #5).
 - **On-chip storage of the trim word.** The trim word is an input. Where it is
   stored is the integrator's choice.
 - **Locking to an external clock.** This is a free-running oscillator. A
@@ -50,7 +51,10 @@ measured on silicon.
 metal-oxide-metal (MoM) capacitors in the PDK, `cap_cmomi` and `cap_cmomf`, have
 no process-corner, mismatch or temperature data: every corner section returns
 the same nominal value. Simulation alone therefore cannot show that the trim
-range covers real capacitor spread. Issue #3 deals with this first.
+range covers real capacitor spread.
+[Decision record 0001](spec/decision-records/0001-timing-capacitor.md)
+(proposed) chooses `cap_cmomi` and assumes ±25 % spread, which is wider than the
+±20.6 % still shown in the draft table below.
 
 ## Built agent-native
 

@@ -54,9 +54,22 @@ python3 -m unittest discover -s sim/tests -v
 - [rc-inverter-smoke](rc-inverter-smoke/README.md): toolchain bring-up, one point.
 - [rcosc-core](rcosc-core/README.md): timing core and comparators (comparator
   share, supply split, startup, resistor choice).
+- `rc-cap-scale-control`: control that the capacitor scale factor sets the period.
+- `rc-cap-section-control`: control that the PDK `cap_*` sections do not.
+- `cap-compare`: what the models return for the candidate capacitors.
 
-## Capacitor corners
+## Capacitor spread
 
 The PDK's `cap_typ`, `cap_bcs` and `cap_wcs` sections load the same nominal MoM
-models. The harness therefore holds `cap_typ` in every corner, and no result
-here says anything about capacitor spread.
+models, so no `cap_*` section says anything about capacitor spread. The harness
+applies an **assumed** scale factor instead (see
+[the decision record](../spec/decision-records/0001-timing-capacitor.md)):
+
+- put `m={cap_scale}` on every timing capacitor in the netlist fragment (a
+  scaled corner is refused on a fragment that never uses it);
+- corners `<mos>_cap_lo` / `<mos>_cap_hi` are 0.75 / 1.25 times nominal, and
+  `--corners mos_cap` crosses them with the five MOS corners;
+- every record lists each corner's factor and its source.
+
+Resistor corners are not yet defined in the harness, and no temperature term is
+applied to the capacitor. The accuracy benches need both.

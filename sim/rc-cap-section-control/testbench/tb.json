@@ -1,0 +1,33 @@
+{
+  "name": "rc-cap-section-control",
+  "netlist": "rc_relax.spice",
+  "description": "Switching the PDK capacitor section alone does not change the period.",
+  "claim": "Switching cap_typ to cap_bcs or cap_wcs, with the scale factor held at 1, leaves the period unchanged (spread at most 0.001 %): the PDK sections model no capacitor spread.",
+  "netlist_provenance": "schematic (hand-written control circuit, not the oscillator design)",
+  "nominal_supply_v": 1.2,
+  "supply_tolerance": 0,
+  "temperatures_c": [
+    27
+  ],
+  "corners": [
+    "tt",
+    "tt_cap_bcs",
+    "tt_cap_wcs"
+  ],
+  "analyses": [
+    "tran 0.01n 1.2u 0 0.01n uic",
+    "meas tran t_a when v(nc)=0.55 rise=3",
+    "meas tran t_b when v(nc)=0.55 rise=8"
+  ],
+  "measure": {
+    "period_s": "(t_b - t_a) / 5",
+    "cap_factor": "v(fac)[0]",
+    "period_per_factor_s": "(t_b - t_a) / 5 / v(fac)[0]"
+  },
+  "checks": {
+    "period_s": {
+      "max_spread_pct": 0.001,
+      "description": "PDK capacitor sections are identical"
+    }
+  }
+}

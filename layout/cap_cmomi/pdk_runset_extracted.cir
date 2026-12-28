@@ -1,0 +1,8 @@
+* Extracted by the PDK KLayout LVS runset (sg13cmos5l.lvs, IHP-Open-PDK f7bca326)
+* from cap_cmomi_30x30.gds. Note w/l are the marker extents, not the 30u x 30u
+* cell parameters.
+* Extracted by KLayout with SG13CMOS5L LVS runset on : 28/12/2026 21:29
+
+.SUBCKT cap_cmomi_30x30
+C$1 \$2 \$5 cap_cmomi w=30.01u l=31.2u A=0p P=0u m=1
+.ENDS cap_cmomi_30x30

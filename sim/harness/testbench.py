@@ -19,8 +19,10 @@ whole PVT grid without editing. The harness hands the fragment:
     vdd_val   the supply for this PVT point (nominal, +tol or -tol)
     vdd_nom   the nominal supply, for ratio-style measurements
     temp_c    the temperature for this PVT point (also set via .temp)
+    cap_scale the corner's capacitor scale factor; put ``m={cap_scale}`` on
+              every timing capacitor (see corners.py)
 
-plus anything in the manifest's ``params`` map. Those three names are
+plus anything in the manifest's ``params`` map. Those four names are
 RESERVED (:data:`RESERVED_PVT_PARAMS`, compared case-insensitively): a
 ``params`` key that collides with one is rejected at load time, and
 ``runner.compose_deck`` refuses a hand-built Testbench that does the same.
@@ -224,6 +226,7 @@ MANIFEST_KEYS = (
     "params",
     "checks",
     "options",
+    "extra_libs",
     "evidence",
 )
 
@@ -232,7 +235,7 @@ MANIFEST_KEYS = (
 #: fragment's top-level ``.param`` assignments
 #: (:func:`validate_fragment_param_ownership`); shared by load-time
 #: validation and ``runner.compose_deck``.
-RESERVED_PVT_PARAMS = ("vdd_val", "vdd_nom", "temp_c")
+RESERVED_PVT_PARAMS = ("vdd_val", "vdd_nom", "temp_c", "cap_scale")
 
 
 def reserved_param_collisions(params) -> list[str]:
@@ -458,6 +461,9 @@ class Testbench:
     params: dict[str, str | float] = field(default_factory=dict)
     checks: dict[str, dict] = field(default_factory=dict)
     options: tuple[str, ...] = ()
+    #: ``(file name, section)`` pairs: further ``.lib`` sections from the
+    #: directory of the PDK's capacitor library (e.g. the MOS capacitors).
+    extra_libs: tuple[tuple[str, str], ...] = ()
     evidence: evidence_mod.BaseExtensions = field(default_factory=evidence_mod.BaseExtensions)
     #: The exact bytes of ``tb.json`` / the netlist fragment that :func:`load`
     #: parsed and validated. Every hash, snapshot and frozen
@@ -714,6 +720,33 @@ def _manifest_string_array(manifest: dict, path: Path, field: str,
     return tuple(value)
 
 
+def _manifest_extra_libs(manifest: dict, path: Path) -> tuple[tuple[str, str], ...]:
+    libs = manifest.get("extra_libs", {})
+    if not isinstance(libs, dict) or not all(
+        isinstance(v, str) and re.fullmatch(r"\w+", v) and re.fullmatch(r"\w+\.lib", k)
+        for k, v in libs.items()
+    ):
+        raise ValueError(
+            f"{path}: 'extra_libs' must map a '<name>.lib' file name to a section name"
+        )
+    return tuple(libs.items())
+
+
+def check_cap_scale_applied(tb: Testbench, corners) -> None:
+    """Refuse a scaled corner on a fragment that never uses ``cap_scale``: the
+    record would state a factor that the simulator never applied."""
+    scaled = [c.name for c in corners if c.cap_scale != 1.0]
+    if not scaled:
+        return
+    text = tb.captured_netlist().decode("utf-8")
+    if not any(re.search(r"\{[^}]*\bcap_scale\b[^}]*\}", line, re.IGNORECASE)
+               for _, line in _logical_lines(text)):
+        raise ValueError(
+            f"{tb.netlist}: corner(s) {', '.join(scaled)} scale the capacitor, but the "
+            "fragment never uses {cap_scale}; put m={cap_scale} on each timing capacitor"
+        )
+
+
 def _check_manifest_keys(manifest: dict, path: Path, extra_keys: tuple[str, ...]) -> None:
     allowed = MANIFEST_KEYS + tuple(k for k in extra_keys if k not in MANIFEST_KEYS)
     unknown = sorted(set(manifest) - set(allowed), key=str)
@@ -833,6 +866,7 @@ def load(directory: str | Path, extra_keys: tuple[str, ...] = ()) -> Testbench:
         params=params,
         checks=checks,
         options=options,
+        extra_libs=_manifest_extra_libs(manifest, manifest_path),
         evidence=extensions,
         manifest_bytes=manifest_bytes,
         netlist_bytes=netlist_bytes,
