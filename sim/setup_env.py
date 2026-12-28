@@ -118,11 +118,12 @@ def setup_pdk(config: dict) -> Path:
         root.mkdir(parents=True, exist_ok=True)
         run("git", "init", "-q", str(root))
         run("git", "-C", str(root), "remote", "add", "origin", config["setup"]["repository"])
-    if any(tree_revision(root / tree) != commit for tree in trees):
+    wanted = [f"{tree}/{sub}" for tree in trees for sub in config["setup"]["sparse_paths"]]
+    if (any(tree_revision(root / tree) != commit for tree in trees)
+            or not all((root / path).is_dir() for path in wanted)):
         refuse_local_edits(root)
         print(f"setup: fetching IHP-Open-PDK {commit}")
-        sparse = [f"{tree}/{sub}" for tree in trees for sub in config["setup"]["sparse_paths"]]
-        run("git", "-C", str(root), "sparse-checkout", "set", *sparse)
+        run("git", "-C", str(root), "sparse-checkout", "set", *wanted)
         run("git", "-C", str(root), "fetch", "-q", "--depth", "1", "--filter=blob:none",
             "origin", commit)
         run("git", "-C", str(root), "checkout", "-q", commit)

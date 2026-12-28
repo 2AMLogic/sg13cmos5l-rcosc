@@ -22,7 +22,7 @@
   "pinned_commit": "f7bca32694fe3d58be0cc7d9df4b9f5db7161a14",
   "setup": {
     "repository": "https://github.com/IHP-GmbH/IHP-Open-PDK.git",
-    "sparse_paths": ["libs.tech/ngspice", "libs.tech/verilog-a"],
+    "sparse_paths": ["libs.tech/ngspice", "libs.tech/verilog-a", "libs.tech/xschem"],
     "ngspice": {
       "floor_major": 44,
       "version": "47",
