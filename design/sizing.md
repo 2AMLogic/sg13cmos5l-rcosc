@@ -69,7 +69,8 @@ current, and passive corners on the oscillator itself (`res_bcs`, `res_wcs`).
 
 ## What the first records show
 
-Run `20261228-220645-a512430`, `res_typ`, placeholder capacitor.
+Run `20261228-220645-a512430` (records `-regrade-*`, which supersede the
+first grading of the same waveforms), `res_typ`, placeholder capacitor.
 
 | Quantity | `mos_tt` 27 C 1.2 V | `mos_ss` -40 C 1.08 V | `mos_ss` 125 C 1.08 V |
 |---|---|---|---|
