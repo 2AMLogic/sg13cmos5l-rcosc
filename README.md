@@ -37,9 +37,10 @@ taped out, and nothing has been measured.
 
 **Not being built yet:**
 
-- **Everything in the circuit.** There is no schematic, no testbench and no
-  layout. The harness in `sim/harness/` is generic code and is not connected to
-  this process yet (issue #2).
+- **Everything in the circuit.** There is no schematic, no oscillator testbench
+  and no layout. The harness in `sim/harness/` is connected to this process and
+  has run one toolchain smoke bench (see `sim/README.md`), which says nothing
+  about the oscillator.
 - **On-chip storage of the trim word.** The trim word is an input. Where it is
   stored is the integrator's choice.
 - **Locking to an external clock.** This is a free-running oscillator. A

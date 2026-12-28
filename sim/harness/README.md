@@ -18,8 +18,8 @@ re-derive it.
 
 | Module | Generic core covers |
 |---|---|
-| `pdk.py` | PDK discovery: env var / `PDK_ROOT` / `sim/pdk.local.json` / `sim/pdk.json` / built-in search-root resolution order. PDK name, variant scheme, and model-file paths come from `sim/pdk.json` (block-authored config, not part of this package) rather than being hardcoded. |
-| `corners.py` | The classic five MOS process corners (`tt`/`ff`/`ss`/`fs`/`sf`) as the default corner set, plus the PVT-grid arithmetic (`Corner`, `PvtPoint`, `build_grid`, `supply_points`, `resolve_corners`) and the `sabotage()` negative control. |
+| `pdk.py` | PDK discovery: env var / `PDK_ROOT` / `sim/pdk.local.json` / `sim/pdk.json` / built-in search-root resolution order, plus the revision and OSDI-provenance checks. PDK name, variant scheme, model-file and OSDI paths come from `sim/pdk.json` (block-authored config, not part of this package) rather than being hardcoded. |
+| `corners.py` | The classic five MOS process corners (`tt`/`ff`/`ss`/`fs`/`sf`, loading `mos_*` with `res_typ` and `cap_typ`) as the default corner set, plus the PVT-grid arithmetic (`Corner`, `PvtPoint`, `build_grid`, `supply_points`, `resolve_corners`) and the `sabotage()` negative control. |
 | `toolchain.py` | Toolchain pin/drift checking against `sim/toolchain.json` (PDK version, ngspice floor, Python floor). Fully generic already — no block-specific content. |
 | `testbench.py` | The `tb.json` manifest schema: netlist-fragment discipline (forbidden directives and reserved PVT parameter names the harness owns), `checks` validation, `netlist_provenance` semantics. Fully generic already. |
 | `runner.py` | `compose_deck()` — assembles one complete ngspice deck from a testbench fragment, the resolved PDK's models, and one PVT point's corner sections. `run_point()` / `run_grid()` execute it and parse measurements. |
@@ -38,12 +38,6 @@ belong in a block-specific replacement or subclass.
 
 This core deliberately does not know:
 
-- **This PDK's device model section names**, beyond the assumption that a
-  `tt`/`ff`/`ss`/`fs`/`sf` sweep is the useful default (`corners.py`). Most
-  open PDKs' ngspice model libraries use exactly these section names for the
-  MOS family; if this PDK's do not, edit the `sections` tuples on
-  `corners.CORNERS`' built-in entries — that is the one PDK-specific edit
-  most blocks need before their first run.
 - **Block-specific corners.** A capacitor-dominated block (e.g. a SAR ADC's
   CDAC) or a resistor/BJT-dominated one (e.g. a bandgap) needs corners this
   core does not define. Call `corners.register_corner()` /
@@ -90,8 +84,10 @@ stderr and exits 1. A recorded run still writes its error record first.
 ## Configuration this core reads (block-authored, not shipped here)
 
 - `sim/pdk.json` — required. `{"name": ..., "default_variant": ...,
-  "model_lib": "path/relative/to/variant/dir", "design_include": "...",
-  "search_roots": [...]}`. See `pdk.py`'s module docstring for the full
+  "model_libs": {"mos": ..., "res": ..., "cap": ...}, "sibling": ...,
+  "osdi_dir": ..., "osdi_models": [...], "search_roots": [...]}`; relative
+  search roots are relative to the repo root. ngspice runs with `-n`, so only
+  the deck loads models (`pre_osdi`). See `pdk.py`'s module docstring for the full
   shape. Discovered install dirs (env var, `PDK_ROOT`, `search_roots`) are
   anchored to an absolute, lexically normalized path (`os.path.abspath`; no
   symlink resolution) against the cwd at discovery time, so a relative root

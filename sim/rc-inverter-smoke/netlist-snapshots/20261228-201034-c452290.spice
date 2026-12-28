@@ -1,0 +1,14 @@
+* Frozen netlist snapshot for record 20261228-201034-c452290
+* sha256     : c7a8bb4a5661a6a13208157870acf5de538bdf4c5064226c292b3b608dca0ae8
+* This is a verbatim copy taken at record time. Do not edit.
+* RC charging into an sg13_lv inverter: rppd resistor, cap_cmomi MoM capacitor.
+* Bring-up circuit for the toolchain, not part of the oscillator design.
+Vdd vdd 0 {vdd_val}
+Vin step 0 PWL(0 0 1n 0 1.01n {vdd_val})
+
+Xr step nc 0 rppd w=0.5u l=100u
+Xc nc 0 cap_cmomi w=30u l=30u mmin=1 mmax=4
+
+Xmp out nc vdd vdd sg13_lv_pmos w=2u l=0.13u
+Xmn out nc 0 0 sg13_lv_nmos w=1u l=0.13u
+Cload out 0 2f

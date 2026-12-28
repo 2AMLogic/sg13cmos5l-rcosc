@@ -1,0 +1,28 @@
+{
+  "name": "rc-inverter-smoke",
+  "netlist": "rc_inverter.spice",
+  "description": "Toolchain smoke bench: an rppd / cap_cmomi RC charged by a 1.2 V step into an sg13_lv inverter, at one point (tt, 27 C, 1.2 V).",
+  "claim": "The pinned PDK, compiled OSDI models and simulator load an LV MOS, an rppd resistor and a MoM capacitor together and produce a switching transient. It is not evidence about the oscillator, about any spec row, or about capacitor spread: the PDK's MoM model is nominal in every cap_* section.",
+  "netlist_provenance": "schematic (hand-written bring-up circuit, not the oscillator design)",
+  "nominal_supply_v": 1.2,
+  "supply_tolerance": 0,
+  "temperatures_c": [27],
+  "corners": ["tt"],
+  "analyses": [
+    "tran 0.1n 1u",
+    "meas tran t_in when v(nc)=0.6 rise=1",
+    "meas tran t_out when v(out)=0.6 fall=1"
+  ],
+  "measure": {
+    "t_rc_s": "t_in - 1n",
+    "t_inv_s": "t_out - 1n",
+    "v_out_start": "v(out)[0]",
+    "v_out_end": "v(out)[length(v(out))-1]"
+  },
+  "checks": {
+    "t_rc_s": {"min": 1e-9, "max": 9e-7, "description": "the RC node crosses half supply inside the run (smoke sanity bound, not a spec)"},
+    "t_inv_s": {"min": 1e-9, "max": 9e-7, "description": "the inverter switches inside the run (smoke sanity bound, not a spec)"},
+    "v_out_start": {"min": 1.14, "description": "output starts high"},
+    "v_out_end": {"max": 0.06, "description": "output ends low"}
+  }
+}
