@@ -1,0 +1,114 @@
+# 0002: Target specification
+
+**Status: proposed**
+
+Issue #1. Classification: sets spec rows, so EE and market review. Proposes
+[`spec/target-spec.md`](../target-spec.md). Ratification is a later change.
+
+Issue #1 calls this record `DR-0001`. The number 0001 was already taken by the
+[timing capacitor record](0001-timing-capacitor.md), so this is 0002.
+
+## Decisions
+
+### 16 MHz stays the target at 1.2 V
+
+The unmerged schematic run in pull request #13 (head `0027aeb`) reaches
+16.08 MHz at `tt`, 25 °C, 1.2 V with 105 µA. Delay takes 15.6 % of the period
+at `tt` and 21.8 % at `ss`, −40 °C, 1.08 V. That is a large share but leaves a
+working oscillator, so lowering the frequency is not proposed. It used an ideal
+capacitor and `res_typ`, so it says nothing about R3.
+
+The 32 MHz stretch is kept only as a stretch. Nothing shows it is reachable:
+the core would have half the period with a similar delay, and the current
+already exceeds the 60 µA stretch at 16 MHz.
+
+### R6 stays at ±2.5 % although it is at risk
+
+A missed target is a finding. Two estimates say this one may be missed:
+
+- **Supply.** In the same unmerged run, with R and C held, frequency at 1.08 V
+  is 2.7 % below its 1.2 V value at `tt`, 27 °C, and 3.9 % below at `ss`,
+  −40 °C (15.076 against 15.686 MHz). Either exceeds the whole allowance. Most
+  of it is delay that changes with supply.
+- **Temperature, hand estimate, not an oscillator result.** `rppd` rises about
+  2.05 % from 25 to 125 °C (model and process spec TC1 170 ppm/K, TC2
+  0.4 ppm/K²). The assumed +100 ppm/K adds 1.0 % of capacitance. For a pure RC
+  period that is −3.0 % in frequency; scaled by the RC share of about 0.85 it
+  is about −2.5 %, before any drift of the delay itself or the 0.5 %
+  calibration error.
+
+The public parts in the spec's section 4 hold about ±2 % over temperature, so
+±2.5 % over temperature and supply is not relaxed here. If the design cannot
+reach it, changing the bound needs its own record.
+
+### R3 is a set of conditions, not one R·C number
+
+The draft gave R·C 0.69 to 1.37. From unrounded resistor values and the 0001
+capacitor assumption it is **0.656 to 1.417** (0001 quotes 0.65 to 1.41 from
+the rounded 0.87 and 1.13). The row asks for margin codes at every joint
+corner, because delay and wiring capacitance do not scale with R·C.
+
+Delay that differs between MOS corners widens the needed range. Illustration
+only: the RC part to be trimmed is the target core period (31.25 ns) less the
+delay. With 4.8 ns at the fast R·C end and 5.9 ns at the slow end, the ratio
+grows from 2.16 to 2.16 × 26.4 / 25.3 = 2.25. The 5.9 ns is the `ss`, −40 °C,
+1.2 V figure, not a 25 °C one, so the row leaves those delays OPEN.
+
+Layout capacitance has no sourced number. Pull request #13 uses 50 fF beside
+400 fF as an allowance; it is not used here.
+
+### Standby current: graded at typical, number OPEN
+
+It is bounded as a mean supply current with `EN` low, at least 10 µs after
+disable, graded at `tt`, 25 °C, 1.2 V, with every other corner and temperature
+recorded. A grade at one typical point is what a datasheet typical supports; it
+does **not** bound hot leakage, and an integrator must not read it that way.
+
+No number yet. The sibling's 200 nA and the SiT8008B 0.2 µA typical are for
+1.8 V parts, one of them a packaged MEMS oscillator. The process spec gives NMOS
+off-current of 10^−10 A/µm target and 10^−9 A/µm maximum for the 0.13 µm
+device, so the total depends on device widths that are still changing. The
+number follows a leakage simulation of the committed netlist over MOS corners,
+supply and temperature.
+
+### RMS period jitter: method fixed, number OPEN
+
+Graded at `tt`, 25 °C, 1.2 V from transient noise over at least 2048 periods.
+The candidate is the sibling's 0.1 % of the period (62.5 ps), an engineering
+choice there with no measurement behind it here, so it is not put in the table.
+
+Before a number can be graded:
+
+- Pull request #11 (unmerged) checks a noise source and measures about 3864 s
+  and 1.25 GB for one 2048-period run with 6 MOSFETs, over the 3600 s batch job
+  ceiling. A real oscillator has more devices.
+- Its sources are stationary at one bias; noise at other points of the cycle is
+  up to about 18 dB higher in amplitude. The bias dependence must be modelled
+  or bounded.
+- Splitting the window into shorter seeded runs would fit the ceiling but drops
+  noise slower than one segment. Doing so needs that loss bounded.
+
+### Rows added and left out
+
+- **Added: R5, calibration error.** R2 and R6 are meaningless without a stated
+  trim point and residual.
+- **Left out: area efficiency** (sibling R13). It is a layout-review convention
+  with limits that are an engineering choice, not a property a user of the
+  clock sees, and there is no layout to set them from. R12 bounds the area.
+
+## Assumptions a reviewer should weigh
+
+- ±25 % capacitor spread and ±100 ppm/K are assumptions, not foundry data.
+- Capacitor mismatch is not modelled, so R4 monotonicity across trim segments
+  cannot be shown by Monte Carlo if the bank is capacitive.
+- The 20 fF load, and most numeric bounds, come from a sibling spec that is
+  itself not ratified.
+- R10 and R11 are OPEN. They can be left out of a partial ratification.
+
+## What ratification still needs
+
+- Merged evidence in place of the unmerged records cited here (#4, #6).
+- The trim design (#5) for R3 and R4.
+- `Status: RATIFIED`, or ratified rows marked, before review is requested; an EE
+  and a market review; the operator's ratification.
+- The `README.md` table updated to match and `DRAFT` removed.
