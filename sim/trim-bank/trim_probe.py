@@ -4,6 +4,7 @@ import subprocess, sys, tempfile, time
 from pathlib import Path
 
 import bank
+from harness import runner
 
 
 def main(args):
@@ -16,7 +17,10 @@ def main(args):
                    vdd=float(args[4]) if len(args) > 4 else 1.2)
     (work / "deck.spice").write_text(bank.compose(job))
     t0 = time.time()
-    r = subprocess.run(["ngspice", "-b", "deck.spice"], cwd=work, capture_output=True, text=True)
+    exe = runner.ngspice_executable()
+    if not exe:
+        sys.exit("no ngspice: run python3 sim/setup_env.py")
+    r = subprocess.run([exe, "-b", "deck.spice"], cwd=work, capture_output=True, text=True)
     edges = bank.parse(r.stdout)
     if not edges:
         sys.exit(f"{r.stdout[-3000:]}{r.stderr[-3000:]}\nfailed in {work}")

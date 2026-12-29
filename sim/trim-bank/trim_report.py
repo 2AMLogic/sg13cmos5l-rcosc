@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -16,7 +17,8 @@ F = bank.F_NOM
 RESUMED = (" (the run was started at `0226398`, which ran the `side` stage and most of the sweep; "
            "it was resumed after the fleet refused capacity, with the same netlists and sweep "
            "decks, checked byte for byte; the window method and resume path changed in between, "
-           "before any window result existed)")
+           "before any window result existed; the decks still missing after that were run "
+           "later, reusing a log only where its deck and input hashes match)")
 SPEC = ("`spec/target-spec.md` as merged at `ba58940` (status **proposed**, decision record "
         "0002). Nothing here is a grade against the specification: it is unratified and these "
         "are schematic results")
@@ -35,20 +37,46 @@ class Run:
         return {c: g["f_hz"] for c, g in self.codes(prefix).items()}
 
     def record(self, name: str, title: str, ok: bool, body: list[str]) -> bool:
-        path = HERE / "records" / f"{self.id}-{name}.md"
-        path.parent.mkdir(exist_ok=True)
-        if path.exists():
-            sys.exit(f"{path.name} exists; records are append-only")
+        folder = HERE / "records"
+        folder.mkdir(exist_ok=True)
+        stem, rev, previous = f"{self.id}-{name}", 1, None
+        while (path := folder / f"{stem if rev == 1 else f'{stem}-r{rev}'}.md").exists():
+            previous, rev = path, rev + 1
         head = [f"# {title}", "",
-                f"- Record: `{self.id}-{name}`",
+                f"- Record: `{path.stem}`",
                 f"- Verdict: **{'pass' if ok else 'FAIL'}** (against the check stated below; "
                 "no spec row is ratified)",
                 f"- Spec revision: {SPEC}",
                 f"- Commit `{self.d['git_commit']}`{RESUMED}, `design/rcosc_trim.spice` sha256 "
                 f"`{self.d['netlist_sha256'][:16]}`, PDK `{self.d['inputs']['pdk_commit'][:12]}`",
                 f"- Data: `../runs/{self.id}/results.json` (per code; deck and log hashes)", ""]
-        path.write_text("\n".join(head + body) + "\n")
+        text = "\n".join(head + body) + "\n"
+        if previous:
+            if comparable(previous.read_text()) == comparable(text):
+                return ok            # the existing record says the same: reuse it
+            link = f"- Supersedes: [`{previous.stem}`]({previous.name}), whose content differs"
+            text = "\n".join(head[:-1] + [link, ""] + body) + "\n"
+        path.write_text(text)
         return ok
+
+
+def comparable(text: str) -> str:
+    """A record without what legitimately differs between two generations."""
+    text = re.sub(r"(?m)^- (Record|Supersedes):.*\n", "", text)
+    return re.sub(r"(?m)^- Commit .*?(`design/rcosc_trim\.spice`)", r"- \1", text)
+
+
+def mhz(f: float | None, digits: int = 4) -> str:
+    return "none" if f is None else f"{f / 1e6:.{digits}f}"
+
+
+def change(f: float | None, base: float | None) -> float | None:
+    return None if f is None or base is None else f / base - 1
+
+
+def ua(g: dict) -> str:
+    i = g.get("i_vdd_a")
+    return "none" if i is None else f"{i * 1e6:.1f}"
 
 
 def setup(mos: str, rc: str, temp: float = 25.0, vdd: float = 1.2) -> str:
@@ -72,12 +100,20 @@ def settling(b: dict) -> str:
             "fails has no frequency.")
 
 
-def pct(x: float) -> str:
-    return f"{100 * x:+.4f} %"
+def pct(x: float | None) -> str:
+    return "none" if x is None else f"{100 * x:+.4f} %"
 
 
-def pair(row: dict) -> str:
-    return f"{row['pair'][0]} -> {row['pair'][1]}"
+def pair(row: dict | None) -> str:
+    return "none" if row is None else f"{row['pair'][0]} -> {row['pair'][1]}"
+
+
+def step_of(row: dict | None) -> str:
+    return "none" if row is None else f"{pct(row['step'])} at {pair(row)}"
+
+
+def nearest(freqs: dict[int, float | None]) -> dict | None:
+    return bank.select_code(freqs) if any(f is not None for f in freqs.values()) else None
 
 
 def sweep_record(run: Run, rc: str) -> bool:
@@ -92,7 +128,12 @@ def sweep_record(run: Run, rc: str) -> bool:
         a, b = freqs[c], freqs[c + 1]
         if a and b:
             by_kind.setdefault((c + 1) % gen_trim.SEGMENT_UNITS == 0, []).append((b - a) / a)
-    sel = bank.select_code(freqs)
+    sel = nearest(freqs)
+    sel_text = "none" if sel is None else (
+        f"{sel['code']}: {mhz(sel['f_hz'])} MHz ({pct(sel['residual'])}), "
+        f"{sel['unused_below']} below, {sel['unused_above']} above")
+    settled = [g for g in codes.values() if g["f_hz"] is not None]
+    currents = [g["i_vdd_a"] * 1e6 for g in codes.values() if g.get("i_vdd_a") is not None]
     body = ["## Check", "",
             f"Every code 0 to {TOP} has a settled frequency, every adjacent step is negative "
             f"(declared direction) and at most {run.d['bounds']['step']:.1%} of the preceding "
@@ -104,18 +145,19 @@ def sweep_record(run: Run, rc: str) -> bool:
             f"| Codes with a settled frequency | {len(valid)} of {TOP + 1} |",
             f"| Adjacent pairs checked | {r['pairs']} |",
             f"| Failing pairs | {len(r['failures'])} |",
-            f"| f(0), f({TOP}) | {freqs[0] / 1e6:.4f} MHz, {freqs[TOP] / 1e6:.4f} MHz |",
-            f"| Worst step | {pct(r['worst']['step'])} at {pair(r['worst'])} |",
-            f"| Smallest step | {pct(r['smallest']['step'])} at {pair(r['smallest'])} |",
+            f"| f(0), f({TOP}) | {mhz(freqs.get(0))} MHz, {mhz(freqs.get(TOP))} MHz |",
+            f"| Worst step | {step_of(r['worst'])} |",
+            f"| Smallest step | {step_of(r['smallest'])} |",
             *[f"| {'Segment-boundary' if k else 'Within-segment'} steps ({len(v)}) | "
               f"{pct(max(v))} to {pct(min(v))} |" for k, v in sorted(by_kind.items())],
-            f"| Largest spread, largest drift | {max(g['spread'] for g in codes.values()):.2e}, "
-            f"{max(abs(g['drift']) for g in codes.values()):.2e} |",
-            f"| Code nearest 16 MHz | {sel['code']}: {sel['f_hz'] / 1e6:.4f} MHz "
-            f"({pct(sel['residual'])}), {sel['unused_below']} below, {sel['unused_above']} above |",
-            f"| Supply current, all codes | {min(g['i_vdd_a'] for g in codes.values()) * 1e6:.1f} "
-            f"to {max(g['i_vdd_a'] for g in codes.values()) * 1e6:.1f} uA |",
-            f"| Supply current at code {sel['code']} | {codes[sel['code']]['i_vdd_a'] * 1e6:.1f} uA |"]
+            f"| Largest spread, largest drift (settled codes) | "
+            f"{max((g['spread'] for g in settled), default=0):.2e}, "
+            f"{max((abs(g['drift']) for g in settled), default=0):.2e} |",
+            f"| Code nearest 16 MHz | {sel_text} |",
+            f"| Supply current, all codes | {min(currents, default=0):.1f} "
+            f"to {max(currents, default=0):.1f} uA |",
+            f"| Supply current at code {sel['code'] if sel else 'none'} | "
+            f"{ua(codes[sel['code']]) if sel else 'none'} uA |"]
     if r["failures"]:
         body += ["", "## Failures", ""] + [f"- {f}" for f in r["failures"][:40]]
     return run.record(f"sweep-{rc}", f"Full code sweep, {rc} (mos_tt)", ok, body)
@@ -133,17 +175,20 @@ def coverage_record(run: Run) -> bool:
                 ends, how = run.codes(f"end_{mos}_{rc}"), f"{min(codes)} to {max(codes)}"
             freqs = {c: g["f_hz"] for c, g in codes.items()}
             lo, hi = ends[0]["f_hz"], ends[TOP]["f_hz"]
-            sel = bank.select_code(freqs)
+            sel = nearest(freqs)
             step = bank.steps(freqs, run.d["bounds"]["step"])
-            inside = min(freqs) < sel["code"] < max(freqs)
+            inside = sel is not None and min(freqs) < sel["code"] < max(freqs)
             ok = (None not in freqs.values() and lo is not None and hi is not None
                   and lo > F > hi and inside and not step["failures"]
                   and sel["unused_below"] >= 1 and sel["unused_above"] >= 1)
             all_ok &= ok
-            rows.append(f"| {mos} | {rc} | {lo / 1e6:.3f} | {hi / 1e6:.3f} | {how} | {sel['code']} | "
-                        f"{sel['f_hz'] / 1e6:.4f} | {pct(sel['residual'])} | {sel['unused_below']} | "
-                        f"{sel['unused_above']} | {pct(step['worst']['step'])} at {pair(step['worst'])} | "
-                        f"{codes[sel['code']]['i_vdd_a'] * 1e6:.1f} | {'pass' if ok else 'FAIL'} |")
+            chosen = ("none | none | none | none | none" if sel is None else
+                      f"{sel['code']} | {mhz(sel['f_hz'])} | {pct(sel['residual'])} | "
+                      f"{sel['unused_below']} | {sel['unused_above']}")
+            code, f_hz, residual, below, above = chosen.split(" | ")
+            rows.append(f"| {mos} | {rc} | {mhz(lo, 3)} | {mhz(hi, 3)} | {how} | {code} | {f_hz} | "
+                        f"{residual} | {below} | {above} | {step_of(step['worst'])} | "
+                        f"{ua(codes[sel['code']]) if sel else 'none'} | {'pass' if ok else 'FAIL'} |")
     body = ["## Check", "",
             f"At each joint R*C extreme and MOS corner: f(0) > 16 MHz > f({TOP}), and the selected "
             "code leaves at least one unused code on each side.", "",
@@ -191,7 +236,8 @@ def fault_records(run: Run) -> bool:
         prev = None
         for c in sorted(freqs):
             f = freqs[c]
-            body.append(f"| {c} | {f / 1e6:.5f} | {pct((f - prev) / prev) if prev else ''} |")
+            step = pct(change(f, prev)) if prev and f else ""
+            body.append(f"| {c} | {mhz(f, 5)} | {step} |")
             prev = f
         out &= run.record(name, title, ok, body)
     return out
@@ -207,9 +253,9 @@ def checks_record(run: Run) -> bool:
     for rc in bank.RC:
         base = run.freqs(f"sweep_{rc}_")
         for c, f in sorted(run.freqs(f"tight_{rc}_").items()):
-            d = f / base[c] - 1
-            ok &= abs(d) <= b["convergence"]
-            body.append(f"| {rc} | {c} | {base[c] / 1e6:.5f} | {f / 1e6:.5f} | {pct(d)} |")
+            d = change(f, base[c])
+            ok &= d is not None and abs(d) <= b["convergence"]
+            body.append(f"| {rc} | {c} | {mhz(base[c], 5)} | {mhz(f, 5)} | {pct(d)} |")
     body += ["", "## Longer window", "",
              "`mos_tt`, typical passives, 1.2 V; frequency over 8.5 to 10 us against the sweep "
              f"window. |change| <= {b['long']:.2%}. An off segment's switch node floats and its "
@@ -218,9 +264,9 @@ def checks_record(run: Run) -> bool:
     for t, prefix in ((25, "sweep_typ_"), (125, "base125_")):
         base = run.freqs(prefix)
         for c, f in sorted(run.freqs(f"long_{t}c_").items()):
-            d = f / base[c] - 1
-            ok &= abs(d) <= b["long"]
-            body.append(f"| {t} C | {c} | {base[c] / 1e6:.5f} | {f / 1e6:.5f} | {pct(d)} |")
+            d = change(f, base[c])
+            ok &= d is not None and abs(d) <= b["long"]
+            body.append(f"| {t} C | {c} | {mhz(base[c], 5)} | {mhz(f, 5)} | {pct(d)} |")
     body += ["", "## Wiring allowance sensitivity (recorded, not graded)", "",
              "Both wiring allowances scaled, at the corner nearest to losing coverage at each "
              "end. Coverage holds where f(0) > 16 MHz > f(383).", "",
@@ -231,7 +277,7 @@ def checks_record(run: Run) -> bool:
                                    ("w15", "x1.5", f"wire_w15_{mos}_{rc}")):
             f = run.freqs(prefix)
             covers = f[0] is not None and f[TOP] is not None and f[0] > F > f[TOP]
-            body.append(f"| {mos} {rc} | {label} | {f[0] / 1e6:.3f} | {f[TOP] / 1e6:.3f} | "
+            body.append(f"| {mos} {rc} | {label} | {mhz(f[0], 3)} | {mhz(f[TOP], 3)} | "
                         f"{'yes' if covers else 'NO'} |")
     dec = run.d["decoder"]
     dec_ok = not dec["mismatches"] and dec["checked"] == dec["expected"]
@@ -251,12 +297,13 @@ def switch_record(run: Run) -> bool:
     base, add = run.freqs("ronbase_"), run.freqs("ronadd_")
     rows, shifts = [], []
     for c in sorted(base):
-        d = add[c] / base[c] - 1
+        d = change(add[c], base[c])
         shifts.append(d)
-        rows.append(f"| {c} | {base[c] / 1e6:.5f} | {add[c] / 1e6:.5f} | {pct(d)} |")
-    s_base = (base[192] - base[191]) / base[191]
-    s_add = (add[192] - add[191]) / add[191]
-    ok = s_add < 0 and abs(s_add) <= run.d["bounds"]["step"]
+        rows.append(f"| {c} | {mhz(base[c], 5)} | {mhz(add[c], 5)} | {pct(d)} |")
+    s_base = change(base[192], base[191])
+    s_add = change(add[192], add[191])
+    ok = None not in shifts and s_add is not None and s_add < 0 \
+        and abs(s_add) <= run.d["bounds"]["step"]
     nodes = run.codes("nodes_")
     body = ["## Check", "",
             "The 191 -> 192 boundary step stays in the declared direction and within budget with "
@@ -283,11 +330,12 @@ def switch_record(run: Run) -> bool:
             "| code | as designed MHz | resistance added MHz | change |", "|---|---|---|---|",
             *rows, "",
             f"Step 191 -> 192: {pct(s_base)} as designed, {pct(s_add)} with resistance added. "
-            f"Largest frequency change over these codes: {pct(max(shifts, key=abs))}."]
+            f"Largest frequency change over these codes: {pct(None if None in shifts else max(shifts, key=abs))}."]
     return run.record("switch", "Switch on-resistance at mos_ss, -40 C, 1.08 V", ok, body)
 
 
-def main(path: str) -> None:
+def main(path: str) -> int:
+    """Write (or verify) every record; 1 if any check failed."""
     run = Run(Path(path))
     results = {f"sweep-{rc}": sweep_record(run, rc) for rc in bank.RC}
     results["coverage"] = coverage_record(run)
@@ -295,9 +343,10 @@ def main(path: str) -> None:
     results["checks"] = checks_record(run)
     results["switch"] = switch_record(run)
     print(results)
+    return 0 if all(results.values()) else 1
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    main(sys.argv[1])
+    sys.exit(main(sys.argv[1]))

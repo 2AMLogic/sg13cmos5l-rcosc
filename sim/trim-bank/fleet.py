@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -12,6 +13,15 @@ import bank
 
 #: Capacity refusals are retried this many times, each with its own 600 s wait.
 ATTEMPTS = 8
+
+
+def identity(work: Path, job: bank.Job) -> dict:
+    """What a log of ``job`` was produced from: the deck text and every staged
+    model, OSDI object and netlist it reads."""
+    staged = json.loads((work / bank.core.INPUTS).read_text())["sha256"]
+    names = [n for n in staged if n == job.dut or not n.startswith("dut")]
+    return {"deck_sha256": hashlib.sha256(bank.compose(job).encode()).hexdigest(),
+            "inputs_sha256": {n: bank.harness_pdk.sha256_file(work / n) for n in sorted(names)}}
 
 
 def submit(work: Path, stage: str, jobs: list[bank.Job]) -> dict[str, dict]:
@@ -25,6 +35,9 @@ def submit(work: Path, stage: str, jobs: list[bank.Job]) -> dict[str, dict]:
     request = {"backend": "batch", "models": {"pdk": "ihp-sg13cmos5l"}, "decks": decks,
                "options": {"max_workers": 16}, "batch": {"job_timeout_s": 3600,
                                                         "max_units_per_job": 16}}
+    # one per submission: the deck files are shared and rewritten by later ones
+    (work / f"{stage}-identity.json").write_text(
+        json.dumps({j.id: identity(work, j) for j in jobs}, indent=1) + "\n")
     path = work / f"{stage}-request.json"
     path.write_text(json.dumps(request, indent=1) + "\n")
     # --resume collects shards that already finished and submits only the rest

@@ -229,9 +229,11 @@ def grade(edges: dict, job: Job) -> dict:
     half = len(periods) // 2
     spread = (max(periods) - min(periods)) / mean
     drift = (sum(periods[half:]) / len(periods[half:])) / (sum(periods[:half]) / half) - 1
-    # if the meas list ran out, the trace is only covered up to its last edge
-    if len(edges["out"]) < job.max_out_edges and stop - up[-1] > TAIL_PERIODS * mean:
-        faults.append(f"output stopped at {up[-1] * 1e9:.1f} ns")
+    # if the meas list ran out, the trace is only covered up to its last edge:
+    # a quiet tail after it cannot be told from a running output, so fail
+    if stop - up[-1] > TAIL_PERIODS * mean:
+        why = ("edge list full" if len(edges["out"]) >= job.max_out_edges else "output stopped")
+        faults.append(f"{why} at {up[-1] * 1e9:.1f} ns")
     for a, b in zip(up, up[1:]):
         n = sum(a <= t < b for t in edges["drv"])
         if n != 2:

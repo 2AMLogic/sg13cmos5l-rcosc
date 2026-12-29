@@ -25,6 +25,7 @@ from pathlib import Path
 import bank
 import fleet
 import gen_trim
+from harness import runner
 
 HERE = Path(__file__).resolve().parent
 TOP = gen_trim.CODES - 1
@@ -84,15 +85,32 @@ def side_jobs() -> list[bank.Job]:
     return jobs
 
 
+def archived_identity(run_id: str, job: bank.Job, digest: str) -> dict | None:
+    """The identity of a log that predates the per-submission files, from the
+    committed partial results of this run, matched on the log's own hash."""
+    for path in sorted((HERE / "runs").glob(f"{run_id}*/results.json")):
+        data = json.loads(path.read_text())
+        point = data["points"].get(job.id)
+        if point and point["stdout_sha256"] == digest:
+            staged = data["inputs"]["sha256"]
+            return {"deck_sha256": point["deck_sha256"],
+                    "inputs_sha256": {n: h for n, h in sorted(staged.items())
+                                      if n == job.dut or not n.startswith("dut")}}
+    return None
+
+
 def output_of(work: Path, stage: str, job: bank.Job) -> Path | None:
-    """The log of a submission of ``stage`` that ran exactly this deck to the
-    end of every code, if there is one."""
-    deck = work / f"{job.id}.spice"
-    if not deck.is_file() or deck.read_text() != bank.compose(job):
-        return None
+    """The log of a submission of ``stage`` that ran exactly this deck and these
+    inputs to the end of every code, if there is one."""
+    want = fleet.identity(work, job)
     for log in [work / stage / job.id / "stdout.bin",
                 *sorted(work.glob(f"{stage}-r*/{job.id}/stdout.bin"))]:
-        if log.is_file() and set(job.codes) <= set(bank.parse(log.read_text())):
+        if not log.is_file():
+            continue
+        recorded = work / f"{log.parents[1].name}-identity.json"
+        have = json.loads(recorded.read_text()).get(job.id) if recorded.is_file() else \
+            archived_identity(work.name, job, hashlib.sha256(log.read_bytes()).hexdigest())
+        if have == want and set(job.codes) <= set(bank.parse(log.read_text())):
             return log
     return None
 
@@ -122,9 +140,8 @@ def collect(work: Path, stage: str, jobs: list[bank.Job]) -> dict:
             codes[code] = bank.grade(raw[j.id][code], j)
             if j.nodes:
                 codes[code]["nodes"] = raw[j.id][code]["nodes"]
-        deck_text = (work / f"{j.id}.spice").read_bytes()
         points[j.id] = {"job": asdict(j), "codes": codes,
-                        "deck_sha256": hashlib.sha256(deck_text).hexdigest(),
+                        "deck_sha256": fleet.identity(work, j)["deck_sha256"],
                         "stdout_sha256": hashlib.sha256(logs[j.id].read_bytes()).hexdigest(),
                         "log": logs[j.id].relative_to(work).as_posix()}
     return points
@@ -160,7 +177,10 @@ def window_jobs(points: dict) -> list[bank.Job]:
 
 def ngspice(work: Path, name: str, text: str) -> str:
     (work / f"{name}.spice").write_text(text)
-    r = subprocess.run(["ngspice", "-b", f"{name}.spice"], cwd=work,
+    exe = runner.ngspice_executable()
+    if not exe:
+        sys.exit("no ngspice: run python3 sim/setup_env.py")
+    r = subprocess.run([exe, "-b", f"{name}.spice"], cwd=work,
                        capture_output=True, text=True, timeout=600)
     if r.returncode != 0:
         sys.exit(f"{name}: ngspice exit {r.returncode}\n{r.stdout[-3000:]}{r.stderr[-3000:]}")
