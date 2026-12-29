@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -56,6 +57,10 @@ def run(resume: str | None = None) -> None:
         deck.stage(work)
 
     baseline = options.netlist(work, "baseline", options.BASELINE)
+    # klt netlist writes the schematic's location into a header comment
+    path = work / baseline
+    path.write_text(re.sub(r"(?m)^\*\* sch_path: .*$", "** sch_path: design/rcosc.sch",
+                           path.read_text()))
     want = json.loads((HERE / "runs" / BASELINE_RUN / "results.json").read_text())["netlist_sha256"]
     if deck.harness_pdk.sha256_file(work / baseline) != want:
         sys.exit("the regenerated baseline netlist is not the one the #4 records simulated")
