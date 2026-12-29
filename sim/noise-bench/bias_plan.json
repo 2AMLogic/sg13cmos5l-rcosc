@@ -1,0 +1,66 @@
+{
+  "claim": "Bias-following device-noise sources: fixed-bias density check, a time-varying known-answer case, and one exploratory nominal period-jitter estimate of the core. Grades no spec row.",
+  "point": {"mos_section": "mos_tt", "res_section": "res_typ", "temp_c": 27.0, "vdd_v": 1.2},
+  "table": {"vgs": [-0.1, 1.35, 0.025], "vds": [0.0, 1.35, 0.025], "vsb": [-0.1, 0.9, 0.1]},
+  "devices": {"nmos": {"model": "sg13_lv_nmos", "geometry": "w=1u l=0.13u ng=1 m=1"},
+              "pmos": {"model": "sg13_lv_pmos", "geometry": "w=2u l=0.13u ng=1 m=1"}},
+  "density": {
+    "tolerance_db": 1.0,
+    "confidence_z": 2.576,
+    "solver_floor_v": 1e-6,
+    "inverter_flicker_dt_s": {"lf": 2e-10, "hf": 1e-10},
+    "load_r_ohm": 1000.0,
+    "load_c_f": 1e-13,
+    "control_amplitude_scales": [0.8, 1.25],
+    "stationary_bias_v": [0.6, 0.6, 0.0],
+    "bias_points_v": {
+      "off": [0.0, 0.6, 0.0],
+      "off_full_vds": [0.0, 1.2, 0.0],
+      "weak": [0.3, 0.6, 0.0],
+      "mid": [0.6, 0.6, 0.0],
+      "saturation": [1.2, 1.2, 0.0],
+      "vds_zero": [1.2, 0.0, 0.0],
+      "vds_near_zero": [1.2, 0.02, 0.0],
+      "between_grid": [0.7125, 0.3375, 0.15]
+    },
+    "runs": {
+      "lf": {"dt_s": 4e-10, "flicker_dt_s": 4e-10, "log2_samples": 18, "wrap_samples": 1000, "seed": 7001,
+             "bands_hz": [[1e6, 1e7], [1e7, 1e8]]},
+      "hf": {"dt_s": 1e-11, "flicker_dt_s": 1e-10, "log2_samples": 18, "wrap_samples": 1000, "seed": 7002,
+             "bands_hz": [[1e8, 1e9], [1e9, 5e9]]}
+    }
+  },
+  "known_answer": {
+    "device": "nmos",
+    "vds_v": 0.6,
+    "vgs_ramp_v": [0.2, 1.2],
+    "ramp_start_s": 1e-8,
+    "ramp_s": 3e-8,
+    "period_s": 4e-8,
+    "current_a": 2e-5,
+    "capacitance_f": 1e-12,
+    "threshold_v": 0.5,
+    "cycles": 1000,
+    "noise_dt_s": 1e-10,
+    "reference_points": 61,
+    "seed": 7101,
+    "tolerance_fraction": 0.1,
+    "confidence_z": 2.576,
+    "control_amplitude_scales": [0.8, 1.25]
+  },
+  "core": {
+    "noise_dt_s": 2e-11,
+    "flicker_dt_s": 1e-10,
+    "max_step_s": 2e-11,
+    "settle_s": 6e-7,
+    "stop_s": 5.0e-6,
+    "periods_per_seed": 64,
+    "seeds": [7201, 7202, 7203, 7204, 7205, 7206, 7207, 7208],
+    "replay_seed": 7201,
+    "halved_step_stop_s": 2.8e-6,
+    "halved_step_periods": 32,
+    "options": "reltol=1e-4 method=gear maxord=2",
+    "confidence": 0.95
+  },
+  "batch": {"deck_timeout_s": 3300, "job_timeout_s": 3500, "max_workers": 8}
+}

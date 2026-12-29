@@ -161,3 +161,29 @@ def period_stats(crossings: list[float]) -> dict:
         "rms_period_jitter_s": rms,
         "rms_cycle_to_cycle_s": math.sqrt(math.fsum(d * d for d in diffs) / len(diffs)),
     }
+
+
+def spread(values: list[float]) -> dict:
+    """Mean and sample standard deviation."""
+    if len(values) < 2:
+        raise ValueError("need at least two values")
+    mean = math.fsum(values) / len(values)
+    return {"mean": mean, "sigma": math.sqrt(
+        math.fsum((v - mean) ** 2 for v in values) / (len(values) - 1))}
+
+
+#: two-sided Student t quantiles at 95 %, by degrees of freedom
+_T95 = (12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228,
+        2.201, 2.179, 2.160, 2.145, 2.131)
+
+
+def seed_interval(rms: list[float], confidence: float) -> dict:
+    """Pool one RMS per independent seed: the root of the mean variance, with a
+    Student-t interval on the mean variance."""
+    if confidence != 0.95 or not 2 <= len(rms) <= len(_T95) + 1:
+        raise ValueError("only 95 % over 2 to 16 seeds is supported")
+    var = spread([v * v for v in rms])
+    half = _T95[len(rms) - 2] * var["sigma"] / math.sqrt(len(rms))
+    return {"count": len(rms), "rms": math.sqrt(var["mean"]),
+            "interval": [math.sqrt(max(var["mean"] - half, 0.0)),
+                         math.sqrt(var["mean"] + half)]}
