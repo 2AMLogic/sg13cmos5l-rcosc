@@ -40,6 +40,20 @@ class ReuseTests(unittest.TestCase):
             self.assertIsNone(trim_campaign.output_of(work, "s", job))
 
 
+    def test_a_restored_log_survives_a_later_submission_of_other_decks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            (work / "dut.spice").write_text("* netlist\n")
+            (work / bank.core.INPUTS).write_text(json.dumps({"sha256": {"dut.spice": "x"}}))
+            job = bank.Job("j", (0,))
+            (work / "s" / "j").mkdir(parents=True)
+            (work / "s" / "j" / "stdout.bin").write_text(LOG)
+            (work / "s-identity.json").write_text(json.dumps({"other": {}}))
+            archived = fleet.identity(work, job)
+            with mock.patch.object(trim_campaign, "archived_identity", return_value=archived):
+                self.assertIsNotNone(trim_campaign.output_of(work, "s", job))
+
+
 class RecordTests(unittest.TestCase):
     def test_existing_records_are_reused_or_revised_never_rewritten(self):
         run = trim_report.Run.__new__(trim_report.Run)
