@@ -3,9 +3,10 @@
 **Status: proposed**
 
 Issue #5. A design decision. It changes no spec row or bound. Numbers it relies
-on are schematic simulations. **The evidence is incomplete**: the full sweeps,
-the MOS-corner coverage and the switch budget have not finished (see the
-[partial run](../../sim/trim-bank/runs/20261229-051920-0226398-partial/NOTES.md)). Records go in
+on are schematic simulations. **The evidence is incomplete**: typical codes 352
+to 383 and fast codes 0 to 79 have not been simulated, so the typical sweep, the
+fast sweep, the coverage record and the checks record are missing (see the
+[second partial run](../../sim/trim-bank/runs/20261229-051920-0226398-partial2/NOTES.md)). Records go in
 [`sim/trim-bank/records/`](../../sim/trim-bank/records/).
 Spec revision used: [`target-spec.md`](../target-spec.md) as merged at
 `ba58940` (proposed, [0002](0002-target-spec.md)).
@@ -32,7 +33,7 @@ still cycles, so frequency repeats and is not monotone. Calibration must stop at
 - **Capacitor, not resistor.** A switched resistor puts the switch's
   temperature- and supply-dependent resistance in series with the timing
   resistor. In a capacitor bank it only adds a time constant of the order of
-  tens of picoseconds (expected; the switch record is still to be run).
+  tens of picoseconds ([switch record](../../sim/trim-bank/records/20261229-051920-0226398-switch.md): doubling the on-resistance moves frequency by at most 0.038 %).
 - **Not all binary.** A 9-bit binary bank exchanges 255 units for 256 at its
   middle carry. The sibling GF180 ladder failed there
   ([GF180 DR 0048](https://github.com/2AMLogic/gf180-rcosc/blob/939dd0846008c5246337dc2fcae8cc08fb5105ce/spec/decision-records/0048-row2-no-re-sizing-of-the-binary-trim-bank-meets-the-step-and-monotonicity-the-screen-is-negative-next-option-a-segmented-thermometer-upper-bank.md)).
@@ -48,12 +49,12 @@ still cycles, so frequency repeats and is not monotone. Calibration must stop at
 corners). The bank must also absorb MOS corner and comparator delay, and keep an
 unused code at each end. Endpoints bracket 16 MHz at both extremes and every
 MOS corner; the selected codes and residuals at the non-typical MOS corners are
-still to be run.
+in the second partial run's notes (observations, not yet a graded record).
 
 **Step.** At most 0.5 % (draft R4). One unit is about 6.85 fF on and 2.0 fF off
 (AC probe of the model, switch included), so one code adds about 4.8 fF. The
-relative step is largest where the period is shortest relative to the unit's
-weight; the largest step seen so far is 0.414 % (slow passives, 0 -> 1).
+relative step is largest at low codes; the largest step seen so far is 0.414 %
+(slow passives, 0 -> 1, from the complete 384-code record).
 
 **The sizing was fitted, not derived.** Output period at the three joint points
 follows `T = 8.5 ns + 35.7 ps/fF x (R/R0) x C` closely, with `C` the total on

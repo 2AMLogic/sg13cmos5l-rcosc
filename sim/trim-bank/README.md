@@ -24,5 +24,5 @@ stored beside them.
 The sweeps drive the bank's select lines from ideal sources (`bank.selects`);
 the decoder is checked against that mapping separately.
 
-The first run is **partial**: see
-[its notes](runs/20261229-051920-0226398-partial/NOTES.md).
+The run is still **partial** (14 sweep decks missing): see
+[the latest notes](runs/20261229-051920-0226398-partial2/NOTES.md).
