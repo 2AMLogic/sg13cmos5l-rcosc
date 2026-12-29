@@ -29,9 +29,6 @@ GRADE_FROM_NS = 500.0
 SETTLE_LIMIT = 0.001      # relative spread of graded periods, max-min over mean
 STARTUP_BAND = 0.05       # README draft row: within +/-5 %
 DIVIDE_TOL = 0.005        # each graded output period against two core periods
-#: Longest quiet tail, in core periods. A running DRV rises once per period and
-#: a running output has an edge (either way) once per period.
-TAIL_CORE_PERIODS = 1.5
 
 
 def read(path: Path) -> dict[str, list[float]]:
@@ -68,9 +65,12 @@ def clock_faults(t_end, t_stop, t_core, drv_up, out_up, out_dn, start, divide=2)
     faults = []
     if t_end < t_stop - 1e-12:
         faults.append(f"trace ends at {t_end * 1e9:.1f} ns, before the {t_stop * 1e9:.1f} ns stop time")
-    for name, edges in (("driver", drv_up), ("output", sorted(out_up + out_dn))):
+    # A running clock repeats each kind of edge every period, so a tail longer
+    # than one period (plus tolerance) means an edge is missing.
+    for name, edges, cores in (("driver rising", drv_up, 1), ("output rising", out_up, divide),
+                               ("output falling", out_dn, divide)):
         last = edges[-1] if edges else 0.0
-        if t_stop - last > TAIL_CORE_PERIODS * t_core:
+        if t_stop - last > cores * t_core * (1 + DIVIDE_TOL):
             faults.append(f"last {name} edge at {last * 1e9:.1f} ns")
     graded = [x for x in out_up if x >= start]
     for a, b in zip(graded, graded[1:]):
@@ -110,23 +110,20 @@ def analyze(wave: Path, vdd: float, t_en_ns: float, t_stop_ns: float,
         periods.append(b - a)
         # A comparator whose offset outweighs its delay trips before CAP gets
         # to the threshold. That cycle then has no ramp or delay time, and the
-        # next cycle's crossing must not stand in for it.
+        # next cycle's crossing must not stand in for it. The cycle's own
+        # driver edges (a, turn, b) bound every search; a threshold crossing
+        # within 1 ps of the edge it causes counts as reached.
         turn = first_after(drv_dn, a)
         rise_l = first_after(l_up, a - 1e-12)
         rise_h = None if rise_l is None else first_after(h_up, rise_l)
-        fall = None if turn is None else first_after(h_dn, turn)
-        fall_low = None if fall is None else first_after(l_dn, fall)
-        if (rise_h is None or rise_h > turn or fall_low is None or fall > b
-                or fall_low > first_after(drv_up, turn) + 1e-12):
+        fall_h = first_after(h_dn, turn)
+        fall_l = None if fall_h is None else first_after(l_dn, fall_h)
+        if rise_h is None or rise_h > turn + 1e-12 or fall_l is None or fall_l > b + 1e-12:
             unreached += 1
             continue
-        stop = first_after(drv_dn, rise_h)
-        fall_h = first_after(h_dn, stop)
-        fall_l = first_after(l_dn, fall_h)
-        go = first_after(drv_up, fall_l)
         ramps.append((rise_h - rise_l) + (fall_l - fall_h))
-        props_h.append(stop - rise_h)
-        props_l.append(go - fall_l)
+        props_h.append(turn - rise_h)
+        props_l.append(b - fall_l)
 
     t_core = mean(periods)
     f_out = 1 / mean([b - a for a, b in zip(graded_up, graded_up[1:])])

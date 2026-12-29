@@ -80,6 +80,9 @@ class Run:
             head += ["## Run provenance", "", notes.read_text().rstrip(), ""]
         if keys is not None:
             rows, _ = self.convergence(keys)
+            # runs from before the key existed used the divide-by-two netlist
+            edges, cores = (("two driver edges", "two core periods") if d.get("divide", 2) == 2
+                            else ("one driver edge", "one core period"))
             head += [
                 "## Solver convergence and settling", "",
                 f"Bounds fixed in `campaign.py` / `analyze.py` before the run: the period may move by at most "
@@ -87,7 +90,7 @@ class Run:
                 f"one (tmax 20 ps, reltol 1e-5). Graded periods start {d['grade_from_ns']:g} ns after EN, and "
                 f"their (max - min) / mean must not exceed {d['settle_limit'] * 100:.1f} %. "
                 f"The output must have edges up to the stop time, and every graded output period must "
-                f"span two driver edges and be within {analyze.DIVIDE_TOL * 100:.1f} % of two core periods.", "",
+                f"span {edges} and be within {analyze.DIVIDE_TOL * 100:.1f} % of {cores}.", "",
             ] + rows + [""]
         out = HERE / "records" / f"{d['run_id']}-{name}.md"
         out.parent.mkdir(exist_ok=True)
@@ -102,14 +105,16 @@ PASSIVES = ("Passives: `res_typ`. The timing capacitor is an ideal placeholder "
 
 
 def share(run: Run) -> None:
+    core = ("`T_core` is the period before the divide-by-two" if run.data.get("divide", 2) == 2
+            else "`T_core` is the output period (no divider)")
     keys = [(m, t, v, False) for m, t, v in campaign.SHARE_POINTS]
     body = [
         "## Comparator share of the period", "", PASSIVES, "",
         "Delay is separated from the waveform: `T_ramp` is the time per core period that CAP "
         "spends moving between the two divider voltages VL and VH (up plus down), and "
         "`T_delay = T_core - T_ramp` is the time it spends outside that window: comparator, "
-        "latch and driver propagation plus the return from overshoot. `T_core` is the period "
-        "before the divide-by-two. `t_prop` is threshold crossing to driver edge alone.", "",
+        "latch and driver propagation plus the return from overshoot. "
+        f"{core}. `t_prop` is threshold crossing to driver edge alone.", "",
         "| Point | f_out (MHz) | T_core (ns) | T_ramp (ns) | T_delay (ns) | **share** | share, tight | t_prop high / low (ns) | CAP swing (V) | VL / VH (V) |",
         "|---|---|---|---|---|---|---|---|---|---|",
     ]

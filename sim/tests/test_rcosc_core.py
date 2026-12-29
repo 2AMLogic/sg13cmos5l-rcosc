@@ -1,3 +1,5 @@
+import hashlib
+import json
 import shutil
 import subprocess
 import sys
@@ -12,6 +14,7 @@ sys.path.insert(0, str(ROOT / "sim" / "rcosc-core"))
 sys.path.insert(0, str(ROOT / "design"))
 
 import analyze  # noqa: E402
+import campaign  # noqa: E402
 import deck  # noqa: E402
 import gen_rcosc  # noqa: E402
 import probe  # noqa: E402
@@ -80,6 +83,110 @@ class ClockTests(unittest.TestCase):
         rows, ok = run.convergence([("mos_tt", 27.0, 1.2, False)])
         self.assertFalse(ok)
         self.assertIn("FAIL", rows[-1])
+
+
+def write_undivided(path, out_stop=None, t_stop=1200, period=62.0, coincide=False):
+    """Core with OUT = DRV. ``coincide``: a symmetric CAP triangle whose falling
+    VL crossing lands on the sample where DRV rises."""
+    names = ("time v(out) v(xdut.cap) v(xdut.drv) v(xdut.vh) v(xdut.vl) v(xdut.nb) "
+             "v(xdut.pb) v(xdut.st) i(vdd)")
+    rows = [names]
+    for i in range(t_stop * 10 + 1):
+        ns = i / 10
+        k = i - 200
+        steps = round(period * 10)
+        phase = k % steps if k > 0 else 0
+        x = phase / steps
+        drv = 1.2 if k >= 0 and phase < steps // 2 else 0.0
+        out = 0.0 if out_stop is not None and ns >= out_stop else drv
+        tri = 1 - abs(1 - 2 * x)
+        cap, vl = 0.2 + 0.8 * tri, 0.4
+        if coincide:
+            # CAP == VL == 0.5 exactly at phase 0, where DRV is halfway up
+            vl = 0.5
+            cap = 0.5 + 0.5 * tri - (0.1 if 0.05 < x < 0.15 else 0.0)
+            if phase == 0 and k > 0:
+                drv = out = 0.6
+        rows.append(f"{ns}e-9 {out} {cap} {drv} 0.8 {vl} 0.5 0.7 0 -1e-4")
+    path.write_text("\n".join(rows) + "\n")
+
+
+class UndividedTests(unittest.TestCase):
+    def grade(self, **kw):
+        with tempfile.TemporaryDirectory() as tmp:
+            wave = Path(tmp) / "wave.txt"
+            write_undivided(wave, **kw)
+            return analyze.analyze(wave, 1.2, 20.0, 1200.0, divide=1)
+
+    def test_one_missed_cycle_at_the_end_fails(self):
+        self.assertEqual(self.grade()["clock_faults"], [])
+        # last rise 1103.95 ns, last fall 1134.95 ns; 1165.95 ns is missing
+        r = self.grade(out_stop=1150)
+        self.assertFalse(r["clock_ok"])
+        self.assertIsNone(r["startup_s"])
+
+    def test_crossing_on_the_driver_edge_in_the_last_cycle(self):
+        # the run ends just after the last driver edge: no later edge to borrow
+        r = self.grade(coincide=True, t_stop=1200)
+        self.assertEqual(r["threshold_unreached_cycles"], 0)
+        self.assertAlmostEqual(r["t_prop_l_s"], 0.0, delta=1e-12)
+
+
+class ReuseTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.work = Path(tmp.name)
+        names = ["dut_a.spice", "models/a.lib", *(f"{n}.osdi" for n in deck.OSDI)]
+        (self.work / "models").mkdir()
+        (self.work / "s" / "u").mkdir(parents=True)
+        for name in [*names, "s/u/wave.txt"]:
+            (self.work / name).write_text(name)
+        sha = lambda name: deck.harness_pdk.sha256_file(self.work / name)
+        unit = {"id": "u", "deck_sha256": hashlib.sha256(b"deck").hexdigest(),
+                "input_sha256": {n: sha(n) for n in names if n != "models/a.lib"},
+                "include_sha256": {"models/a.lib": sha("models/a.lib")},
+                "output_sha256": {"wave.txt": sha("s/u/wave.txt")}}
+        (self.work / "s-report.json").write_text(json.dumps({"status": "pass", "units": [unit]}))
+
+    def problems(self, text="deck"):
+        return campaign.reuse_problems(self.work, "s", {"u": text}, ("dut_a.spice",))
+
+    def test_reuse_is_bound_to_deck_inputs_and_waveform(self):
+        self.assertEqual(self.problems(), [])
+        self.assertIn("deck", self.problems("other")[0])
+        for name in ("dut_a.spice", "models/a.lib", "s/u/wave.txt"):
+            with self.subTest(name):
+                before = (self.work / name).read_text()
+                (self.work / name).write_text("changed")
+                self.assertIn(Path(name).name, self.problems()[0])
+                (self.work / name).write_text(before)
+
+
+class RegradeTests(unittest.TestCase):
+    def test_dut_is_checked_against_the_run_not_todays_netlist(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            work = root / ".cache" / "rcosc-runs" / "old"
+            (work / "models").mkdir(parents=True)
+            (work / "dut.spice").write_text("the netlist that run simulated")
+            was = deck.harness_pdk.sha256_file(work / "dut.spice")
+            (root / "runs" / "old").mkdir(parents=True)
+            (root / "runs" / "old" / "results.json").write_text(
+                json.dumps({"netlist_sha256": was, "points": {}}))
+            today = {"pdk_commit": "pin", "sha256": {"dut.spice": "0" * 64}}
+            with mock.patch.object(deck, "ROOT", root), mock.patch.object(campaign, "HERE", root), \
+                    mock.patch.object(deck, "checked_pdk"), \
+                    mock.patch.object(deck, "manifest", side_effect=lambda pdk: json.loads(json.dumps(today))), \
+                    mock.patch.object(campaign.subprocess, "run",
+                                      return_value=SimpleNamespace(stdout="abc\n")), \
+                    mock.patch("builtins.print"):
+                campaign.regrade("old")
+                out = json.loads((root / "runs" / "old-regrade" / "results.json").read_text())
+                self.assertEqual(out["inputs"]["sha256"]["dut.spice"], was)
+                (work / "dut.spice").write_text("edited since")
+                with self.assertRaisesRegex(SystemExit, "dut.spice"):
+                    campaign.regrade("old")
 
 
 class InputTests(unittest.TestCase):

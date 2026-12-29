@@ -82,11 +82,13 @@ def run_stage(work: Path, stage: str, jobs: dict[str, tuple[deck.Point, str]],
     ``divide``: netlist file -> core periods per output period, default 2."""
     duts = tuple(sorted({d for _, d in jobs.values()}))
     decks = {u: compose(p, d) for u, (p, d) in jobs.items()}
-    done = work / f"{stage}-report.json"
-    # a resumed run keeps a passed job only if it simulated today's decks
-    if not (done.is_file() and json.loads(done.read_text()).get("status") == "pass"
-            and all((work / f"{u}.spice").read_text() == t for u, t in decks.items())):
+    # a resumed run keeps a job only if its report hashes match today's files
+    if campaign.reuse_problems(work, stage, decks, duts):
         campaign.submit(work, stage, decks, duts)
+        problems = campaign.reuse_problems(work, stage, decks, duts)
+        if problems:
+            sys.exit(f"{stage}: collected results do not match the report:\n  "
+                     + "\n  ".join(problems[:10]))
     results = {}
     for unit, (p, dut) in jobs.items():
         wave = work / stage / unit / "wave.txt"
