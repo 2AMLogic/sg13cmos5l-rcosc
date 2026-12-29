@@ -76,13 +76,13 @@ in [decision record 0002](spec/decision-records/0002-target-spec.md).
 | Supply (`VDD`) and temperature | 1.2 V ± 10 % (1.08–1.32 V), −40 to 125 °C | — |
 | Output frequency after trim | 16.0 MHz | 32.0 MHz |
 | Trim coverage | At least one unused code at each end with resistor (×0.874–1.133), assumed capacitor (×0.75–1.25) and MOS corners crossed, comparator delay and layout capacitance included | — |
-| Trim step | ≤ 0.5 % per code, monotone at every code | ≤ 0.25 % |
+| Trim step, % of the preceding code's frequency | ≤ 0.5 %, monotone at every code | ≤ 0.25 % |
 | Calibration error after one trim at 25 °C, 1.2 V | ±0.5 % | ±0.25 % |
 | Frequency error over supply and temperature, code held | ±2.5 % | ±1.2 % |
 | Startup from `EN` rising to within ±5 % | ≤ 2.0 µs | ≤ 0.8 µs |
 | Output duty cycle, 20 fF load | 48–52 % | 49–51 % |
 | Active supply current (`tt`, 25 °C, 1.2 V) | ≤ 120 µA | ≤ 60 µA |
-| Standby supply current (`EN` = 0) | OPEN | — |
+| Standby supply current (`EN` = 0), mean from 10 to 20 µs after disable | OPEN | — |
 | RMS period jitter | OPEN | — |
 | Area | ≤ 0.025 mm² | ≤ 0.015 mm² |
 

@@ -22,6 +22,17 @@ The 32 MHz stretch is kept only as a stretch. Nothing shows it is reachable:
 the core would have half the period with a similar delay, and the current
 already exceeds the 60 µA stretch at 16 MHz.
 
+### R4 follows the trim-bank measurement
+
+The percentage limits come from the sibling. For each adjacent pair we use
+the preceding code's frequency as the denominator, as specified in the
+[trim-bank acceptance criteria](https://github.com/2AMLogic/sg13cmos5l-rcosc/issues/5).
+This measures the fractional change a calibration search encounters as it
+steps through the bank. The sibling normalizes by the tier's nominal
+frequency, giving a fixed 80 kHz limit. Here the allowed step in hertz
+varies across the bank. R5 therefore checks the selected code's residual
+directly against 16 MHz for target or 32 MHz for stretch.
+
 ### R6 stays at ±2.5 % although it is at risk
 
 A missed target is a finding. Two estimates say this one may be missed:
@@ -59,10 +70,11 @@ Layout capacitance has no sourced number. Pull request #13 uses 50 fF beside
 
 ### Standby current: graded at typical, number OPEN
 
-It is bounded as a mean supply current with `EN` low, at least 10 µs after
-disable, graded at `tt`, 25 °C, 1.2 V, with every other corner and temperature
-recorded. A grade at one typical point is what a datasheet typical supports; it
-does **not** bound hot leakage, and an integrator must not read it that way.
+Allow 10 µs for the disable transient, then average the supply current over
+the next 10 µs. Anchoring both ends to the falling enable edge makes the
+result reproducible even if the current pulses during standby. Grade at
+`tt`, 25 °C, 1.2 V and record the same mean at the other corners and
+temperatures. Hot leakage is reported separately from the typical-point grade.
 
 No number yet. The sibling's 200 nA and the SiT8008B 0.2 µA typical are for
 1.8 V parts, one of them a packaged MEMS oscillator. The process spec gives NMOS
@@ -79,9 +91,11 @@ choice there with no measurement behind it here, so it is not put in the table.
 
 Before a number can be graded:
 
-- Pull request #11 (unmerged) checks a noise source and measures about 3864 s
-  and 1.25 GB for one 2048-period run with 6 MOSFETs, over the 3600 s batch job
-  ceiling. A real oscillator has more devices.
+- Pull request #11 measured a 1.3 µs noise transient on a six-MOSFET ring.
+  Scaling linearly in simulated time at the same timestep and sample spacing
+  to 2048 periods at 16 MHz (128 µs) projects about 3864 s of runtime and a
+  1.25 GB sample file for six sources. The projected runtime exceeds the
+  3600 s batch job ceiling. [Noise-bench cost record](https://github.com/2AMLogic/sg13cmos5l-rcosc/blob/94b85eddaf604611d2fe81d372816b82d1751112/sim/noise-bench/records/20261228-212934-09daacd.md#cost-of-the-spec-row-window)
 - Its sources are stationary at one bias; noise at other points of the cycle is
   up to about 18 dB higher in amplitude. The bias dependence must be modelled
   or bounded.
@@ -107,7 +121,8 @@ Before a number can be graded:
 
 ## What ratification still needs
 
-- Merged evidence in place of the unmerged records cited here (#4, #6).
+- Merged timing-core evidence for #4. The noise-bench cost record for #6
+  landed in #11.
 - The trim design (#5) for R3 and R4.
 - `Status: RATIFIED`, or ratified rows marked, before review is requested; an EE
   and a market review; the operator's ratification.

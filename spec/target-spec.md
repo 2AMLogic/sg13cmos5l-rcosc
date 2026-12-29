@@ -14,8 +14,10 @@ Interface: `VDD`, `VSS`, static `EN` (high = run), static `TRIM` word,
 
 `OPEN` means no number is proposed. `—` means the column does not apply.
 The load is the capacitance on `CLK_OUT`. Corner sets are defined in section 2.
-"Corner" is a deterministic corner sweep; "MC" is the Monte Carlo campaign of
-section 2.
+"Corner" denotes a deterministic sweep and "MC" denotes the Monte Carlo
+campaign in section 2. The nominal `CLK_OUT` frequency (`f_nom`) is 16 MHz
+for the target tier and 32 MHz for the optional stretch tier. Calibrate and
+evaluate each tier separately using its own nominal frequency and saved code.
 
 | ID | Parameter | Min | Typ | Max | Test condition | Load | Corners | Checked by |
 |---|---|---|---|---|---|---|---|---|
@@ -23,13 +25,13 @@ section 2.
 | R1t | Junction temperature | −40 °C | 25 °C | 125 °C | range for every row | — | — | — |
 | R2 | Output frequency after trim (see R5) | 15.92 MHz | 16.0 MHz | 16.08 MHz | 25 °C, 1.2 V, calibrated code | 20 fF | G_cal | corner and MC |
 | R3 | Trim coverage: unused codes beyond the selected code, at each end | 1 code | — | — | 25 °C, 1.2 V, every code swept; see 1.1 | 20 fF | G_cal | corner and MC |
-| R4 | Trim step between adjacent codes, one direction at every code | > 0 | — | 0.5 % | 25 °C, 1.2 V, every code pair | 20 fF | G_cal | corner and MC |
-| R5 | Calibration error after one trim | −0.5 % | — | +0.5 % | 25 °C, 1.2 V, code nearest 16 MHz | 20 fF | G_cal | corner and MC |
-| R6 | Frequency error from 16 MHz, code held | −2.5 % | — | +2.5 % | R1 and R1t ranges, no re-trim | 20 fF | G_vt | corner and MC |
+| R4 | Trim step magnitude, % of the preceding code's frequency | > 0 | — | 0.5 % | 25 °C, 1.2 V, every adjacent pair in the declared direction (1.2) | 20 fF | G_cal | corner and MC |
+| R5 | Calibration error from `f_nom` | −0.5 % | — | +0.5 % | 25 °C, 1.2 V, code nearest `f_nom` | 20 fF | G_cal | corner and MC |
+| R6 | Frequency error from `f_nom`, code held | −2.5 % | — | +2.5 % | R1 and R1t ranges, no re-trim | 20 fF | G_vt | corner and MC |
 | R7 | Startup from `EN` rising to within ±5 % | — | — | 2.0 µs | code held; see 1.2 | 20 fF | G_vt | corner |
 | R8 | Output duty cycle at 50 % `VDD`, every cycle | 48 % | — | 52 % | code held, steady state | 20 fF | G_vt | corner and MC |
 | R9 | Active supply current, settled mean | — | — | 120 µA | `EN` = 1, calibrated code | 20 fF | G_ref (others recorded) | corner |
-| R10 | Standby supply current, mean | — | — | OPEN | `EN` = 0, at least 10 µs after disable | 20 fF | G_ref (others recorded) | corner |
+| R10 | Standby supply current, time average | — | — | OPEN | `EN` = 0, from 10 to 20 µs after disable (1.2) | 20 fF | G_ref (others recorded) | corner |
 | R11 | RMS period jitter | — | — | OPEN | transient noise, calibrated code, at least 2048 periods | 20 fF | G_ref | one point, repeated noise seeds |
 | R12 | Area, bounding box of the DRC-clean, LVS-matched layout | — | — | 0.025 mm² | layout | — | — | layout measurement |
 
@@ -48,7 +50,7 @@ Stretch values, not commitments:
 
 ### 1.1 R3: what trim coverage has to absorb
 
-At every point of G_cal the code nearest 16 MHz must have at least one unused
+At every point of G_cal the code nearest `f_nom` must have at least one unused
 code on each side. The terms act together, in one circuit:
 
 | Term | Value used | Status |
@@ -65,13 +67,27 @@ A term marked OPEN is not zero. R3 cannot be passed without it.
 ### 1.2 Definitions
 
 - **Frequency** is the reciprocal of the mean steady-state period at `VDD`/2.
-- **Startup** ends at the end of the first cycle from which every later cycle is
-  within ±5 % of the settled frequency, with high ≥ 0.9 `VDD` and low ≤ 0.1
-  `VDD`. It starts from the DC operating point with `EN` low, with no forced
-  initial condition.
-- **Trim** is one point: all codes are swept at 25 °C and 1.2 V, the code
-  nearest 16 MHz is kept (ties to the lower code), and it is not changed at any
-  other temperature or supply.
+- **Startup (R7).** Start from the disabled DC operating point with no forced
+  initial condition. Start the timer when `EN` rises through `VDD`/2. An
+  output cycle runs between successive rising crossings of `CLK_OUT` at
+  `VDD`/2. A cycle qualifies if its frequency is within ±5 % of the settled
+  frequency, its high reaches ≥ 0.9 `VDD` and its low reaches ≤ 0.1 `VDD`.
+  Stop at the end of the first qualifying cycle after which all later
+  complete cycles in the trace also qualify.
+- **Trim step (R4).** In ascending legal code order, compute
+  `100 × (f_next − f_prev) / f_prev` for each pair, including segment
+  boundaries. Each step must have the design's declared nonzero sign and its
+  magnitude must meet the tier's limit.
+- **Trim and frequency error (R2, R3, R5, R6).** Sweep all legal codes at
+  25 °C and 1.2 V. Select the frequency closest to `f_nom`, breaking ties in
+  favor of the lower code. Hold that code through the voltage and temperature
+  sweep. For R5 at calibration and R6 throughout the sweep, the signed error
+  in percent is `100 × (f − f_nom) / f_nom`.
+- **Standby current (R10).** From steady operation at the calibrated code,
+  disable the oscillator and keep `EN` low. Take time zero at the falling
+  `EN` crossing at `VDD`/2. Integrate the current entering the macro at
+  `VDD` from 10 to 20 µs and divide by 10 µs. Include all pulses in that
+  interval. Use the same window at G_ref and at the other recorded points.
 
 ## 2. Corners and Monte Carlo
 
@@ -81,17 +97,48 @@ A term marked OPEN is not zero. R3 cannot be passed without it.
 | G_cal | {`mos_tt`, `ss`, `ff`, `sf`, `fs`} × {`res_bcs`, `res_typ`, `res_wcs`} × capacitor {×0.75, ×1.0, ×1.25}, at 25 °C, 1.2 V (45 points) |
 | G_vt | G_cal × {−40, 0, 25, 85, 125 °C} × {1.08, 1.2, 1.32 V} × capacitor temperature coefficient {−100, +100 ppm/K} |
 
-The capacitor factor and temperature coefficient are explicit terms in the deck.
+The capacitor factor is specified at 25 °C. The factor and temperature
+coefficient are explicit terms in the deck.
 The PDK `cap_*` sections all load the same nominal model and are never evidence.
 
 A G_vt pass is a pass on the sampled points only.
 
-**Monte Carlo.** Resistor and MOS mismatch drawn per device from the PDK
-mismatch sections, on top of each G_cal passive extreme; each draw is trimmed
-once and held. At least 299 draws with no failure give 95 % confidence of at
-least 99 % pass. The seeds and count are declared before the run. Every
-mismatch term is first shown to vary. The MoM capacitor has no mismatch model,
-so capacitor mismatch, including between trim units, is **not covered**.
+**Monte Carlo.** For each tier evaluated, report a separate result at each
+of the 20 process points formed by crossing the five G_cal MOS corners with
+{`res_bcs`, `res_wcs`} and capacitor factors {×0.75, ×1.25}.
+
+1. Predeclare the independent draw count and seeds for each process point.
+   One draw represents one die at that point. Sample the PDK MOS and resistor
+   mismatch once per device and save the instance-to-offset mapping. Verify
+   that each modeled mismatch term varies across draws. Reuse the same
+   offsets for every code and operating condition of that die.
+2. At 25 °C and 1.2 V, sweep every legal code and check R4. Select the
+   code once and check R2, R3 and R5. Hold that code and check R6 and R8 on all
+   30 combinations of the five G_vt temperatures, three supplies and two
+   capacitor temperature coefficients at this process point.
+3. Count one success only if every required row passes at every required
+   point for that die. A missing, non-oscillating or unsettled result counts
+   as a failed draw. Keep every declared draw in the denominator.
+
+At each process point, require the one-sided 95 % Clopper–Pearson lower bound
+on the die pass probability to reach 99 %. With `n` successes in `n` draws,
+the lower bound is `0.05^(1/n)`. Thus 299/299 suffices **at each point**.
+For example, pooling 299 draws across four corners would give about 75 at
+each, and 75/75 gives only 96.1 %. Confidence applies separately to each
+point, without a simultaneous confidence claim across the 20 points.
+The MoM capacitor model omits mismatch, including mismatch between trim units.
+
+### Bench regression cases
+
+These synthetic inputs give expected results for the measurement rules.
+
+| Check | Input | Expected result |
+|---|---|---|
+| R4 | Increasing bank, adjacent frequencies 20.000 then 20.090 MHz | +0.45 %. This pair passes target and exceeds the stretch limit. Reversing the pair fails the declared direction. |
+| R5 | Closest available frequency is 31.920 MHz for the 32 MHz tier | −0.25 %, on the inclusive stretch limit. |
+| R7 | Relative to `EN`, rising crossings at 25, 87.5 and 150 ns. The first cycle misses the high level. The second and all later cycles meet the level and frequency limits. | Startup is 150 ns. |
+| R10 | Current is 0.1 µA throughout the window except for 2.1 µA from 15 to 16 µs after disable | Mean is 0.30 µA. |
+| MC | At one process point, one of 299 dies has no output at its last held-code point. All other results pass. | Count 298/299 at this point. It misses the confidence requirement. |
 
 ## 3. Source of each row
 
@@ -109,10 +156,10 @@ the target is reachable. "Process spec" is the PDK's
 | R1 | 1.2 V core `sg13_lv` devices; ±10 % as in the draft. Temperature: process spec §1.5 extraction range | Replaces the sibling's 1.8 V. |
 | R2 | Sibling R2; 16 MHz is also the STM32G031 HSI16 nominal (section 4) | Kept. The unmerged record runs 16.08 MHz untrimmed at typical. |
 | R3 | Derived. Resistor: `rppd` at 27 °C, `res_bcs`/`res_wcs` over `res_typ` = 22656.9/25914.9 and 29373.3/25914.9 (unmerged `-resistor` record; process spec §2.2.2 sheet limits 235/260/285 Ω agree). Capacitor: 0001. Unused-code rule: sibling R4 | Whole calculation is new. The sibling's frequency-span bounds are not copied. |
-| R4 | Sibling R3 | Not re-derived; no trim bank exists (#5). |
-| R5 | Sibling R5; half of one R4 step is 0.25 % | Not re-derived. |
+| R4 | Sibling R3 percentage limits and the step definition from [trim-bank issue #5](https://github.com/2AMLogic/sg13cmos5l-rcosc/issues/5) | The allowed step in Hz scales with the preceding code's frequency. The sibling caps every pair at 80 kHz. |
+| R5 | Sibling R5 | Proposed bound retained. Check the selected code directly against the tier's nominal frequency. |
 | R6 | Sibling R6 | Re-estimated and **at risk**; see decision record 0002. Bound not changed. |
-| R7 | Sibling R7 | Unmerged record: 25 to 40 ns at the points run. Bound not tightened. |
+| R7 | Sibling R7 | First rising output edge at 25 to 40 ns in the unmerged run (27.2 ns at typical). The analyzer timestamps the opening edge and omits the two level checks. R7 completion time is unmeasured. [Measurement code](https://github.com/2AMLogic/sg13cmos5l-rcosc/blob/0027aeb605e46f51c1a8279061393b581d70f174/sim/rcosc-core/analyze.py#L90-L96) |
 | R8 | Sibling R8 | Unmerged record: 49.9 % at the points run. |
 | R9 | Sibling R9 | Unmerged record: 105 µA at `tt`, 25 °C, 1.2 V, without trim bank. |
 | R10 | none yet | OPEN. |
