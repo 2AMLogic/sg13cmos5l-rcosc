@@ -109,12 +109,24 @@ Before a number can be graded:
 - **Left out: area efficiency** (sibling R13). It is a layout-review convention
   with limits that are an engineering choice, not a property a user of the
   clock sees, and there is no layout to set them from. R12 bounds the area.
+- **Added: R13, disabled output low.** The interface requires it, and the R10
+  current mean cannot see an output stuck high. 0.1 `VDD` matches the low level
+  used for startup; 1 µs is a choice with no measurement behind it.
+
+### A stopped clock fails
+
+Grading only complete cycles would pass a clock that stops after a few good
+ones. The spec therefore requires a settled window that reaches the end of the
+trace. Its lengths (10 µs trace, 5 µs window, 16 cycles, 1.5 periods) are
+engineering choices. A stop after `T_end` is not observed.
 
 ## Assumptions a reviewer should weigh
 
 - ±25 % capacitor spread and ±100 ppm/K are assumptions, not foundry data.
 - Capacitor mismatch is not modelled, so R4 monotonicity across trim segments
-  cannot be shown by Monte Carlo if the bank is capacitive.
+  cannot be shown by Monte Carlo if the bank is capacitive. The spec then
+  reports R4 and die yield as unverified until unit mismatch is modelled or
+  bounded.
 - The 20 fF load, and most numeric bounds, come from a sibling spec that is
   itself not ratified.
 - R10 and R11 are OPEN. They can be left out of a partial ratification.

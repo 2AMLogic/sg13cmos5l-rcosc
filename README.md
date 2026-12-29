@@ -85,6 +85,7 @@ in [decision record 0002](spec/decision-records/0002-target-spec.md).
 | Standby supply current (`EN` = 0), mean from 10 to 20 µs after disable | OPEN | — |
 | RMS period jitter | OPEN | — |
 | Area | ≤ 0.025 mm² | ≤ 0.015 mm² |
+| `CLK_OUT` while disabled, from 1 to 20 µs after disable | ≤ 0.1 `VDD` | — |
 
 Every row is a draft. `OPEN` means no number is proposed yet. A value taken from
 a sibling block is a starting point, not a result for this process.

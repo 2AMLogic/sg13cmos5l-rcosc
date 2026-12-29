@@ -8,7 +8,7 @@ yet. Reasons and open items are in
 to the extracted post-layout netlist; schematic results are reported as such.
 
 Interface: `VDD`, `VSS`, static `EN` (high = run), static `TRIM` word,
-`CLK_OUT`. With `EN` low the oscillator stops and `CLK_OUT` is low.
+`CLK_OUT`. With `EN` low the oscillator stops and `CLK_OUT` is low (R13).
 
 ## 1. Table
 
@@ -27,13 +27,14 @@ evaluate each tier separately using its own nominal frequency and saved code.
 | R3 | Trim coverage: unused codes beyond the selected code, at each end | 1 code | — | — | 25 °C, 1.2 V, every code swept; see 1.1 | 20 fF | G_cal | corner and MC |
 | R4 | Trim step magnitude, % of the preceding code's frequency | > 0 | — | 0.5 % | 25 °C, 1.2 V, every adjacent pair in the declared direction (1.2) | 20 fF | G_cal | corner and MC |
 | R5 | Calibration error from `f_nom` | −0.5 % | — | +0.5 % | 25 °C, 1.2 V, code nearest `f_nom` | 20 fF | G_cal | corner and MC |
-| R6 | Frequency error from `f_nom`, code held | −2.5 % | — | +2.5 % | R1 and R1t ranges, no re-trim | 20 fF | G_vt | corner and MC |
+| R6 | Frequency error from `f_nom`, code held | −2.5 % | — | +2.5 % | sampled G_vt points over the R1 and R1t ranges, no re-trim; not a claim between points | 20 fF | G_vt | corner and MC |
 | R7 | Startup from `EN` rising to within ±5 % | — | — | 2.0 µs | code held; see 1.2 | 20 fF | G_vt | corner |
 | R8 | Output duty cycle at 50 % `VDD`, every cycle | 48 % | — | 52 % | code held, steady state | 20 fF | G_vt | corner and MC |
 | R9 | Active supply current, settled mean | — | — | 120 µA | `EN` = 1, calibrated code | 20 fF | G_ref (others recorded) | corner |
 | R10 | Standby supply current, time average | — | — | OPEN | `EN` = 0, from 10 to 20 µs after disable (1.2) | 20 fF | G_ref (others recorded) | corner |
 | R11 | RMS period jitter | — | — | OPEN | transient noise, calibrated code, at least 2048 periods | 20 fF | G_ref | one point, repeated noise seeds |
 | R12 | Area, bounding box of the DRC-clean, LVS-matched layout | — | — | 0.025 mm² | layout | — | — | layout measurement |
+| R13 | `CLK_OUT` level while disabled | — | — | 0.1 `VDD` | `EN` = 0, at every instant from 1 to 20 µs after disable (1.2) | 20 fF | G_vt | corner |
 
 Stretch values, not commitments:
 
@@ -66,14 +67,27 @@ A term marked OPEN is not zero. R3 cannot be passed without it.
 
 ### 1.2 Definitions
 
-- **Frequency** is the reciprocal of the mean steady-state period at `VDD`/2.
+- **Enabled observation window.** A trace with `EN` high starts at the rising
+  `EN` crossing at `VDD`/2 (time zero) or runs from steady operation, and
+  extends to `T_end`, at least 10 µs later. Its settled window is the last
+  5 µs before `T_end`. A point is settled only if that window holds at least
+  16 complete cycles and no interval between successive rising crossings, nor
+  from the last rising crossing to `T_end`, exceeds 1.5 times the window's mean
+  period. An expected edge that is missing fails the point, however many valid
+  cycles came before it.
+- **Frequency** is the reciprocal of the mean period at `VDD`/2 over the
+  complete cycles in the settled window. A point that is not settled has no
+  frequency and fails every row graded on it (R2 to R9 as they apply).
+- **Duty cycle (R8).** Every complete cycle in the settled window is graded,
+  and the point must be settled.
 - **Startup (R7).** Start from the disabled DC operating point with no forced
   initial condition. Start the timer when `EN` rises through `VDD`/2. An
   output cycle runs between successive rising crossings of `CLK_OUT` at
   `VDD`/2. A cycle qualifies if its frequency is within ±5 % of the settled
   frequency, its high reaches ≥ 0.9 `VDD` and its low reaches ≤ 0.1 `VDD`.
-  Stop at the end of the first qualifying cycle after which all later
-  complete cycles in the trace also qualify.
+  The settled frequency is that of the settled window. Stop at the end of the
+  first qualifying cycle after which all later complete cycles up to `T_end`
+  also qualify. The point must be settled; otherwise startup fails.
 - **Trim step (R4).** In ascending legal code order, compute
   `100 × (f_next − f_prev) / f_prev` for each pair, including segment
   boundaries. Each step must have the design's declared nonzero sign and its
@@ -88,6 +102,12 @@ A term marked OPEN is not zero. R3 cannot be passed without it.
   `EN` crossing at `VDD`/2. Integrate the current entering the macro at
   `VDD` from 10 to 20 µs and divide by 10 µs. Include all pulses in that
   interval. Use the same window at G_ref and at the other recorded points.
+  This current does not show the output state; R13 does.
+- **Disabled output (R13).** From steady operation at the calibrated code,
+  take time zero at the falling `EN` crossing at `VDD`/2. `CLK_OUT` must be at
+  or below 0.1 `VDD` at every instant from 1 to 20 µs. Run it twice, disabling
+  once while `CLK_OUT` is high and once while it is low. The trace must cover
+  the whole interval. The 1 µs deadline is an engineering choice.
 
 ## 2. Corners and Monte Carlo
 
@@ -97,8 +117,10 @@ A term marked OPEN is not zero. R3 cannot be passed without it.
 | G_cal | {`mos_tt`, `ss`, `ff`, `sf`, `fs`} × {`res_bcs`, `res_typ`, `res_wcs`} × capacitor {×0.75, ×1.0, ×1.25}, at 25 °C, 1.2 V (45 points) |
 | G_vt | G_cal × {−40, 0, 25, 85, 125 °C} × {1.08, 1.2, 1.32 V} × capacitor temperature coefficient {−100, +100 ppm/K} |
 
-The capacitor factor is specified at 25 °C. The factor and temperature
-coefficient are explicit terms in the deck.
+The capacitor in the deck is `C(T) = k × C_model × (1 + TC × (T − 25 °C))`,
+with factor `k` and temperature coefficient `TC` as explicit terms
+([0001](decision-records/0001-timing-capacitor.md)). `TC` has no effect at the
+25 °C calibration point.
 The PDK `cap_*` sections all load the same nominal model and are never evidence.
 
 A G_vt pass is a pass on the sampled points only.
@@ -119,6 +141,11 @@ of the 20 process points formed by crossing the five G_cal MOS corners with
 3. Count one success only if every required row passes at every required
    point for that die. A missing, non-oscillating or unsettled result counts
    as a failed draw. Keep every declared draw in the denominator.
+4. If the trim bank switches capacitor units, and their relative mismatch is
+   neither modelled nor conservatively bounded (with the bound's source in a
+   decision record), report R4 and the die pass probability as **unverified**.
+   This applies to the R4 corner grade too. Other rows may be reported
+   separately, but not as die yield.
 
 At each process point, require the one-sided 95 % Clopper–Pearson lower bound
 on the die pass probability to reach 99 %. With `n` successes in `n` draws,
@@ -127,6 +154,7 @@ For example, pooling 299 draws across four corners would give about 75 at
 each, and 75/75 gives only 96.1 %. Confidence applies separately to each
 point, without a simultaneous confidence claim across the 20 points.
 The MoM capacitor model omits mismatch, including mismatch between trim units.
+A common factor `k` preserves unit ratios and so cannot expose it.
 
 ### Bench regression cases
 
@@ -136,7 +164,10 @@ These synthetic inputs give expected results for the measurement rules.
 |---|---|---|
 | R4 | Increasing bank, adjacent frequencies 20.000 then 20.090 MHz | +0.45 %. This pair passes target and exceeds the stretch limit. Reversing the pair fails the declared direction. |
 | R5 | Closest available frequency is 31.920 MHz for the 32 MHz tier | −0.25 %, on the inclusive stretch limit. |
-| R7 | Relative to `EN`, rising crossings at 25, 87.5 and 150 ns. The first cycle misses the high level. The second and all later cycles meet the level and frequency limits. | Startup is 150 ns. |
+| R7 | Relative to `EN`, rising crossings at 25, 87.5 and 150 ns. The first cycle misses the high level. The second and all later cycles, every 62.5 ns up to `T_end` = 10 µs, meet the level and frequency limits. | Startup is 150 ns. |
+| R7, R8, R2 to R6 | `T_end` = 10 µs. First rising crossing 25 ns, then sixteen full-swing 62.5 ns cycles at 50 % duty; after the last rising crossing (1025 ns) the output stays high. | Not settled. R7, R8 and the frequency rows fail. |
+| R13 | After disable, `CLK_OUT` stays at `VDD`; supply current is 0.1 µA | Fails, although the current is negligible. |
+| MC | Capacitive trim bank without a unit-mismatch model or bound; all 299 draws pass every simulated check | R4 and die pass are unverified, not 299/299. |
 | R10 | Current is 0.1 µA throughout the window except for 2.1 µA from 15 to 16 µs after disable | Mean is 0.30 µA. |
 | MC | At one process point, one of 299 dies has no output at its last held-code point. All other results pass. | Count 298/299 at this point. It misses the confidence requirement. |
 
@@ -165,6 +196,7 @@ the target is reachable. "Process spec" is the PDK's
 | R10 | none yet | OPEN. |
 | R11 | none yet | OPEN. |
 | R12 | Sibling R12 | Not re-derived. MoM density is 1.01 fF/µm² laid out (0001), and nothing goes under it. |
+| R13 | Interface requirement above; deadline and level are engineering choices | No oscillator result yet. |
 
 The sibling's area-efficiency row (R13) is left out; see decision record 0002.
 
