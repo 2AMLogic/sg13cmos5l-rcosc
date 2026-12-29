@@ -1,0 +1,146 @@
+{
+ "backend": "batch",
+ "models": {
+  "pdk": "ihp-sg13cmos5l"
+ },
+ "decks": [
+  {
+   "id": "base_centre",
+   "deck": "base_centre.spice",
+   "inputs": [
+    "dut_base.spice",
+    "dut_comp10.spice",
+    "dut_comp20.spice",
+    "dut_comp30.spice",
+    "dut_fast6.spice",
+    "dut_fast8.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "fast6_centre",
+   "deck": "fast6_centre.spice",
+   "inputs": [
+    "dut_base.spice",
+    "dut_comp10.spice",
+    "dut_comp20.spice",
+    "dut_comp30.spice",
+    "dut_fast6.spice",
+    "dut_fast8.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "fast8_centre",
+   "deck": "fast8_centre.spice",
+   "inputs": [
+    "dut_base.spice",
+    "dut_comp10.spice",
+    "dut_comp20.spice",
+    "dut_comp30.spice",
+    "dut_fast6.spice",
+    "dut_fast8.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "comp10_centre",
+   "deck": "comp10_centre.spice",
+   "inputs": [
+    "dut_base.spice",
+    "dut_comp10.spice",
+    "dut_comp20.spice",
+    "dut_comp30.spice",
+    "dut_fast6.spice",
+    "dut_fast8.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "comp20_centre",
+   "deck": "comp20_centre.spice",
+   "inputs": [
+    "dut_base.spice",
+    "dut_comp10.spice",
+    "dut_comp20.spice",
+    "dut_comp30.spice",
+    "dut_fast6.spice",
+    "dut_fast8.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "comp30_centre",
+   "deck": "comp30_centre.spice",
+   "inputs": [
+    "dut_base.spice",
+    "dut_comp10.spice",
+    "dut_comp20.spice",
+    "dut_comp30.spice",
+    "dut_fast6.spice",
+    "dut_fast8.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  }
+ ],
+ "options": {
+  "max_workers": 8
+ },
+ "batch": {
+  "job_timeout_s": 3000
+ }
+}
