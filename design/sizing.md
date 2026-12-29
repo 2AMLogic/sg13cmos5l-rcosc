@@ -1,4 +1,4 @@
-# Oscillator core: topology and sizes (issue #4)
+# Oscillator core: topology and sizes (issues #4, #18)
 
 Schematic stage. Simulated values are in `sim/rcosc-core/records/`; this note
 gives the sizes and the reasons. No spec row is ratified (issue #1).
@@ -9,20 +9,21 @@ gives the sizes and the reasons. No spec row is ratified (issue #1).
 `R_tim`. `CAP` moves between `VL = VDD/3` and `VH = 2 VDD/3`; two comparators
 set and reset a latch. Both thresholds and both driver rails scale with the
 supply, so the ideal period `2 R C ln2` does not depend on VDD. The delay does.
-A divide-by-two follows the core, so `CLK_OUT` = core frequency / 2 and the
-core runs at about 32 MHz for 16 MHz out.
+The core runs at 16 MHz and `CLK_OUT` is the latch output `CHG`, buffered.
 
 **Why two comparators.** At 1.08 V one input stage cannot serve both
 thresholds: `VH` (0.72 V) suits an NMOS pair and `VL` (0.36 V) a PMOS pair.
 
-**Why the divider.** The two comparators have unlike delays (about 1.0 and
-2.4 ns at `tt`). Without a divider that difference lands directly on the duty
-cycle, against a 48 to 52 % draft row on a 62.5 ns period. The cost is that the
-core period is halved, so the delay share is about twice what an undivided core
-would show.
+**Why no divider (issue #18).** The #4 core ran at about 32 MHz into a
+divide-by-two, which fixed the duty cycle at 50 % but made the delay about
+twice as large a share of the period. Without the divider the share, and most of
+the supply sensitivity with it, is much smaller. The price is that the unlike
+delays of the two comparators (about 0.9 and 3.3 ns at `tt`) and their offsets
+now land on the duty cycle; see below. `SIZING["divide"] = 2` in
+`gen_rcosc.py` rebuilds the divided form.
 
 **Enable.** `EN = 0` clamps both bias nodes off, opens the threshold divider's
-header, forces the latch to discharge `CAP` to 0 V and holds `CLK_OUT` low.
+header, forces the latch to discharge `CAP` to 0 V and holds `CLK_OUT` low (`CHG` is forced low).
 From a rising `EN`, `CAP` starts below `VL` and the latch is set.
 
 ## Sizes (um)
@@ -36,10 +37,10 @@ From a rising `EN`, `CAP` starts below `VL` and the latch is set.
 | High comparator | NMOS pair 8/0.25, PMOS load 6/0.25, tail 3/1 m=4 | | NMOS inputs for the 2/3 VDD common mode. |
 | Low comparator | PMOS pair 16/0.25, NMOS load 3/0.25, tail 8/1 m=4 | | PMOS inputs for the 1/3 VDD common mode. |
 | Comparator output | inverter 2/1 (NMOS/PMOS) on the low side, 1/2 on the high side | 0.13 L | The low side's trip point is moved down to shorten its slower edge. |
-| Latch, divider, gates | | 0.13 L, W 1 to 3 | Minimum length. |
+| Latch, gates | | 0.13 L, W 1 to 3 | Minimum length. |
 | Ramp driver | 2/4 then 6/12 | 0.13 L | On-resistance small against `R_tim`. |
 | Output | 1/2 then 3/6 | 0.13 L | Drives 20 fF. |
-| Timing resistor | `RTIM` rppd 1/133 | | Centres typical on 16 MHz. |
+| Timing resistor | `RTIM` rppd 1/287.7 | | Gives the #4 frequency at typical (16.08 MHz untrimmed). |
 
 ## Capacitors
 
@@ -67,23 +68,54 @@ remove, and a wider corner spread. Figures: the `-resistor` record in
 Trim bank (#5), the `cap_cmomi` device and its assumed spread, layout, mismatch, jitter, standby
 current, and passive corners on the oscillator itself (`res_bcs`, `res_wcs`).
 
-## What the first records show
+## Choice against supply sensitivity (issue #18)
 
-Run `20261228-220645-a512430` (records `-regrade-*`, which supersede the
-first grading of the same waveforms), `res_typ`, placeholder capacitor.
+All figures `res_typ`, placeholder capacitor, schematic only. `df` is
+`f(1.32 V) - f(1.08 V)` over `f(1.2 V)`; "worst" is over `mos_tt` 27 C and
+`mos_ss` -40 and 125 C. Area is drawn gate area plus resistor body area, not a
+layout area.
 
-| Quantity | `mos_tt` 27 C 1.2 V | `mos_ss` -40 C 1.08 V | `mos_ss` 125 C 1.08 V |
+| Option | worst `df` | I(VDD), tt 27 C 1.2 V | area (um2) | Record |
+|---|---|---|---|---|
+| #4 core (baseline) | 6.59 % | 105.8 uA | 532 | `-options`, `-verify` |
+| comparator tail x1.5 / x2 | 6.29 / 6.09 % | 135.3 / 164.4 uA | 555 / 578 | `-options` |
+| threshold compensation 0.1 / 0.2 / 0.3 x bias | 6.49 / 6.35 / 6.11 % | 106.6 / 107.3 / 107.9 uA | 553 / 577 / 608 | `-options` |
+| **no divider (chosen)** | **4.58 %** | **96.2 uA** | **683** | `-verify` |
+
+- A faster comparator gains little for much current, past the 120 uA draft row.
+- Compensation (mirrored bias current offsetting `VL` and `VH`) helps `mos_tt`
+  and `ss` 125 C but hardly `ss` -40 C, and because the bias current varies with
+  corner and temperature it spreads the frequency: at 0.3 x, `ss` runs from
+  13.5 MHz (-40 C) to 18.1 MHz (125 C). The option sources stay in the
+  generator, sized zero.
+- Removing the divider lowers `df` at all 15 corner and temperature points and
+  lowers current. It costs resistor area.
+
+The `-options` record re-sized `RTIM` per option to the baseline's period at one
+typical point. The chosen option was not in that run; it was compared on the
+larger `-verify` grid (five MOS corners, -40/27/125 C, 1.08/1.20/1.32 V).
+
+Delay share of the period, baseline / chosen:
+
+| Point | 1.08 V | 1.20 V | 1.32 V |
 |---|---|---|---|
-| Delay share of the period | 15.55 % | 21.75 % | 17.72 % |
-| Frequency change, 1.08 to 1.32 V | +4.77 % | +6.60 % (`ss`, -40 C) | +5.15 % (`ss`, 125 C) |
-| of which delay | +4.00 % | +5.75 % | +4.68 % |
+| `mos_tt` 27 C | 17.69 / 11.22 % | 15.55 / 9.59 % | 13.94 / 8.37 % |
+| `mos_ss` -40 C | 21.75 / 14.22 % | 18.58 / 11.67 % | 16.46 / 10.09 % |
+| `mos_ss` 125 C | 17.72 / 11.18 % | 15.31 / 9.28 % | 13.52 / 7.87 % |
 
-**Supply sensitivity is the open problem.** The draft row allows +/-2.5 % over
-supply and temperature together with the code held (not ratified, issue #1).
-The supply change alone spans about that much or more. The thresholds cancel as
-intended (about -0.01 %) and the bias adds little (0.2 to 0.6 %); most of it is
-delay that changes with VDD at constant bias. Lowering it needs less delay
-(more current, against the 120 uA draft row) or delay compensation. This issue
-measures it and does not fix it.
+What got worse, or is not known:
 
-At typical: 16.08 MHz untrimmed, 105 uA at 25 C, duty 49.9 %, startup 27 ns.
+- **Duty cycle** spans 47.91 to 49.86 % (baseline 49.86 to 49.94 %). The one
+  point below the draft row's 48 % is `mos_ff` 125 C 1.32 V. The row is not
+  ratified; nothing here is graded against it, and there is no mismatch run.
+- **Settling after enable** (to within +/-5 %) at -40 C, 1.08 V takes 98 to
+  114 ns (baseline 25 to 40 ns). The first edge itself comes slightly sooner.
+- **Jitter** was not simulated on either core. A slope half as steep at each
+  threshold is expected to raise it.
+- At hot, fast, high-supply points a comparator trips **before** `CAP` reaches
+  its threshold: offset outweighs delay, and no delay share exists there
+  (7 of 45 points, 2 of 45 in the baseline). Frequency there is set partly by
+  comparator offset, which mismatch will spread. Not simulated.
+- Supply sensitivity is reduced, not removed.
+
+At typical: 16.08 MHz untrimmed, 96 uA at 27 C, duty 49 %.

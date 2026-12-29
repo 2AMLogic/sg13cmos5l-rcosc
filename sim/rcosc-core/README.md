@@ -1,6 +1,9 @@
 # rcosc-core
 
-Measurements on the oscillator core (`design/rcosc.spice`), issue #4.
+Measurements on the oscillator core (`design/rcosc.spice`), issues #4 and #18.
+`options.py` compares circuit options against supply sensitivity; `verify.py`
+runs the committed netlist beside the #4 baseline over supply, temperature and
+MOS corners. Records before `-verify` of #18 are of the divide-by-two core.
 
 It does not use `harness.cli`: the quantities come from waveform analysis, so
 it composes its own decks and sends them as a `klt sim` deck list.
