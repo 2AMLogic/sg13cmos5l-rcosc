@@ -3,7 +3,9 @@
 **Status: proposed**
 
 Issue #5. A design decision. It changes no spec row or bound. Numbers it relies
-on are schematic simulations; the records are in
+on are schematic simulations. **The evidence is incomplete**: the full sweeps,
+the MOS-corner coverage and the switch budget have not finished (see the
+[partial run](../../sim/trim-bank/runs/20261229-051920-0226398-partial/NOTES.md)). Records go in
 [`sim/trim-bank/records/`](../../sim/trim-bank/records/).
 Spec revision used: [`target-spec.md`](../target-spec.md) as merged at
 `ba58940` (proposed, [0002](0002-target-spec.md)).
@@ -30,7 +32,7 @@ still cycles, so frequency repeats and is not monotone. Calibration must stop at
 - **Capacitor, not resistor.** A switched resistor puts the switch's
   temperature- and supply-dependent resistance in series with the timing
   resistor. In a capacitor bank it only adds a time constant of the order of
-  tens of picoseconds (see the switch record).
+  tens of picoseconds (expected; the switch record is still to be run).
 - **Not all binary.** A 9-bit binary bank exchanges 255 units for 256 at its
   middle carry. The sibling GF180 ladder failed there
   ([GF180 DR 0048](https://github.com/2AMLogic/gf180-rcosc/blob/939dd0846008c5246337dc2fcae8cc08fb5105ce/spec/decision-records/0048-row2-no-re-sizing-of-the-binary-trim-bank-meets-the-step-and-monotonicity-the-screen-is-negative-next-option-a-segmented-thermometer-upper-bank.md)).
@@ -44,13 +46,14 @@ still cycles, so frequency repeats and is not monotone. Calibration must stop at
 **Range.** R·C from resistor `res_bcs` x capacitor 0.75 to `res_wcs` x 1.25 is
 0.656 to 1.417 of typical (the 0.65 to 1.41 of 0001 with the model's resistor
 corners). The bank must also absorb MOS corner and comparator delay, and keep an
-unused code at each end. The coverage record shows it at both extremes crossed
-with five MOS corners.
+unused code at each end. Endpoints bracket 16 MHz at both extremes and every
+MOS corner; the selected codes and residuals at the non-typical MOS corners are
+still to be run.
 
 **Step.** At most 0.5 % (draft R4). One unit is about 6.85 fF on and 2.0 fF off
 (AC probe of the model, switch included), so one code adds about 4.8 fF. The
 relative step is largest where the period is shortest relative to the unit's
-weight; the sweep records give the worst pair.
+weight; the largest step seen so far is 0.414 % (slow passives, 0 -> 1).
 
 **The sizing was fitted, not derived.** Output period at the three joint points
 follows `T = 8.5 ns + 35.7 ps/fF x (R/R0) x C` closely, with `C` the total on
@@ -68,9 +71,9 @@ No layout exists. The netlist carries:
 | each switched node | 0.2 fF per unit | about 2 um of drain strap per unit at the same 0.1 fF/um |
 
 Both the length and the per-length figure are engineering assumptions, not
-extracted or taken from the process specification. Extraction replaces them. The
-checks record scales both allowances by 0 and 1.5 (the 50 fF included) at the
-two corners closest to losing coverage.
+extracted or taken from the process specification. Extraction replaces them.
+With both allowances (the 50 fF included) scaled by 0 and by 1.5, the endpoints
+still bracket 16 MHz at the two corners closest to losing coverage.
 
 ## Area
 
@@ -87,4 +90,9 @@ and decoder is under 0.01 mm², against the draft's 0.025 mm² for the macro.
 - Layout capacitance, including coupling between segments, and switch placement.
 - Supply and temperature drift with the code held (spec R6) is not examined here;
   the capacitor temperature coefficient is not applied (it is zero at 25 °C).
-- Supply current against draft R9: see the sweep records.
+- **Drift at 125 °C**: frequency over 8.5 to 10 us differs from the 0.5 to
+  1.7 us window by -0.26 % at code 0. The floating nodes of off segments are the
+  suspected cause. It matters for held-code temperature rows and for the
+  observation window, and may call for a bleed or a different switch arrangement.
+- Supply current: about 124 uA near 16 MHz at typical (first probe), above the
+  draft R9 limit of 120 uA. The core alone was 105 uA.
