@@ -53,8 +53,7 @@ no process-corner, mismatch or temperature data: every corner section returns
 the same nominal value. Simulation alone therefore cannot show that the trim
 range covers real capacitor spread.
 [Decision record 0001](spec/decision-records/0001-timing-capacitor.md)
-(proposed) chooses `cap_cmomi` and assumes ±25 % spread, which is wider than the
-±20.6 % still shown in the draft table below.
+(proposed) chooses `cap_cmomi` and assumes ±25 % spread.
 
 ## Built agent-native
 
@@ -69,19 +68,25 @@ using IHP SG13CMOS5L, not just this repo.
 
 ## Target specification (DRAFT — engineering to ratify, see issue #1)
 
-| Parameter | Target | Stretch | Source, and what must be re-derived here |
-|---|---|---|---|
-| Supply (`VDD`) and temperature | 1.2 V ± 10 % (1.08–1.32 V), −40 to 125 °C, `sg13_lv` devices | — | 1.2 V core supply of [sg13cmos5l-stdcells](https://github.com/2AMLogic/sg13cmos5l-stdcells); temperature range of the PDK process specification. The sky130 sibling runs at 1.8 V, so comparator headroom and delay must be re-derived. |
-| Output frequency after trim | 16.0 MHz | 32.0 MHz | [sky130-rcosc](https://github.com/2AMLogic/sky130-rcosc) proposed target |
-| Trim coverage | Reaches 16.0 MHz with unused codes at both ends when R·C is anywhere from 0.69 to 1.37 of nominal, crossed with the MOS corners | — | Derived here: `rppd` corners (0.87 to 1.13, simulated) times an **assumed** ±20.6 % on the capacitor, taken from the interlevel-metal limits in the process specification. Issue #3 must confirm or replace the capacitor figure. Layout capacitance and comparator delay are not included. |
-| Trim step | ≤ 0.5 % per code, monotone at every code | ≤ 0.25 % | sky130-rcosc proposed target |
-| Frequency error with one trim at 25 °C, 1.2 V, code held | ±2.5 % over the supply and temperature range | ±1.2 % | sky130-rcosc proposed target. Re-derive the drift budget: resistor, comparator delay and supply terms all differ. Capacitor temperature drift is not modelled. |
-| Startup from `EN` rising to within ±5 % | ≤ 2.0 µs | ≤ 0.8 µs | sky130-rcosc proposed target |
-| Output duty cycle | 48–52 % at 50 % `VDD`, 20 fF load | 49–51 % | sky130-rcosc proposed target |
-| Active supply current (`tt`, 25 °C, 1.2 V) | ≤ 120 µA | ≤ 60 µA | sky130-rcosc proposed target; re-derive at 1.2 V |
-| Standby supply current (`EN` = 0) | OPEN | — | sky130-rcosc proposes 200 nA. Leakage differs here; set after a leakage simulation. |
-| RMS period jitter | OPEN | — | sky130-rcosc proposes 0.1 % of the period and has not graded it. Needs a qualified transient-noise source first. |
-| Area | ≤ 0.025 mm² | ≤ 0.015 mm² | sky130-rcosc proposed target. Re-derive: the MoM capacitor is less dense than the sky130 MIM and uses Metal1–Metal4, so nothing can be placed under it. |
+The full text, with test conditions, corners, sources and public comparisons, is
+[`spec/target-spec.md`](spec/target-spec.md) (`Status: proposed`); reasons are
+in [decision record 0002](spec/decision-records/0002-target-spec.md).
+
+| Parameter | Target | Stretch |
+|---|---|---|
+| Supply (`VDD`) and temperature | 1.2 V ± 10 % (1.08–1.32 V), −40 to 125 °C | — |
+| Output frequency after trim | 16.0 MHz | 32.0 MHz |
+| Trim coverage | At least one unused code at each end with resistor (×0.874–1.133), assumed capacitor (×0.75–1.25) and MOS corners crossed, comparator delay and layout capacitance included | — |
+| Trim step, % of the preceding code's frequency | ≤ 0.5 %, monotone at every code | ≤ 0.25 % |
+| Calibration error after one trim at 25 °C, 1.2 V | ±0.5 % | ±0.25 % |
+| Frequency error over supply and temperature, code held | ±2.5 % | ±1.2 % |
+| Startup from `EN` rising to within ±5 % | ≤ 2.0 µs | ≤ 0.8 µs |
+| Output duty cycle, 20 fF load | 48–52 % | 49–51 % |
+| Active supply current (`tt`, 25 °C, 1.2 V) | ≤ 120 µA | ≤ 60 µA |
+| Standby supply current (`EN` = 0), mean from 10 to 20 µs after disable | OPEN | — |
+| RMS period jitter | OPEN | — |
+| Area | ≤ 0.025 mm² | ≤ 0.015 mm² |
+| `CLK_OUT` while disabled, from 1 to 20 µs after disable | ≤ 0.1 `VDD` | — |
 
 Every row is a draft. `OPEN` means no number is proposed yet. A value taken from
 a sibling block is a starting point, not a result for this process.

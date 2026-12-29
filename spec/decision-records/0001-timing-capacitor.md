@@ -11,7 +11,7 @@ Issue #3. Classification: proposes inputs to the "Trim coverage" spec row
    mmax=4`), with **MINUS on the grounded node**. Size is set by the design work.
 2. Its spread is taken as **±25 % (factor 0.75 to 1.25). Assumed**: it is not a
    PDK corner and not a foundry MoM figure.
-3. Its temperature coefficient is taken as **±100 ppm/K**, linear about 27 °C.
+3. Its temperature coefficient is taken as **±100 ppm/K**, linear about 25 °C (the spec's calibration point): `C(T) = k × C_model × (1 + TC × (T − 25 °C))`, with `k` the spread factor.
    **Assumed**, with no source for this device.
 
 ## Comparison
