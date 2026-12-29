@@ -1,0 +1,211 @@
+** klt-netlist-inputs: {"pdk_variant": "ihp-sg13cmos5l", "rcfile": "xschemrc", "xschem_version": "3.4.7"}
+** sch_path: design/rcosc_trim.sch
+.subckt rcosc_trim VDD VSS EN FINE0 FINE1 FINE2 FINE3 SEL1 SEL2 SEL3 SEL4 SEL5 SEL6 SEL7 SEL8 SEL9 SEL10 SEL11 SEL12 SEL13 SEL14
++ SEL15 SEL16 SEL17 SEL18 SEL19 SEL20 SEL21 SEL22 SEL23 CLK_OUT
+*.ipin VDD
+*.ipin VSS
+*.ipin EN
+*.ipin FINE0
+*.ipin FINE1
+*.ipin FINE2
+*.ipin FINE3
+*.ipin SEL1
+*.ipin SEL2
+*.ipin SEL3
+*.ipin SEL4
+*.ipin SEL5
+*.ipin SEL6
+*.ipin SEL7
+*.ipin SEL8
+*.ipin SEL9
+*.ipin SEL10
+*.ipin SEL11
+*.ipin SEL12
+*.ipin SEL13
+*.ipin SEL14
+*.ipin SEL15
+*.ipin SEL16
+*.ipin SEL17
+*.ipin SEL18
+*.ipin SEL19
+*.ipin SEL20
+*.ipin SEL21
+*.ipin SEL22
+*.ipin SEL23
+*.opin CLK_OUT
+XMenbn ENB EN VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMenbp ENB EN VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMBP1 NB PB VDD VDD sg13_lv_pmos w=8u l=1u ng=1 m=1 mm_ok=1
+XMBP2 PB PB VDD VDD sg13_lv_pmos w=8u l=1u ng=1 m=1 mm_ok=1
+XMBN1 NB NB VSS VSS sg13_lv_nmos w=3u l=1u ng=1 m=1 mm_ok=1
+XMBN2 PB NB RSX VSS sg13_lv_nmos w=3u l=1u ng=1 m=4 mm_ok=1
+XRBIAS RSX VSS VSS rppd w=1u l=40u m=1 b=0 mm_ok=1
+XMSTP ST ENB VDD VDD sg13_lv_pmos w=0.3u l=20u ng=1 m=1 mm_ok=1
+XMSTN ST NB VSS VSS sg13_lv_nmos w=10u l=0.25u ng=1 m=1 mm_ok=1
+XMSTK PB ST VSS VSS sg13_lv_nmos w=0.5u l=0.5u ng=1 m=1 mm_ok=1
+XMSTOFF ST ENB VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMOFFP PB EN VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMOFFN NB ENB VSS VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMREF RTOP ENB VDD VDD sg13_lv_pmos w=20u l=0.13u ng=1 m=1 mm_ok=1
+XRREF1 RTOP VH VSS rppd w=0.5u l=160u m=1 b=0 mm_ok=1
+XRREF2 VH VL VSS rppd w=0.5u l=160u m=1 b=0 mm_ok=1
+XRREF3 VL VSS VSS rppd w=0.5u l=160u m=1 b=0 mm_ok=1
+CVH VH VSS 100f m=1
+CVL VL VSS 100f m=1
+XMHT HS NB VSS VSS sg13_lv_nmos w=3u l=1u ng=1 m=4 mm_ok=1
+XMHIL HD CAP HS VSS sg13_lv_nmos w=8u l=0.25u ng=1 m=1 mm_ok=1
+XMHIR HO VH HS VSS sg13_lv_nmos w=8u l=0.25u ng=1 m=1 mm_ok=1
+XMHML HD HD VDD VDD sg13_lv_pmos w=6u l=0.25u ng=1 m=1 mm_ok=1
+XMHMR HO HD VDD VDD sg13_lv_pmos w=6u l=0.25u ng=1 m=1 mm_ok=1
+XMHKO HO EN VDD VDD sg13_lv_pmos w=0.5u l=0.13u ng=1 m=1 mm_ok=1
+XMHKD HD EN VDD VDD sg13_lv_pmos w=0.5u l=0.13u ng=1 m=1 mm_ok=1
+XMhi1n HB HO VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMhi1p HB HO VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMhi2n CMPH HB VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMhi2p CMPH HB VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMLT LS PB VDD VDD sg13_lv_pmos w=8u l=1u ng=1 m=4 mm_ok=1
+XMLIL LD VL LS VDD sg13_lv_pmos w=16u l=0.25u ng=1 m=1 mm_ok=1
+XMLIR LO CAP LS VDD sg13_lv_pmos w=16u l=0.25u ng=1 m=1 mm_ok=1
+XMLML LD LD VSS VSS sg13_lv_nmos w=3u l=0.25u ng=1 m=1 mm_ok=1
+XMLMR LO LD VSS VSS sg13_lv_nmos w=3u l=0.25u ng=1 m=1 mm_ok=1
+XMLKO LO ENB VSS VSS sg13_lv_nmos w=0.5u l=0.13u ng=1 m=1 mm_ok=1
+XMLKD LD ENB VSS VSS sg13_lv_nmos w=0.5u l=0.13u ng=1 m=1 mm_ok=1
+XMli1n LB LO VSS VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMli1p LB LO VDD VDD sg13_lv_pmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMli2n CMPL LB VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMli2p CMPL LB VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMsnpa SN CMPL VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMsnpb SN EN VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMsnna SN CMPL sn_mid VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMsnnb sn_mid EN VSS VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMrnpa RN CMPH VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMrnpb RN EN VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMrnna RN CMPH rn_mid VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMrnnb rn_mid EN VSS VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMqpa CHG SN VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMqpb CHG CHGB VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMqna CHG SN q_mid VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMqnb q_mid CHGB VSS VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMQBRNp CHGB RN VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMQBCHGp CHGB CHG VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMQBENp CHGB EN VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMQBn1 CHGB RN QB1 VSS sg13_lv_nmos w=3u l=0.13u ng=1 m=1 mm_ok=1
+XMQBn2 QB1 CHG QB2 VSS sg13_lv_nmos w=3u l=0.13u ng=1 m=1 mm_ok=1
+XMQBn3 QB2 EN VSS VSS sg13_lv_nmos w=3u l=0.13u ng=1 m=1 mm_ok=1
+XMd1n DB CHG VSS VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMd1p DB CHG VDD VDD sg13_lv_pmos w=4u l=0.13u ng=1 m=1 mm_ok=1
+XMd2n DRV DB VSS VSS sg13_lv_nmos w=6u l=0.13u ng=1 m=1 mm_ok=1
+XMd2p DRV DB VDD VDD sg13_lv_pmos w=12u l=0.13u ng=1 m=1 mm_ok=1
+XRTIM DRV CAP VSS rppd w=1u l=39u m=1 b=0 mm_ok=1
+CLAY_BANK CAP VSS 150f m=1
+XCF0 CAP NF0 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='1*cap_scale' mm_ok=1
+XMF0 NF0 FINE0 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=1 mm_ok=1
+CW_F0 NF0 VSS 0.2f m=1
+XCF1 CAP NF1 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='2*cap_scale' mm_ok=1
+XMF1 NF1 FINE1 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=2 mm_ok=1
+CW_F1 NF1 VSS 0.4f m=1
+XCF2 CAP NF2 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='4*cap_scale' mm_ok=1
+XMF2 NF2 FINE2 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=4 mm_ok=1
+CW_F2 NF2 VSS 0.8f m=1
+XCF3 CAP NF3 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='8*cap_scale' mm_ok=1
+XMF3 NF3 FINE3 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=8 mm_ok=1
+CW_F3 NF3 VSS 1.6f m=1
+XCSEL1 CAP NSEL1 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL1 NSEL1 SEL1 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL1 NSEL1 VSS 3.2f m=1
+XCSEL2 CAP NSEL2 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL2 NSEL2 SEL2 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL2 NSEL2 VSS 3.2f m=1
+XCSEL3 CAP NSEL3 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL3 NSEL3 SEL3 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL3 NSEL3 VSS 3.2f m=1
+XCSEL4 CAP NSEL4 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL4 NSEL4 SEL4 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL4 NSEL4 VSS 3.2f m=1
+XCSEL5 CAP NSEL5 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL5 NSEL5 SEL5 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL5 NSEL5 VSS 3.2f m=1
+XCSEL6 CAP NSEL6 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL6 NSEL6 SEL6 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL6 NSEL6 VSS 3.2f m=1
+XCSEL7 CAP NSEL7 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL7 NSEL7 SEL7 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL7 NSEL7 VSS 3.2f m=1
+XCSEL8 CAP NSEL8 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL8 NSEL8 SEL8 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL8 NSEL8 VSS 3.2f m=1
+XCSEL9 CAP NSEL9 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL9 NSEL9 SEL9 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL9 NSEL9 VSS 3.2f m=1
+XCSEL10 CAP NSEL10 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL10 NSEL10 SEL10 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL10 NSEL10 VSS 3.2f m=1
+XCSEL11 CAP NSEL11 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL11 NSEL11 SEL11 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL11 NSEL11 VSS 3.2f m=1
+XCSEL12 CAP NSEL12 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL12 NSEL12 SEL12 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL12 NSEL12 VSS 3.2f m=1
+XCSEL13 CAP NSEL13 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL13 NSEL13 SEL13 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL13 NSEL13 VSS 3.2f m=1
+XCSEL14 CAP NSEL14 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL14 NSEL14 SEL14 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL14 NSEL14 VSS 3.2f m=1
+XCSEL15 CAP NSEL15 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL15 NSEL15 SEL15 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL15 NSEL15 VSS 3.2f m=1
+XCSEL16 CAP NSEL16 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL16 NSEL16 SEL16 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL16 NSEL16 VSS 3.2f m=1
+XCSEL17 CAP NSEL17 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL17 NSEL17 SEL17 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL17 NSEL17 VSS 3.2f m=1
+XCSEL18 CAP NSEL18 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL18 NSEL18 SEL18 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL18 NSEL18 VSS 3.2f m=1
+XCSEL19 CAP NSEL19 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL19 NSEL19 SEL19 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL19 NSEL19 VSS 3.2f m=1
+XCSEL20 CAP NSEL20 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL20 NSEL20 SEL20 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL20 NSEL20 VSS 3.2f m=1
+XCSEL21 CAP NSEL21 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL21 NSEL21 SEL21 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL21 NSEL21 VSS 3.2f m=1
+XCSEL22 CAP NSEL22 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL22 NSEL22 SEL22 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL22 NSEL22 VSS 3.2f m=1
+XCSEL23 CAP NSEL23 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='16*cap_scale' mm_ok=1
+XMSEL23 NSEL23 SEL23 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=16 mm_ok=1
+CW_SEL23 NSEL23 VSS 3.2f m=1
+CLAY_CAP CAP VSS 50f m=1
+CLAY_HO HO VSS 5f m=1
+CLAY_HD HD VSS 5f m=1
+CLAY_LO LO VSS 5f m=1
+CLAY_LD LD VSS 5f m=1
+XMfm1n FG CHGB FM VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMfm1p FG CHG FM VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMfmnpa FMB FM VDD VDD sg13_lv_pmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMfmnpb FMB EN VDD VDD sg13_lv_pmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMfmnna FMB FM fmn_mid VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMfmnnb fmn_mid EN VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMfm2in FM2 FMB VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMfm2ip FM2 FMB VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMfm2n FM2 CHG FM VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMfm2p FM2 CHGB FM VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMfs1n FM2 CHG FS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMfs1p FM2 CHGB FS VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMfsnpa FG FS VDD VDD sg13_lv_pmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMfsnpb FG EN VDD VDD sg13_lv_pmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMfsnna FG FS fsn_mid VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMfsnnb fsn_mid EN VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMfsin FQ FG VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMfsip FQ FG VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMfs2n FQ CHGB FS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMfs2p FQ CHG FS VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMo1n OB FQ VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMo1p OB FQ VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMo2n CLK_OUT OB VSS VSS sg13_lv_nmos w=3u l=0.13u ng=1 m=1 mm_ok=1
+XMo2p CLK_OUT OB VDD VDD sg13_lv_pmos w=6u l=0.13u ng=1 m=1 mm_ok=1
+.ends
