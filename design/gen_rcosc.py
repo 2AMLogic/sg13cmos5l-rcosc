@@ -118,6 +118,14 @@ def build(s: dict, timing=None, ports=(), title=None) -> str:
     sch.res("RREF3", 0.5, s["rref_l"], "VL", "VSS")
     sch.cap("CVH", s["cref"], "VH")
     sch.cap("CVL", s["cref"], "VL")
+    # delay compensation (issue #18): mirrors of the bias current push current
+    # into VL and pull it from VH. The offset is a fixed voltage, so it narrows
+    # the window relatively more at low VDD, where the delay is longest. Both
+    # are off with the bias when EN = 0.
+    if s["comp_wp"]:
+        sch.p("MCMPL", s["comp_wp"], lb, "VL", "PB")
+    if s["comp_wn"]:
+        sch.n("MCMPH", s["comp_wn"], lb, "VH", "NB")
 
     # ---- high comparator: NMOS inputs (common mode 2/3 VDD) ----------------
     lc = s["cmp_l"]
@@ -168,17 +176,20 @@ def build(s: dict, timing=None, ports=(), title=None) -> str:
     for net in ("HO", "HD", "LO", "LD"):
         sch.cap(f"CLAY_{net}", s["clay_node"], net)
 
-    # ---- output divide-by-two (transmission-gate D flip-flop, D = Q-bar) ----
-    # CHGB clocks the master, CHG the slave; EN = 0 holds CLK_OUT low.
-    sch.tg("fm1", "CHGB", "CHG", "FG", "FM")
-    sch.nand2("fmn", "FM", "EN", "FMB", wn=1.0, wp=1.0)
-    sch.inv("fm2i", "FMB", "FM2")
-    sch.tg("fm2", "CHG", "CHGB", "FM2", "FM")
-    sch.tg("fs1", "CHG", "CHGB", "FM2", "FS")
-    sch.nand2("fsn", "FS", "EN", "FG", wn=1.0, wp=1.0)
-    sch.inv("fsi", "FG", "FQ")
-    sch.tg("fs2", "CHGB", "CHG", "FQ", "FS")
-    sch.inv("o1", "FQ", "OB")
+    # ---- output: the latch itself (divide = 1) or, as in the #4 core, a
+    # divide-by-two (transmission-gate D flip-flop, D = Q-bar; divide = 2) ----
+    # EN = 0 holds CLK_OUT low either way.
+    if s["divide"] == 2:
+        # CHGB clocks the master, CHG the slave; EN = 0 holds CLK_OUT low.
+        sch.tg("fm1", "CHGB", "CHG", "FG", "FM")
+        sch.nand2("fmn", "FM", "EN", "FMB", wn=1.0, wp=1.0)
+        sch.inv("fm2i", "FMB", "FM2")
+        sch.tg("fm2", "CHG", "CHGB", "FM2", "FM")
+        sch.tg("fs1", "CHG", "CHGB", "FM2", "FS")
+        sch.nand2("fsn", "FS", "EN", "FG", wn=1.0, wp=1.0)
+        sch.inv("fsi", "FG", "FQ")
+        sch.tg("fs2", "CHGB", "CHG", "FQ", "FS")
+    sch.inv("o1", "FQ" if s["divide"] == 2 else "CHG", "OB")
     sch.inv("o2", "OB", "CLK_OUT", wn=3.0, wp=6.0)
 
     pins = [("ipin", "VDD"), ("ipin", "VSS"), ("ipin", "EN")]
@@ -200,12 +211,13 @@ def sheet(sch: Sch, pins, title: str) -> str:
 SIZING = {
     "bias_l": 1.0, "bias_wp": 8.0, "bias_wn": 3.0, "bias_k": 4, "rbias_l": 40.0,
     "rref_l": 160.0, "cref": "100f",
+    "comp_wp": 0.0, "comp_wn": 0.0, "divide": 1,
     "cmp_l": 0.25,
     "tail_wn": 3.0, "tail_wp": 8.0, "tail_m": 4,
     "pair_wn": 8.0, "load_wp": 6.0, "hi_wn": 1.0, "hi_wp": 2.0,
     "pair_wp": 16.0, "load_wn": 3.0, "li_wn": 2.0, "li_wp": 1.0,
     "drv_wn": 6.0, "drv_wp": 12.0,
-    "rtim_l": 133.0, "ctim": "400f", "clay_cap": "50f", "clay_node": "5f",
+    "rtim_l": 287.7, "ctim": "400f", "clay_cap": "50f", "clay_node": "5f",
 }
 
 if __name__ == "__main__":

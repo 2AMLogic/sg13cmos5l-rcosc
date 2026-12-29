@@ -24,6 +24,9 @@ from pathlib import Path
 import analyze
 import deck
 
+sys.path.insert(0, str(deck.ROOT / "design"))
+import gen_rcosc  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
 
 #: |T_core(tight) / T_core(base) - 1| must not exceed this, per point.
@@ -69,11 +72,12 @@ set numdgt=10
 """
 
 
-def submit(work: Path, stage: str, decks: dict[str, str]) -> dict:
+def submit(work: Path, stage: str, decks: dict[str, str],
+           netlists: tuple[str, ...] = ("dut.spice",)) -> dict:
     """One deck-list batch job; returns the klt report and leaves unit dirs."""
     for unit, text in decks.items():
         (work / f"{unit}.spice").write_text(text)
-    inputs = ["dut.spice"] + [f"{n}.osdi" for n in deck.OSDI]
+    inputs = list(netlists) + [f"{n}.osdi" for n in deck.OSDI]
     request = {
         "backend": "batch",
         "models": {"pdk": "ihp-sg13cmos5l"},
@@ -97,11 +101,46 @@ def submit(work: Path, stage: str, decks: dict[str, str]) -> dict:
     return report
 
 
-def measure(work: Path, stage: str, points: list[deck.Point]) -> dict:
+def reuse_problems(work: Path, stage: str, decks: dict[str, str],
+                   netlists: tuple[str, ...] = ("dut.spice",)) -> list[str]:
+    """Why the collected ``stage`` job is not a passed simulation of ``decks``
+    with the files now in ``work``; empty if its results may be used. The batch
+    report's per-unit hashes are what bind a waveform to a deck and netlist."""
+    path = work / f"{stage}-report.json"
+    if not path.is_file():
+        return [f"no {stage} report"]
+    report = json.loads(path.read_text())
+    if report.get("status") != "pass":
+        return [f"{stage} status {report.get('status')}"]
+    units = {u["id"]: u for u in report["units"]}
+    digest = lambda p: hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+    inputs = set(netlists) | {f"{n}.osdi" for n in deck.OSDI}
+    problems = []
+    for unit, text in decks.items():
+        u = units.get(unit, {})
+        sent = u.get("input_sha256") or {}
+        outputs = u.get("output_sha256") or {}
+        files = {**sent, **(u.get("include_sha256") or {})}
+        bad = []
+        if u.get("deck_sha256") != hashlib.sha256(text.encode()).hexdigest():
+            bad.append("deck")
+        bad += sorted(inputs - set(sent))
+        bad += sorted(n for n, h in files.items() if digest(work / n) != h)
+        if unit not in RES_CORNERS:
+            if "wave.txt" not in outputs:
+                bad.append("wave.txt")
+        bad += sorted(n for n, h in outputs.items() if digest(work / stage / unit / n) != h)
+        if bad:
+            problems.append(f"{unit}: {', '.join(bad)}")
+    return problems
+
+
+def measure(work: Path, stage: str, points: list[deck.Point],
+            divide: int = gen_rcosc.SIZING["divide"]) -> dict:
     results = {}
     for p in points:
         wave = work / stage / p.id / "wave.txt"
-        metrics = analyze.analyze(wave, p.vdd, p.t_en_ns, p.t_stop_ns)
+        metrics = analyze.analyze(wave, p.vdd, p.t_en_ns, p.t_stop_ns, divide)
         metrics["point"] = {"mos": p.mos, "temp_c": p.temp, "vdd": p.vdd, "res": p.res,
                             "solver": p.solver, "hold": p.hold}
         metrics["wave_sha256"] = hashlib.sha256(wave.read_bytes()).hexdigest()
@@ -122,11 +161,10 @@ def run(resume: str | None = None) -> None:
     points = natural_points()
     if resume:
         # reuse the collected free-bias job only if it simulated today's decks
-        if json.loads((work / "natural-report.json").read_text())["status"] != "pass":
-            sys.exit("the free-bias job did not pass; start a new run")
-        for p in points:
-            if (work / f"{p.id}.spice").read_text() != deck.compose(p):
-                sys.exit(f"{p.id}: deck changed since that run")
+        problems = reuse_problems(work, "natural", {p.id: deck.compose(p) for p in points})
+        if problems:
+            sys.exit("the free-bias job cannot be reused; start a new run:\n  "
+                     + "\n  ".join(problems[:10]))
     else:
         work.mkdir(parents=True)
         deck.stage(work)
@@ -157,7 +195,8 @@ def run(resume: str | None = None) -> None:
     out = HERE / "runs" / run_id
     out.mkdir(parents=True)
     (out / "results.json").write_text(json.dumps(
-        {"run_id": run_id, "git_commit": sha, "convergence_bound": CONVERGENCE_BOUND,
+        {"run_id": run_id, "git_commit": sha, "divide": gen_rcosc.SIZING["divide"],
+         "convergence_bound": CONVERGENCE_BOUND,
          "settle_limit": analyze.SETTLE_LIMIT, "grade_from_ns": analyze.GRADE_FROM_NS,
          "netlist_sha256": hashlib.sha256(deck.NETLIST.read_bytes()).hexdigest(),
          "inputs": inputs, "points": results, "resistors": resistors}, indent=1) + "\n")
@@ -182,6 +221,8 @@ def regrade(run_id: str) -> None:
                          capture_output=True, text=True, check=True).stdout.strip()
     pdk = deck.checked_pdk()
     inputs = deck.manifest(pdk)
+    # the DUT is the one that run simulated, which need not be today's netlist
+    inputs["sha256"]["dut.spice"] = old["netlist_sha256"]
     bad = deck.input_mismatches(work, inputs["sha256"])
     if bad:
         sys.exit(f"staged inputs of {run_id} are not the pinned ones: {', '.join(bad)}")
@@ -194,7 +235,9 @@ def regrade(run_id: str) -> None:
         digest = hashlib.sha256(wave.read_bytes()).hexdigest()
         if digest != was["wave_sha256"]:
             sys.exit(f"{name}: waveform is not the one {run_id} recorded")
-        points[name] = analyze.analyze(wave, point.vdd, point.t_en_ns, point.t_stop_ns)
+        # runs from before the key existed used the divide-by-two netlist
+        points[name] = analyze.analyze(wave, point.vdd, point.t_en_ns, point.t_stop_ns,
+                                       old.get("divide", 2))
         points[name].update(point=p, wave_sha256=digest)
 
     out = HERE / "runs" / f"{run_id}-regrade"

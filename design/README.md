@@ -4,9 +4,9 @@ Schematics (xschem), their exported netlists and sizing notes.
 
 | Path | What it is |
 |---|---|
-| `rcosc.sch` | Oscillator core: bias, thresholds, two comparators, latch, ramp driver, timing R and C, divide-by-two, enable. `sg13_lv` MOS and `rppd` resistors. Uses a placeholder capacitor and no trim bank; the bank is `rcosc_trim.sch`. |
+| `rcosc.sch` | Oscillator core: bias, thresholds, two comparators, latch, ramp driver, timing R and C, enable. `sg13_lv` MOS and `rppd` resistors. Uses a placeholder capacitor and no trim bank; the bank is `rcosc_trim.sch`. |
 | `gen_rcosc.py` | Writes `rcosc.sch` from its net table and sizing table. |
-| `rcosc_trim.sch`, `trim_decode.sch` | The core with the switched `cap_cmomi` trim bank in place of the placeholder capacitor, and the 9-bit code decoder ([decision record 0003](../spec/decision-records/0003-trim-bank.md), proposed). |
+| `rcosc_trim.sch`, `trim_decode.sch` | The #4 core (still with its divide-by-two, not yet moved to the #18 core) with the switched `cap_cmomi` trim bank in place of the placeholder capacitor, and the 9-bit code decoder ([decision record 0003](../spec/decision-records/0003-trim-bank.md), proposed). |
 | `gen_trim.py` | Writes both from the bank's sizes. |
 | `netlist.sh` | Exports the three `.spice` netlists through `klt netlist`; `--check` reports a stale one. |
 | `*.spice` | Exported netlists (`rcosc VDD VSS EN CLK_OUT`; `rcosc_trim` adds `FINE0..3` and `SEL1..23`, driven by `trim_decode` from `TRIM[8:4]`, with `FINEb = TRIMb`). Never edited by hand. |

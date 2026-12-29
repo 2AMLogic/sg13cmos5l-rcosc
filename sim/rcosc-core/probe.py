@@ -1,7 +1,7 @@
 """One local operating point, for debugging only: python3 probe.py mos_tt 27 1.2"""
 import json, subprocess, sys, tempfile, time
 
-import deck, analyze
+import deck, analyze, campaign
 
 
 def main(args: list[str]) -> None:
@@ -17,7 +17,8 @@ def main(args: list[str]) -> None:
     r = subprocess.run(["ngspice", "-b", "deck.spice"], cwd=work, capture_output=True, text=True)
     if r.returncode != 0 or not (work / "wave.txt").exists():
         sys.exit(f"{r.stdout[-3000:]}{r.stderr[-3000:]}\nsimulation failed (ngspice exit {r.returncode}) in {work}")
-    result = analyze.analyze(work / "wave.txt", p.vdd, p.t_en_ns, p.t_stop_ns)
+    result = analyze.analyze(work / "wave.txt", p.vdd, p.t_en_ns, p.t_stop_ns,
+                             campaign.gen_rcosc.SIZING["divide"])
     print(json.dumps(result, indent=1), time.time() - t0)
 
 

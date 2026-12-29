@@ -10,11 +10,14 @@ Definitions (all from the simulated waveform, core = before the divider):
 * delay ``t_delay = t_core - t_ramp``: the time CAP spends outside the
   threshold window. It holds the comparator, latch and driver propagation and
   the time CAP needs to come back from its overshoot.
+* ramp, delay and propagation are ``None`` if in any graded cycle CAP turns
+  round without crossing a threshold (``threshold_unreached_cycles``).
 * propagation ``t_prop``: CAP crossing VH to DRV falling through VDD/2 plus
   CAP crossing VL to DRV rising.
+* ``divide``: core periods per output period, 1 or 2.
 * output frequency: one over the mean graded period *at the output pin*.
-  ``clock_faults`` lists why that pin is not a clock running at half the core
-  rate through the requested stop time; ``clock_ok`` means the list is empty.
+  ``clock_faults`` lists why that pin is not a clock running at the core rate
+  over ``divide`` through the requested stop time; ``clock_ok`` means the list is empty.
 """
 
 from __future__ import annotations
@@ -26,9 +29,6 @@ GRADE_FROM_NS = 500.0
 SETTLE_LIMIT = 0.001      # relative spread of graded periods, max-min over mean
 STARTUP_BAND = 0.05       # README draft row: within +/-5 %
 DIVIDE_TOL = 0.005        # each graded output period against two core periods
-#: Longest quiet tail, in core periods. A running DRV rises once per period and
-#: a running output has an edge (either way) once per period.
-TAIL_CORE_PERIODS = 1.5
 
 
 def read(path: Path) -> dict[str, list[float]]:
@@ -60,26 +60,31 @@ def first_after(times, t0):
     return next((t for t in times if t > t0), None)
 
 
-def clock_faults(t_end, t_stop, t_core, drv_up, out_up, out_dn, start) -> list[str]:
-    """Why the output pin is not the divided core clock up to ``t_stop``."""
+def clock_faults(t_end, t_stop, t_core, drv_up, out_up, out_dn, start, divide=2) -> list[str]:
+    """Why the output pin is not the core clock over ``divide`` up to ``t_stop``."""
     faults = []
     if t_end < t_stop - 1e-12:
         faults.append(f"trace ends at {t_end * 1e9:.1f} ns, before the {t_stop * 1e9:.1f} ns stop time")
-    for name, edges in (("driver", drv_up), ("output", sorted(out_up + out_dn))):
+    # A running clock repeats each kind of edge every period, so a tail longer
+    # than one period (plus tolerance) means an edge is missing.
+    for name, edges, cores in (("driver rising", drv_up, 1), ("output rising", out_up, divide),
+                               ("output falling", out_dn, divide)):
         last = edges[-1] if edges else 0.0
-        if t_stop - last > TAIL_CORE_PERIODS * t_core:
+        if t_stop - last > cores * t_core * (1 + DIVIDE_TOL):
             faults.append(f"last {name} edge at {last * 1e9:.1f} ns")
     graded = [x for x in out_up if x >= start]
     for a, b in zip(graded, graded[1:]):
         n = sum(a <= x < b for x in drv_up)
-        if n != 2 or abs((b - a) / (2 * t_core) - 1) > DIVIDE_TOL:
+        if n != divide or abs((b - a) / (divide * t_core) - 1) > DIVIDE_TOL:
             faults.append(f"output period at {a * 1e9:.1f} ns is {(b - a) * 1e9:.3f} ns over "
-                          f"{n} driver edges, not two core periods of {t_core * 1e9:.3f} ns")
+                          f"{n} driver edges, not {divide} core periods of {t_core * 1e9:.3f} ns")
             break
     return faults
 
 
-def analyze(wave: Path, vdd: float, t_en_ns: float, t_stop_ns: float) -> dict:
+def analyze(wave: Path, vdd: float, t_en_ns: float, t_stop_ns: float,
+            divide: int = 2) -> dict:
+    """``divide``: core periods per output period (2 for the #4 netlist)."""
     d = read(wave)
     t = d["time"]
     cap, drv, out = d["v(xdut.cap)"], d["v(xdut.drv)"], d["v(out)"]
@@ -100,21 +105,29 @@ def analyze(wave: Path, vdd: float, t_en_ns: float, t_stop_ns: float) -> dict:
     l_up = crossings(t, cap, vl, True)
     l_dn = crossings(t, cap, vl, False)
     periods, ramps, props_h, props_l = [], [], [], []
+    unreached = 0
     for a, b in zip(edges, edges[1:]):
-        rise_l = first_after(l_up, a - 1e-12)
-        rise_h = first_after(h_up, rise_l)
-        stop = first_after(drv_dn, rise_h)
-        fall_h = first_after(h_dn, stop)
-        fall_l = first_after(l_dn, fall_h)
-        go = first_after(drv_up, fall_l)
         periods.append(b - a)
+        # A comparator whose offset outweighs its delay trips before CAP gets
+        # to the threshold. That cycle then has no ramp or delay time, and the
+        # next cycle's crossing must not stand in for it. The cycle's own
+        # driver edges (a, turn, b) bound every search; a threshold crossing
+        # within 1 ps of the edge it causes counts as reached.
+        turn = first_after(drv_dn, a)
+        rise_l = first_after(l_up, a - 1e-12)
+        rise_h = None if rise_l is None else first_after(h_up, rise_l)
+        fall_h = first_after(h_dn, turn)
+        fall_l = None if fall_h is None else first_after(l_dn, fall_h)
+        if rise_h is None or rise_h > turn + 1e-12 or fall_l is None or fall_l > b + 1e-12:
+            unreached += 1
+            continue
         ramps.append((rise_h - rise_l) + (fall_l - fall_h))
-        props_h.append(stop - rise_h)
-        props_l.append(go - fall_l)
+        props_h.append(turn - rise_h)
+        props_l.append(b - fall_l)
 
     t_core = mean(periods)
     f_out = 1 / mean([b - a for a, b in zip(graded_up, graded_up[1:])])
-    faults = clock_faults(t[-1], t_stop_ns * 1e-9, t_core, drv_up, out_up, out_dn, start)
+    faults = clock_faults(t[-1], t_stop_ns * 1e-9, t_core, drv_up, out_up, out_dn, start, divide)
     # startup: first output period from which every later one is in the band
     out_periods = [b - a for a, b in zip(out_up, out_up[1:])]
     startup = None
@@ -139,11 +152,12 @@ def analyze(wave: Path, vdd: float, t_en_ns: float, t_stop_ns: float) -> dict:
         "graded_periods": len(periods),
         "t_core_s": t_core,
         "f_out_hz": f_out,
-        "t_ramp_s": mean(ramps),
-        "t_delay_s": t_core - mean(ramps),
-        "delay_share": 1 - mean(ramps) / t_core,
-        "t_prop_h_s": mean(props_h),
-        "t_prop_l_s": mean(props_l),
+        "threshold_unreached_cycles": unreached,
+        "t_ramp_s": None if unreached else mean(ramps),
+        "t_delay_s": None if unreached else t_core - mean(ramps),
+        "delay_share": None if unreached else 1 - mean(ramps) / t_core,
+        "t_prop_h_s": None if unreached else mean(props_h),
+        "t_prop_l_s": None if unreached else mean(props_l),
         "settle_spread": spread,
         "settle_drift": mean(periods[half:]) / mean(periods[:half]) - 1,
         "settled": spread <= SETTLE_LIMIT,
