@@ -24,6 +24,9 @@ from pathlib import Path
 import analyze
 import deck
 
+sys.path.insert(0, str(deck.ROOT / "design"))
+import gen_rcosc  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
 
 #: |T_core(tight) / T_core(base) - 1| must not exceed this, per point.
@@ -98,11 +101,12 @@ def submit(work: Path, stage: str, decks: dict[str, str],
     return report
 
 
-def measure(work: Path, stage: str, points: list[deck.Point]) -> dict:
+def measure(work: Path, stage: str, points: list[deck.Point],
+            divide: int = gen_rcosc.SIZING["divide"]) -> dict:
     results = {}
     for p in points:
         wave = work / stage / p.id / "wave.txt"
-        metrics = analyze.analyze(wave, p.vdd, p.t_en_ns, p.t_stop_ns)
+        metrics = analyze.analyze(wave, p.vdd, p.t_en_ns, p.t_stop_ns, divide)
         metrics["point"] = {"mos": p.mos, "temp_c": p.temp, "vdd": p.vdd, "res": p.res,
                             "solver": p.solver, "hold": p.hold}
         metrics["wave_sha256"] = hashlib.sha256(wave.read_bytes()).hexdigest()
@@ -158,7 +162,8 @@ def run(resume: str | None = None) -> None:
     out = HERE / "runs" / run_id
     out.mkdir(parents=True)
     (out / "results.json").write_text(json.dumps(
-        {"run_id": run_id, "git_commit": sha, "convergence_bound": CONVERGENCE_BOUND,
+        {"run_id": run_id, "git_commit": sha, "divide": gen_rcosc.SIZING["divide"],
+         "convergence_bound": CONVERGENCE_BOUND,
          "settle_limit": analyze.SETTLE_LIMIT, "grade_from_ns": analyze.GRADE_FROM_NS,
          "netlist_sha256": hashlib.sha256(deck.NETLIST.read_bytes()).hexdigest(),
          "inputs": inputs, "points": results, "resistors": resistors}, indent=1) + "\n")
@@ -195,7 +200,9 @@ def regrade(run_id: str) -> None:
         digest = hashlib.sha256(wave.read_bytes()).hexdigest()
         if digest != was["wave_sha256"]:
             sys.exit(f"{name}: waveform is not the one {run_id} recorded")
-        points[name] = analyze.analyze(wave, point.vdd, point.t_en_ns, point.t_stop_ns)
+        # runs from before the key existed used the divide-by-two netlist
+        points[name] = analyze.analyze(wave, point.vdd, point.t_en_ns, point.t_stop_ns,
+                                       old.get("divide", 2))
         points[name].update(point=p, wave_sha256=digest)
 
     out = HERE / "runs" / f"{run_id}-regrade"

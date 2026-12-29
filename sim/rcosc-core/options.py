@@ -31,7 +31,8 @@ HERE = Path(__file__).resolve().parent
 
 #: The circuit of the #4 records, spelled out so that it stays the baseline
 #: after gen_rcosc.SIZING moves on.
-BASELINE = {**gen_rcosc.SIZING, "comp_wp": 0.0, "comp_wn": 0.0, "tail_m": 4, "rtim_l": 133.0}
+BASELINE = {**gen_rcosc.SIZING, "comp_wp": 0.0, "comp_wn": 0.0, "tail_m": 4, "rtim_l": 133.0,
+            "divide": 2}
 
 #: name -> (sizes that differ from BASELINE, what it is)
 OPTIONS = {
@@ -75,8 +76,10 @@ def area_um2(text: str) -> dict:
     return total
 
 
-def run_stage(work: Path, stage: str, jobs: dict[str, tuple[deck.Point, str]]) -> dict:
-    """jobs: unit id -> (point, netlist file). Returns unit id -> metrics."""
+def run_stage(work: Path, stage: str, jobs: dict[str, tuple[deck.Point, str]],
+              divide: dict[str, int] | None = None) -> dict:
+    """jobs: unit id -> (point, netlist file). Returns unit id -> metrics.
+    ``divide``: netlist file -> core periods per output period, default 2."""
     duts = tuple(sorted({d for _, d in jobs.values()}))
     decks = {u: compose(p, d) for u, (p, d) in jobs.items()}
     done = work / f"{stage}-report.json"
@@ -87,7 +90,7 @@ def run_stage(work: Path, stage: str, jobs: dict[str, tuple[deck.Point, str]]) -
     results = {}
     for unit, (p, dut) in jobs.items():
         wave = work / stage / unit / "wave.txt"
-        m = analyze.analyze(wave, p.vdd, p.t_en_ns, p.t_stop_ns)
+        m = analyze.analyze(wave, p.vdd, p.t_en_ns, p.t_stop_ns, (divide or {}).get(dut, 2))
         m["point"] = {"mos": p.mos, "temp_c": p.temp, "vdd": p.vdd, "res": p.res,
                       "solver": p.solver, "netlist": dut}
         m["wave_sha256"] = hashlib.sha256(wave.read_bytes()).hexdigest()

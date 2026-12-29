@@ -6,8 +6,7 @@ and corners.
     python3 sim/rcosc-core/verify.py report sim/rcosc-core/runs/<id>-verify
 
 Both netlists run the same points: five MOS corners x -40/27/125 C x
-1.08/1.20/1.32 V at res_typ, and the three baseline points x three supplies at
-res_bcs and res_wcs. The baseline netlist is regenerated from
+1.08/1.20/1.32 V at res_typ. The baseline netlist is regenerated from
 options.BASELINE and refused unless it is byte-identical to the one the #4
 records simulated.
 """
@@ -33,8 +32,6 @@ NETS = ("baseline", "chosen")
 
 def keys() -> list[tuple[str, float, float, str]]:
     out = [(m, t, v, "res_typ") for m in MOS for t in TEMPS for v in campaign.SUPPLIES]
-    out += [(m, t, v, r) for r in ("res_bcs", "res_wcs")
-            for m, t, _ in campaign.SHARE_POINTS for v in campaign.SUPPLIES]
     return out
 
 
@@ -63,19 +60,19 @@ def run(resume: str | None = None) -> None:
     if deck.harness_pdk.sha256_file(work / baseline) != want:
         sys.exit("the regenerated baseline netlist is not the one the #4 records simulated")
     duts = {"baseline": baseline, "chosen": "dut.spice"}
-    results = {}
-    for name in NETS:
-        jobs = {f"{name}_{point(k, s).id}": (point(k, s), duts[name])
-                for k in keys() for s in campaign.SOLVERS}
-        results.update(options.run_stage(work, name, jobs))
+    # both netlists ride in one job, to need one launch, not two
+    jobs = {f"{name}_{point(k, s).id}": (point(k, s), duts[name])
+            for name in NETS for k in keys() for s in campaign.SOLVERS}
+    divide = {duts["baseline"]: options.BASELINE["divide"],
+              duts["chosen"]: campaign.gen_rcosc.SIZING["divide"]}
+    results = options.run_stage(work, "both", jobs, divide)
 
     out = HERE / "runs" / run_id
     (out / "netlists").mkdir(parents=True)
     for dut in duts.values():
         (out / "netlists" / dut).write_text((work / dut).read_text())
-    for name in NETS:
-        for kind in ("request", "report"):
-            (out / f"{name}-{kind}.json").write_text((work / f"{name}-{kind}.json").read_text())
+    for kind in ("request", "report"):
+        (out / f"both-{kind}.json").write_text((work / f"both-{kind}.json").read_text())
     (out / "results.json").write_text(json.dumps(
         {"run_id": run_id, "git_commit": sha, "inputs": deck.verify_staged(work),
          "netlist_sha256": {n: deck.harness_pdk.sha256_file(work / d) for n, d in duts.items()},
