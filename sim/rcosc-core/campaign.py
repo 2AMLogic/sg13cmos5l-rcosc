@@ -69,11 +69,12 @@ set numdgt=10
 """
 
 
-def submit(work: Path, stage: str, decks: dict[str, str]) -> dict:
+def submit(work: Path, stage: str, decks: dict[str, str],
+           netlists: tuple[str, ...] = ("dut.spice",)) -> dict:
     """One deck-list batch job; returns the klt report and leaves unit dirs."""
     for unit, text in decks.items():
         (work / f"{unit}.spice").write_text(text)
-    inputs = ["dut.spice"] + [f"{n}.osdi" for n in deck.OSDI]
+    inputs = list(netlists) + [f"{n}.osdi" for n in deck.OSDI]
     request = {
         "backend": "batch",
         "models": {"pdk": "ihp-sg13cmos5l"},

@@ -114,6 +114,14 @@ def build(s: dict) -> str:
     sch.res("RREF3", 0.5, s["rref_l"], "VL", "VSS")
     sch.cap("CVH", s["cref"], "VH")
     sch.cap("CVL", s["cref"], "VL")
+    # delay compensation (issue #18): mirrors of the bias current push current
+    # into VL and pull it from VH. The offset is a fixed voltage, so it narrows
+    # the window relatively more at low VDD, where the delay is longest. Both
+    # are off with the bias when EN = 0.
+    if s["comp_wp"]:
+        sch.p("MCMPL", s["comp_wp"], lb, "VL", "PB")
+    if s["comp_wn"]:
+        sch.n("MCMPH", s["comp_wn"], lb, "VH", "NB")
 
     # ---- high comparator: NMOS inputs (common mode 2/3 VDD) ----------------
     lc = s["cmp_l"]
@@ -188,6 +196,7 @@ def build(s: dict) -> str:
 SIZING = {
     "bias_l": 1.0, "bias_wp": 8.0, "bias_wn": 3.0, "bias_k": 4, "rbias_l": 40.0,
     "rref_l": 160.0, "cref": "100f",
+    "comp_wp": 0.0, "comp_wn": 0.0,
     "cmp_l": 0.25,
     "tail_wn": 3.0, "tail_wp": 8.0, "tail_m": 4,
     "pair_wn": 8.0, "load_wp": 6.0, "hi_wn": 1.0, "hi_wp": 2.0,
