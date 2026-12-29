@@ -10,6 +10,8 @@ Definitions (all from the simulated waveform, core = before the divider):
 * delay ``t_delay = t_core - t_ramp``: the time CAP spends outside the
   threshold window. It holds the comparator, latch and driver propagation and
   the time CAP needs to come back from its overshoot.
+* ramp, delay and propagation are ``None`` if in any graded cycle CAP turns
+  round without crossing a threshold (``threshold_unreached_cycles``).
 * propagation ``t_prop``: CAP crossing VH to DRV falling through VDD/2 plus
   CAP crossing VL to DRV rising.
 * ``divide``: core periods per output period, 1 or 2.
@@ -103,14 +105,25 @@ def analyze(wave: Path, vdd: float, t_en_ns: float, t_stop_ns: float,
     l_up = crossings(t, cap, vl, True)
     l_dn = crossings(t, cap, vl, False)
     periods, ramps, props_h, props_l = [], [], [], []
+    unreached = 0
     for a, b in zip(edges, edges[1:]):
+        periods.append(b - a)
+        # A comparator whose offset outweighs its delay trips before CAP gets
+        # to the threshold. That cycle then has no ramp or delay time, and the
+        # next cycle's crossing must not stand in for it.
+        turn = first_after(drv_dn, a)
         rise_l = first_after(l_up, a - 1e-12)
-        rise_h = first_after(h_up, rise_l)
+        rise_h = None if rise_l is None else first_after(h_up, rise_l)
+        fall = None if turn is None else first_after(h_dn, turn)
+        fall_low = None if fall is None else first_after(l_dn, fall)
+        if (rise_h is None or rise_h > turn or fall_low is None or fall > b
+                or fall_low > first_after(drv_up, turn) + 1e-12):
+            unreached += 1
+            continue
         stop = first_after(drv_dn, rise_h)
         fall_h = first_after(h_dn, stop)
         fall_l = first_after(l_dn, fall_h)
         go = first_after(drv_up, fall_l)
-        periods.append(b - a)
         ramps.append((rise_h - rise_l) + (fall_l - fall_h))
         props_h.append(stop - rise_h)
         props_l.append(go - fall_l)
@@ -142,11 +155,12 @@ def analyze(wave: Path, vdd: float, t_en_ns: float, t_stop_ns: float,
         "graded_periods": len(periods),
         "t_core_s": t_core,
         "f_out_hz": f_out,
-        "t_ramp_s": mean(ramps),
-        "t_delay_s": t_core - mean(ramps),
-        "delay_share": 1 - mean(ramps) / t_core,
-        "t_prop_h_s": mean(props_h),
-        "t_prop_l_s": mean(props_l),
+        "threshold_unreached_cycles": unreached,
+        "t_ramp_s": None if unreached else mean(ramps),
+        "t_delay_s": None if unreached else t_core - mean(ramps),
+        "delay_share": None if unreached else 1 - mean(ramps) / t_core,
+        "t_prop_h_s": None if unreached else mean(props_h),
+        "t_prop_l_s": None if unreached else mean(props_l),
         "settle_spread": spread,
         "settle_drift": mean(periods[half:]) / mean(periods[:half]) - 1,
         "settled": spread <= SETTLE_LIMIT,

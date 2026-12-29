@@ -167,13 +167,24 @@ def report(out: Path) -> None:
         body.append(f"| {m} | {ns(a['first_edge_s'])} / {ns(a['startup_s'])} | {ns(b['first_edge_s'])} / "
                     f"{ns(b['startup_s'])} | {a['i_vdd_a'] * 1e6:.1f} / {b['i_vdd_a'] * 1e6:.1f} |")
 
+    share = lambda n, m, t, v: (lambda x: "undefined" if x is None else f"{x * 100:.2f}")(
+        r[n, (m, t, v, "res_typ")]["delay_share"])
+    body += ["", "## Delay share of the period at 1.08 / 1.20 / 1.32 V, `res_typ`", "",
+             "`undefined`: CAP turns round before reaching a threshold (comparator offset outweighs "
+             "its delay), so there is no ramp time to subtract.", "",
+             "| MOS | T (C) | baseline (%) | chosen (%) |", "|---|---|---|---|"]
+    body += [f"| {m} | {t:g} | " + " | ".join(
+        " / ".join(share(n, m, t, v) for v in campaign.SUPPLIES) for n in NETS) + " |"
+        for m in MOS for t in TEMPS]
+
     body += ["", "## Delay share, supply current, duty and swing over all points", "",
-             "| Netlist | delay share min / max (%) | I(VDD) min / max (uA) | I(VDD) mos_tt 27 C 1.2 V | duty min / max (%) | VH - VL min / max (V) |",
-             "|---|---|---|---|---|---|"]
+             "| Netlist | delay share min / max (%) | points with no delay share | I(VDD) min / max (uA) | I(VDD) mos_tt 27 C 1.2 V | duty min / max (%) | VH - VL min / max (V) |",
+             "|---|---|---|---|---|---|---|"]
     for n in NETS:
         rows = [r[n, k] for k in keys()]
+        shares = [x["delay_share"] * 100 for x in rows if x["delay_share"] is not None]
         span = lambda get, fmt: f"{format(min(map(get, rows)), fmt)} / {format(max(map(get, rows)), fmt)}"
-        body.append(f"| {n} | {span(lambda x: x['delay_share'] * 100, '.2f')} | "
+        body.append(f"| {n} | {min(shares):.2f} / {max(shares):.2f} | {len(rows) - len(shares)} of {len(rows)} | "
                     f"{span(lambda x: x['i_vdd_a'] * 1e6, '.1f')} | "
                     f"{r[n, ('mos_tt', 27.0, mid, 'res_typ')]['i_vdd_a'] * 1e6:.1f} | "
                     f"{min(x['duty_min'] for x in rows) * 100:.2f} / {max(x['duty_max'] for x in rows) * 100:.2f} | "

@@ -25,7 +25,7 @@ class CrossingTests(unittest.TestCase):
         self.assertEqual(analyze.crossings(t, y, 0.25, False), [2.75])
 
 
-def write_wave(path, out_stop=None, t_stop=1200, skip_toggle=None):
+def write_wave(path, out_stop=None, t_stop=1200, skip_toggle=None, vh=0.8):
     """Synthetic 30 ns core: CAP triangle, DRV square, OUT divided by two."""
     names = ("time v(out) v(xdut.cap) v(xdut.drv) v(xdut.vh) v(xdut.vl) v(xdut.nb) "
              "v(xdut.pb) v(xdut.st) i(vdd)")
@@ -41,7 +41,7 @@ def write_wave(path, out_stop=None, t_stop=1200, skip_toggle=None):
         out = 1.2 if ns > 20 and edges % 2 else 0.0
         if out_stop is not None and ns >= out_stop:
             out = 0.0
-        rows.append(f"{ns}e-9 {out} {cap} {drv} 0.8 0.4 0.5 0.7 0 -1e-4")
+        rows.append(f"{ns}e-9 {out} {cap} {drv} {vh} 0.4 0.5 0.7 0 -1e-4")
     path.write_text("\n".join(rows) + "\n")
 
 
@@ -64,6 +64,13 @@ class ClockTests(unittest.TestCase):
                 r = self.grade(**kw)
                 self.assertFalse(r["clock_ok"])
                 self.assertIsNone(r["startup_s"])
+
+    def test_threshold_never_reached_leaves_delay_undefined(self):
+        self.assertIsNotNone(self.grade()["delay_share"])
+        r = self.grade(vh=1.1)     # CAP peaks at 1.0 V
+        self.assertGreater(r["threshold_unreached_cycles"], 0)
+        self.assertIsNone(r["delay_share"])
+        self.assertAlmostEqual(r["f_out_hz"], 1 / 60e-9, delta=1e3)
 
     def test_failed_clock_fails_the_record(self):
         good, bad = self.grade(), self.grade(out_stop=800)
