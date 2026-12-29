@@ -75,6 +75,32 @@ class RecordTests(unittest.TestCase):
                 self.assertEqual(trim_report.main("x"), status)
 
 
+class ChecksTests(unittest.TestCase):
+    def record(self, f25: float, f125: float) -> tuple[bool, str]:
+        freqs = {"long_25c_": {0: f25}, "long_125c_": {0: f125},
+                 "sweep_typ_": {0: 16e6}, "base125_": {0: 16e6}}
+        run = mock.Mock(id="r")
+        run.d = {"bounds": {"convergence": 0.0005, "long": 0.0005},
+                 "decoder": {"checked": 1, "expected": 1, "mismatches": []}}
+        run.freqs.side_effect = lambda prefix: freqs.get(prefix, {0: 17e6, 383: 7e6}
+                                                        if prefix.startswith(("end", "wire"))
+                                                        else {})
+        run.record.side_effect = lambda name, title, ok, body: (ok, "\n".join(body))
+        return trim_report.checks_record(run)
+
+    def test_the_calibration_window_is_graded_and_125c_is_reported_apart(self):
+        ok, body = self.record(16e6, 15.9e6)
+        self.assertTrue(ok)
+        self.assertIn("**125 C window result: FAIL**", body)
+        ok, body = self.record(15.9e6, 16e6)
+        self.assertFalse(ok)
+        self.assertIn("**125 C window result: pass**", body)
+
+    def test_a_window_has_to_cross_the_target(self):
+        self.assertTrue(trim_report.crosses({1: 16.1e6, 2: 15.9e6}))
+        self.assertFalse(trim_report.crosses({1: 16.2e6, 2: 16.1e6}))
+
+
 class TailTests(unittest.TestCase):
     def test_a_full_edge_list_does_not_hide_a_stopped_output(self):
         job = bank.Job("j", (0,), t_stop_ns=10000.0, from_ns=5000.0)

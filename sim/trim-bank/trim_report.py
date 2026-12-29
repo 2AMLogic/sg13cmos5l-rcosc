@@ -116,6 +116,12 @@ def nearest(freqs: dict[int, float | None]) -> dict | None:
     return bank.select_code(freqs) if any(f is not None for f in freqs.values()) else None
 
 
+def crosses(freqs: dict[int, float | None]) -> bool:
+    """Whether the settled codes of a run lie on both sides of 16 MHz."""
+    valid = [f for f in freqs.values() if f is not None]
+    return bool(valid) and max(valid) > F > min(valid)
+
+
 def sweep_record(run: Run, rc: str) -> bool:
     codes = run.codes(f"sweep_{rc}_")
     freqs = {c: g["f_hz"] for c, g in codes.items()}
@@ -179,14 +185,17 @@ def coverage_record(run: Run) -> bool:
             step = bank.steps(freqs, run.d["bounds"]["step"])
             inside = sel is not None and min(freqs) < sel["code"] < max(freqs)
             ok = (None not in freqs.values() and lo is not None and hi is not None
-                  and lo > F > hi and inside and not step["failures"]
+                  and lo > F > hi and inside and crosses(freqs) and not step["failures"]
                   and sel["unused_below"] >= 1 and sel["unused_above"] >= 1)
             all_ok &= ok
             chosen = ("none | none | none | none | none" if sel is None else
                       f"{sel['code']} | {mhz(sel['f_hz'])} | {pct(sel['residual'])} | "
                       f"{sel['unused_below']} | {sel['unused_above']}")
             code, f_hz, residual, below, above = chosen.split(" | ")
-            rows.append(f"| {mos} | {rc} | {mhz(lo, 3)} | {mhz(hi, 3)} | {how} | {code} | {f_hz} | "
+            prev, nxt = ((None, None) if sel is None else
+                         (freqs.get(sel["code"] - 1), freqs.get(sel["code"] + 1)))
+            rows.append(f"| {mos} | {rc} | {mhz(lo, 3)} | {mhz(hi, 3)} | {how} | {code} | "
+                        f"{mhz(prev)} / {f_hz} / {mhz(nxt)} | "
                         f"{residual} | {below} | {above} | {step_of(step['worst'])} | "
                         f"{ua(codes[sel['code']]) if sel else 'none'} | {'pass' if ok else 'FAIL'} |")
     body = ["## Check", "",
@@ -196,7 +205,8 @@ def coverage_record(run: Run) -> bool:
             "At `mos_tt` every code is simulated. At the other corners a window of consecutive "
             "codes is simulated around the code predicted by taking the period as linear in the "
             "code between that corner's two endpoints; the selected code must be strictly inside the "
-            "window and the window must pass the step check. Being nearest over all codes then "
+            "window, every code in the window must be settled, the window must cross 16 MHz and "
+            "pass the step check (decreasing). Being nearest over all codes then "
             "rests on the bank staying monotone outside the window at that corner, which was "
             "swept in full only at `mos_tt`.", "",
             "## Conditions", "",
@@ -204,7 +214,8 @@ def coverage_record(run: Run) -> bool:
             "`rchi`: " + setup("mos_*", "rchi") + ".", "",
             window("rclo"), "", window("rchi"), "", settling(run.d["bounds"]), "",
             "## Result", "",
-            "| MOS | R*C | f(0) MHz | f(383) MHz | codes run | code | f MHz | residual | below | "
+            "| MOS | R*C | f(0) MHz | f(383) MHz | codes run | code | f MHz at code-1 / code / code+1 "
+            "| residual | below | "
             "above | worst step in run | I(VDD) uA | |", "|" + "---|" * 13, *rows]
     return run.record("coverage", "Trim coverage at the joint R*C extremes and five MOS corners",
                       all_ok, body)
@@ -258,15 +269,36 @@ def checks_record(run: Run) -> bool:
             body.append(f"| {rc} | {c} | {mhz(base[c], 5)} | {mhz(f, 5)} | {pct(d)} |")
     body += ["", "## Longer window", "",
              "`mos_tt`, typical passives, 1.2 V; frequency over 8.5 to 10 us against the sweep "
-             f"window. |change| <= {b['long']:.2%}. An off segment's switch node floats and its "
-             "DC level settles by leakage, so this looks for slow drift.", "",
-             "| T | code | sweep window MHz | 8.5 to 10 us MHz | change |", "|---|---|---|---|---|"]
+             f"window. Bound: |change| <= {b['long']:.2%}. An off segment's switch node floats and "
+             "its DC level settles by leakage, so this looks for slow drift. The 25 C rows are the "
+             "calibration-window comparison and count in this record's verdict. The 125 C rows do "
+             "not: no calibration or coverage result here is at 125 C. They have their own "
+             "result below.", "",
+             "| T | code | sweep window MHz | 8.5 to 10 us MHz | change | within bound |",
+             "|---|---|---|---|---|---|"]
+    hot = []
     for t, prefix in ((25, "sweep_typ_"), (125, "base125_")):
         base = run.freqs(prefix)
         for c, f in sorted(run.freqs(f"long_{t}c_").items()):
             d = change(f, base[c])
-            ok &= d is not None and abs(d) <= b["long"]
-            body.append(f"| {t} C | {c} | {mhz(base[c], 5)} | {mhz(f, 5)} | {pct(d)} |")
+            within = d is not None and abs(d) <= b["long"]
+            if t == 25:
+                ok &= within
+            else:
+                hot.append((c, d, within))
+            body.append(f"| {t} C | {c} | {mhz(base[c], 5)} | {mhz(f, 5)} | {pct(d)} | "
+                        f"{'yes' if within else 'NO'} |")
+    failed = [f"code {c} ({pct(d)})" for c, d, within in hot if not within]
+    body += ["", f"**125 C window result: {'FAIL' if failed else 'pass'}**"
+             + (f", outside the bound at {', '.join(failed)}." if failed else ".")]
+    if failed:
+        body += ["", "Consequence: the short window does not give the settled frequency at 125 C. "
+                 "No 125 C frequency taken from it may be used as evidence of held-code drift "
+                 "(spec R6) or for the spec 1.2 observation window. That work needs a longer "
+                 "window or a circuit change, and should first examine the floating nodes of the "
+                 "off segments (suspected, not shown). Only `mos_tt`, typical passives, 1.2 V and "
+                 "codes 0 and 192 were compared, at 25 C and 125 C: the window is unchecked at "
+                 "the passive extremes, the other MOS corners and other temperatures."]
     body += ["", "## Wiring allowance sensitivity (recorded, not graded)", "",
              "Both wiring allowances scaled, at the corner nearest to losing coverage at each "
              "end. Coverage holds where f(0) > 16 MHz > f(383).", "",
@@ -287,9 +319,17 @@ def checks_record(run: Run) -> bool:
              f"-40 C 1.08 V: {dec['checked']} outputs checked (expected {dec['expected']}), "
              f"{len(dec['mismatches'])} differ from the select lines the sweeps drive "
              "(levels within 1 % of the rail). The sweeps drive the select lines from ideal "
-             "sources; this check is what ties them to the 9-bit code."]
+             "sources; this check is what ties them to the 9-bit code.",
+             "", "## Linked records", "",
+             f"Switch on-resistance: [`{run.id}-switch`]({run.id}-switch.md). Negative control: "
+             f"[`baseline`]({run.id}-negative-control-baseline.md), "
+             f"[`fault`]({run.id}-negative-control-fault.md)."]
     return run.record("checks", "Convergence, window, wiring sensitivity and decoder", ok,
-                      ["## Check", "", "The bounds stated in each section.", ""] + body)
+                      ["## Check", "",
+                       "Solver convergence, the 25 C (calibration) window comparison and the "
+                       "decoder mapping, each against the bound in its section. The verdict does "
+                       "**not** cover the 125 C window comparison, which is reported separately "
+                       "below, or the wiring sensitivity.", ""] + body)
 
 
 def switch_record(run: Run) -> bool:
