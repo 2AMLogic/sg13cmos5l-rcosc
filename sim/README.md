@@ -54,6 +54,8 @@ python3 -m unittest discover -s sim/tests -v
 - [rc-inverter-smoke](rc-inverter-smoke/README.md): toolchain bring-up, one point.
 - [rcosc-core](rcosc-core/README.md): timing core and comparators (comparator
   share, supply split, startup, resistor choice).
+- [trim-bank](trim-bank/README.md): full trim-code sweeps, coverage at the joint
+  R·C extremes, switch resistance.
 - [noise-bench](noise-bench/README.md): injected device noise checked against
   `.noise`, on a 3-stage ring. Grades no spec row.
 - `rc-cap-scale-control`: control that the capacitor scale factor sets the period.

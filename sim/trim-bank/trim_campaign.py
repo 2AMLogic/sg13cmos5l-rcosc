@@ -30,7 +30,7 @@ HERE = Path(__file__).resolve().parent
 TOP = gen_trim.CODES - 1
 CHUNK = 8
 #: Codes each side of the predicted code at a non-typical MOS corner.
-WINDOW = 4
+WINDOW = 8
 #: |f(tight) / f(base) - 1| must not exceed this.
 CONVERGENCE_BOUND = 0.0005
 #: |f(10 us) / f(sweep window) - 1| must not exceed this.
@@ -115,28 +115,26 @@ def freqs(points: dict, prefix: str) -> dict[int, float | None]:
             for c, g in p["codes"].items()}
 
 
-def predict(typ: dict[int, float], lo: float, hi: float) -> int:
-    """The code whose period is nearest 62.5 ns at a corner, from that corner's
-    two endpoint frequencies and the shape of the mos_tt sweep."""
-    def period(code):
-        x = (1 / typ[code] - 1 / typ[0]) / (1 / typ[TOP] - 1 / typ[0])
-        return 1 / lo + x * (1 / hi - 1 / lo)
-    return min(typ, key=lambda c: abs(1 / period(c) - bank.F_NOM))
+def predict(lo: float, hi: float) -> int:
+    """The code nearest 16 MHz if the period were linear in the code between a
+    corner's two endpoint frequencies. It is not quite (a few codes off in
+    mid-range), which WINDOW covers; the report fails a corner whose selected
+    code lands on the window's edge."""
+    return round(TOP * (1 / bank.F_NOM - 1 / lo) / (1 / hi - 1 / lo))
 
 
 def window_jobs(points: dict) -> list[bank.Job]:
     jobs = []
     for rc in ("rclo", "rchi"):
-        typ = freqs(points, f"sweep_{rc}_")
         for m in bank.MOS:
             if m == "mos_tt":
                 continue
             end = freqs(points, f"end_{m}_{rc}")
-            if None in (end[0], end[TOP], *typ.values()):
-                sys.exit(f"{m}/{rc}: cannot place the window, a code has no frequency")
-            mid = predict(typ, end[0], end[TOP])
+            if None in (end[0], end[TOP]):
+                sys.exit(f"{m}/{rc}: cannot place the window, an endpoint has no frequency")
+            mid = predict(end[0], end[TOP])
             codes = range(max(mid - WINDOW, 0), min(mid + WINDOW, TOP) + 1)
-            jobs.append(job(f"win_{m}_{rc}", codes, rc, mos=m))
+            jobs += [job(f"win_{m}_{rc}_{c[0]:03d}", c, rc, mos=m) for c in chunks(codes, 6)]
     return jobs
 
 
@@ -241,14 +239,9 @@ def run(resume: str | None = None) -> None:
     else:
         work.mkdir(parents=True)
         inputs = bank.stage(work, variants=variants())
-    with ThreadPoolExecutor(2) as pool:
-        first = [pool.submit(collect, work, "side", side_jobs()),
-                 pool.submit(collect, work, "sweep", sweep_jobs())]
-        points = {**first[0].result(), **first[1].result()}
-    points.update(collect(work, "window", window_jobs(points)))
-
+    side = collect(work, "side", side_jobs())
     decoder = decoder_check(work)
-    v_lo, v_hi, off = on_range(points)
+    v_lo, v_hi, off = on_range(side)
     ron = switch_ron(work, v_lo, v_hi)
     ron["off_node_range_v"] = off
     # budget check: double the worst measured resistance, same codes and corner
@@ -261,7 +254,13 @@ def run(resume: str | None = None) -> None:
                     vdd=SW["vdd"], dut=dut)
                 for tag, dut in (("ronbase", "dut.spice"), ("ronadd", name))
                 for c in chunks(END_CODES, 2)]
-    points.update(collect(work, "ron", ron_jobs))
+    # the three remaining stages are independent of each other
+    with ThreadPoolExecutor(3) as pool:
+        stages = [pool.submit(collect, work, stage, jobs) for stage, jobs in
+                  (("sweep", sweep_jobs()), ("window", window_jobs(side)), ("ron", ron_jobs))]
+        points = dict(side)
+        for stage in stages:
+            points.update(stage.result())
 
     out = HERE / "runs" / run_id
     out.mkdir(parents=True)

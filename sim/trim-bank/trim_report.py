@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""Write the append-only records of one trim-bank run: trim_report.py runs/<id>"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import bank
+import gen_trim
+
+HERE = Path(__file__).resolve().parent
+TOP = gen_trim.CODES - 1
+F = bank.F_NOM
+RESUMED = (" (the run was started at `0226398`, which ran the `side` stage and most of the sweep; "
+           "it was resumed after the fleet refused capacity, with the same netlists and sweep "
+           "decks, checked byte for byte; the window method and resume path changed in between, "
+           "before any window result existed)")
+SPEC = ("`spec/target-spec.md` as merged at `ba58940` (status **proposed**, decision record "
+        "0002). Nothing here is a grade against the specification: it is unratified and these "
+        "are schematic results")
+
+
+class Run:
+    def __init__(self, path: Path) -> None:
+        self.d = json.loads((path / "results.json").read_text())
+        self.id = self.d["run_id"]
+
+    def codes(self, prefix: str) -> dict[int, dict]:
+        return {int(c): g for name, p in self.d["points"].items() if name.startswith(prefix)
+                for c, g in p["codes"].items()}
+
+    def freqs(self, prefix: str) -> dict[int, float | None]:
+        return {c: g["f_hz"] for c, g in self.codes(prefix).items()}
+
+    def record(self, name: str, title: str, ok: bool, body: list[str]) -> bool:
+        path = HERE / "records" / f"{self.id}-{name}.md"
+        path.parent.mkdir(exist_ok=True)
+        if path.exists():
+            sys.exit(f"{path.name} exists; records are append-only")
+        head = [f"# {title}", "",
+                f"- Record: `{self.id}-{name}`",
+                f"- Verdict: **{'pass' if ok else 'FAIL'}** (against the check stated below; "
+                "no spec row is ratified)",
+                f"- Spec revision: {SPEC}",
+                f"- Commit `{self.d['git_commit']}`{RESUMED}, `design/rcosc_trim.spice` sha256 "
+                f"`{self.d['netlist_sha256'][:16]}`, PDK `{self.d['inputs']['pdk_commit'][:12]}`",
+                f"- Data: `../runs/{self.id}/results.json` (per code; deck and log hashes)", ""]
+        path.write_text("\n".join(head + body) + "\n")
+        return ok
+
+
+def setup(mos: str, rc: str, temp: float = 25.0, vdd: float = 1.2) -> str:
+    res, k = bank.RC[rc]
+    return (f"MOS `{mos}`, resistor `{res}`, capacitor scale x{k:g} (assumed +/-25 %, decision "
+            f"record 0001; applied as the `m` multiplier of every `cap_cmomi` unit, `cap_typ` "
+            f"section; wiring allowances not scaled), {temp:g} C, {vdd:g} V, 20 fF load")
+
+
+def window(rc: str) -> str:
+    return (f"EN rises at {bank.T_EN_NS:g} ns from the disabled operating point; trace to "
+            f"{bank.T_STOP_NS[rc]:g} ns; frequency is the reciprocal mean `CLK_OUT` period over "
+            f"rising edges from {bank.T_EN_NS + bank.GRADE_FROM_NS:g} ns. This window is shorter "
+            "than the draft's observation window (spec 1.2); see the checks record.")
+
+
+def settling(b: dict) -> str:
+    return (f"Settled means at least {b['min_periods']} graded periods, (max - min)/mean <= "
+            f"{b['spread']:.1%}, second-half mean within {b['drift']:.2%} of the first-half mean, "
+            "two ramp-driver edges in every output period and no missing edge. A code that "
+            "fails has no frequency.")
+
+
+def pct(x: float) -> str:
+    return f"{100 * x:+.4f} %"
+
+
+def pair(row: dict) -> str:
+    return f"{row['pair'][0]} -> {row['pair'][1]}"
+
+
+def sweep_record(run: Run, rc: str) -> bool:
+    codes = run.codes(f"sweep_{rc}_")
+    freqs = {c: g["f_hz"] for c, g in codes.items()}
+    r = bank.steps(freqs, run.d["bounds"]["step"])
+    valid = [c for c, f in freqs.items() if f is not None]
+    complete = sorted(freqs) == list(range(TOP + 1))
+    ok = complete and len(valid) == len(freqs) and not r["failures"]
+    by_kind = {}
+    for c in range(TOP):
+        a, b = freqs[c], freqs[c + 1]
+        if a and b:
+            by_kind.setdefault((c + 1) % gen_trim.SEGMENT_UNITS == 0, []).append((b - a) / a)
+    sel = bank.select_code(freqs)
+    body = ["## Check", "",
+            f"Every code 0 to {TOP} has a settled frequency, every adjacent step is negative "
+            f"(declared direction) and at most {run.d['bounds']['step']:.1%} of the preceding "
+            "code's frequency.", "",
+            "## Conditions", "", setup("mos_tt", rc) + ".", "", window(rc), "",
+            settling(run.d["bounds"]), "",
+            "## Result", "",
+            "| Quantity | Value |", "|---|---|",
+            f"| Codes with a settled frequency | {len(valid)} of {TOP + 1} |",
+            f"| Adjacent pairs checked | {r['pairs']} |",
+            f"| Failing pairs | {len(r['failures'])} |",
+            f"| f(0), f({TOP}) | {freqs[0] / 1e6:.4f} MHz, {freqs[TOP] / 1e6:.4f} MHz |",
+            f"| Worst step | {pct(r['worst']['step'])} at {pair(r['worst'])} |",
+            f"| Smallest step | {pct(r['smallest']['step'])} at {pair(r['smallest'])} |",
+            *[f"| {'Segment-boundary' if k else 'Within-segment'} steps ({len(v)}) | "
+              f"{pct(max(v))} to {pct(min(v))} |" for k, v in sorted(by_kind.items())],
+            f"| Largest spread, largest drift | {max(g['spread'] for g in codes.values()):.2e}, "
+            f"{max(abs(g['drift']) for g in codes.values()):.2e} |",
+            f"| Code nearest 16 MHz | {sel['code']}: {sel['f_hz'] / 1e6:.4f} MHz "
+            f"({pct(sel['residual'])}), {sel['unused_below']} below, {sel['unused_above']} above |",
+            f"| Supply current, all codes | {min(g['i_vdd_a'] for g in codes.values()) * 1e6:.1f} "
+            f"to {max(g['i_vdd_a'] for g in codes.values()) * 1e6:.1f} uA |",
+            f"| Supply current at code {sel['code']} | {codes[sel['code']]['i_vdd_a'] * 1e6:.1f} uA |"]
+    if r["failures"]:
+        body += ["", "## Failures", ""] + [f"- {f}" for f in r["failures"][:40]]
+    return run.record(f"sweep-{rc}", f"Full code sweep, {rc} (mos_tt)", ok, body)
+
+
+def coverage_record(run: Run) -> bool:
+    rows, all_ok = [], True
+    for rc in ("rclo", "rchi"):
+        for mos in bank.MOS:
+            if mos == "mos_tt":
+                codes = run.codes(f"sweep_{rc}_")
+                ends, how = codes, "full sweep"
+            else:
+                codes = run.codes(f"win_{mos}_{rc}")
+                ends, how = run.codes(f"end_{mos}_{rc}"), f"{min(codes)} to {max(codes)}"
+            freqs = {c: g["f_hz"] for c, g in codes.items()}
+            lo, hi = ends[0]["f_hz"], ends[TOP]["f_hz"]
+            sel = bank.select_code(freqs)
+            step = bank.steps(freqs, run.d["bounds"]["step"])
+            inside = min(freqs) < sel["code"] < max(freqs)
+            ok = (None not in freqs.values() and lo is not None and hi is not None
+                  and lo > F > hi and inside and not step["failures"]
+                  and sel["unused_below"] >= 1 and sel["unused_above"] >= 1)
+            all_ok &= ok
+            rows.append(f"| {mos} | {rc} | {lo / 1e6:.3f} | {hi / 1e6:.3f} | {how} | {sel['code']} | "
+                        f"{sel['f_hz'] / 1e6:.4f} | {pct(sel['residual'])} | {sel['unused_below']} | "
+                        f"{sel['unused_above']} | {pct(step['worst']['step'])} at {pair(step['worst'])} | "
+                        f"{codes[sel['code']]['i_vdd_a'] * 1e6:.1f} | {'pass' if ok else 'FAIL'} |")
+    body = ["## Check", "",
+            f"At each joint R*C extreme and MOS corner: f(0) > 16 MHz > f({TOP}), and the selected "
+            "code leaves at least one unused code on each side.", "",
+            "**Selection rule:** the simulated code closest to 16 MHz, ties to the lower code. "
+            "At `mos_tt` every code is simulated. At the other corners a window of consecutive "
+            "codes is simulated around the code predicted by taking the period as linear in the "
+            "code between that corner's two endpoints; the selected code must be strictly inside the "
+            "window and the window must pass the step check. Being nearest over all codes then "
+            "rests on the bank staying monotone outside the window at that corner, which was "
+            "swept in full only at `mos_tt`.", "",
+            "## Conditions", "",
+            "`rclo`: " + setup("mos_*", "rclo") + ".", "",
+            "`rchi`: " + setup("mos_*", "rchi") + ".", "",
+            window("rclo"), "", window("rchi"), "", settling(run.d["bounds"]), "",
+            "## Result", "",
+            "| MOS | R*C | f(0) MHz | f(383) MHz | codes run | code | f MHz | residual | below | "
+            "above | worst step in run | I(VDD) uA | |", "|" + "---|" * 13, *rows]
+    return run.record("coverage", "Trim coverage at the joint R*C extremes and five MOS corners",
+                      all_ok, body)
+
+
+def fault_records(run: Run) -> bool:
+    fault = run.d["fault"]
+    codes = fault["codes"]
+    out = True
+    for name, title, freqs, expect, netlist in (
+            ("negative-control-baseline", "Negative control, baseline",
+             {c: f for c, f in run.freqs("sweep_typ_").items() if c in codes}, [],
+             "the committed netlist (codes taken from the typical full sweep)"),
+            ("negative-control-fault", "Negative control, one wrong segment weight",
+             run.freqs("fault_"), [fault["pair"]],
+             f"the committed netlist with segment {fault['segment']} given {fault['units']} "
+             "units instead of 16 (`dut_fault.spice`)")):
+        r = bank.steps(freqs, run.d["bounds"]["step"])
+        flagged = [f["pair"] for f in r["failures"]]
+        ok = flagged == expect and sorted(freqs) == list(codes)
+        body = ["## Check", "",
+                f"The checker (`bank.steps`, the one the sweep records use) over codes "
+                f"{codes[0]} to {codes[-1]} must flag exactly: {expect or 'nothing'}. "
+                "For the fault run, 'pass' means the fault was detected.", "",
+                "## Conditions", "", f"Netlist: {netlist}.", "", setup("mos_tt", "typ") + ".", "",
+                window("typ"), "", settling(run.d["bounds"]), "",
+                "## Result", "", f"Flagged pairs: {flagged or 'none'}.", "",
+                "| Code | f (MHz) | step from previous |", "|---|---|---|"]
+        prev = None
+        for c in sorted(freqs):
+            f = freqs[c]
+            body.append(f"| {c} | {f / 1e6:.5f} | {pct((f - prev) / prev) if prev else ''} |")
+            prev = f
+        out &= run.record(name, title, ok, body)
+    return out
+
+
+def checks_record(run: Run) -> bool:
+    b = run.d["bounds"]
+    ok = True
+    body = ["## Solver convergence", "",
+            f"Codes at carries and boundaries re-run with tmax 20 ps, reltol 1e-5 (sweep: 50 ps, "
+            f"1e-4). |change| <= {b['convergence']:.2%}.", "",
+            "| R*C | code | sweep MHz | tight MHz | change |", "|---|---|---|---|---|"]
+    for rc in bank.RC:
+        base = run.freqs(f"sweep_{rc}_")
+        for c, f in sorted(run.freqs(f"tight_{rc}_").items()):
+            d = f / base[c] - 1
+            ok &= abs(d) <= b["convergence"]
+            body.append(f"| {rc} | {c} | {base[c] / 1e6:.5f} | {f / 1e6:.5f} | {pct(d)} |")
+    body += ["", "## Longer window", "",
+             "`mos_tt`, typical passives, 1.2 V; frequency over 8.5 to 10 us against the sweep "
+             f"window. |change| <= {b['long']:.2%}. An off segment's switch node floats and its "
+             "DC level settles by leakage, so this looks for slow drift.", "",
+             "| T | code | sweep window MHz | 8.5 to 10 us MHz | change |", "|---|---|---|---|---|"]
+    for t, prefix in ((25, "sweep_typ_"), (125, "base125_")):
+        base = run.freqs(prefix)
+        for c, f in sorted(run.freqs(f"long_{t}c_").items()):
+            d = f / base[c] - 1
+            ok &= abs(d) <= b["long"]
+            body.append(f"| {t} C | {c} | {base[c] / 1e6:.5f} | {f / 1e6:.5f} | {pct(d)} |")
+    body += ["", "## Wiring allowance sensitivity (recorded, not graded)", "",
+             "Both wiring allowances scaled, at the corner nearest to losing coverage at each "
+             "end. Coverage holds where f(0) > 16 MHz > f(383).", "",
+             "| Corner | allowance | f(0) MHz | f(383) MHz | covers 16 MHz |", "|---|---|---|---|---|"]
+    for rc, mos in (("rclo", "mos_ff"), ("rchi", "mos_ss")):
+        for tag, label, prefix in (("w0", "x0", f"wire_w0_{mos}_{rc}"),
+                                   ("base", "x1", f"end_{mos}_{rc}"),
+                                   ("w15", "x1.5", f"wire_w15_{mos}_{rc}")):
+            f = run.freqs(prefix)
+            covers = f[0] is not None and f[TOP] is not None and f[0] > F > f[TOP]
+            body.append(f"| {mos} {rc} | {label} | {f[0] / 1e6:.3f} | {f[TOP] / 1e6:.3f} | "
+                        f"{'yes' if covers else 'NO'} |")
+    dec = run.d["decoder"]
+    dec_ok = not dec["mismatches"] and dec["checked"] == dec["expected"]
+    ok &= dec_ok
+    body += ["", "## Decoder", "",
+             f"`design/trim_decode.spice`, DC operating point at every legal upper field, `mos_ss` "
+             f"-40 C 1.08 V: {dec['checked']} outputs checked (expected {dec['expected']}), "
+             f"{len(dec['mismatches'])} differ from the select lines the sweeps drive "
+             "(levels within 1 % of the rail). The sweeps drive the select lines from ideal "
+             "sources; this check is what ties them to the 9-bit code."]
+    return run.record("checks", "Convergence, window, wiring sensitivity and decoder", ok,
+                      ["## Check", "", "The bounds stated in each section.", ""] + body)
+
+
+def switch_record(run: Run) -> bool:
+    s = run.d["switch"]
+    base, add = run.freqs("ronbase_"), run.freqs("ronadd_")
+    rows, shifts = [], []
+    for c in sorted(base):
+        d = add[c] / base[c] - 1
+        shifts.append(d)
+        rows.append(f"| {c} | {base[c] / 1e6:.5f} | {add[c] / 1e6:.5f} | {pct(d)} |")
+    s_base = (base[192] - base[191]) / base[191]
+    s_add = (add[192] - add[191]) / add[191]
+    ok = s_add < 0 and abs(s_add) <= run.d["bounds"]["step"]
+    nodes = run.codes("nodes_")
+    body = ["## Check", "",
+            "The 191 -> 192 boundary step stays in the declared direction and within budget with "
+            "the worst switch resistance added a second time.", "",
+            "## Conditions", "", setup("mos_ss", "rchi", -40, 1.08) + ".",
+            "The bias range and budget runs use the largest-R*C passives (slowest code set). "
+            "The DC resistance does not depend on them.", "", window("rchi"), "",
+            "## Bias the switches see", "",
+            "Switch drain (bank node) minimum and maximum over the graded window, segments "
+            f"F0, F3, SEL1, SEL12, SEL23 at codes {sorted(nodes)}:", "",
+            f"- on switches: {s['v_lo'] * 1e3:+.2f} to {s['v_hi'] * 1e3:+.2f} mV (source at 0 V, "
+            "gate at 1.08 V)",
+            f"- off switches: {s['off_node_range_v'][0]:+.3f} to {s['off_node_range_v'][1]:+.3f} V "
+            "(gate at 0 V)", "",
+            "## On-resistance", "",
+            f"DC V/I of one unit switch (w={gen_trim.SWITCH_W} um, l={gen_trim.SWITCH_L} um) over "
+            f"the on range, {s['points']} points: **worst {s['ron_worst_ohm']:.0f} ohm** at "
+            f"{s['ron_worst_at_v'] * 1e3:+.2f} mV, best {s['ron_best_ohm']:.0f} ohm. A segment of "
+            "m units has m switches and m capacitors in parallel, so every unit sees the same "
+            "R*C.", "",
+            "## Effect on step and coverage", "",
+            f"Re-run with {s['ron_worst_ohm']:.0f} ohm per unit added in series with every switch "
+            "(`dut_ron.spice`), which roughly doubles the on-resistance:", "",
+            "| code | as designed MHz | resistance added MHz | change |", "|---|---|---|---|",
+            *rows, "",
+            f"Step 191 -> 192: {pct(s_base)} as designed, {pct(s_add)} with resistance added. "
+            f"Largest frequency change over these codes: {pct(max(shifts, key=abs))}."]
+    return run.record("switch", "Switch on-resistance at mos_ss, -40 C, 1.08 V", ok, body)
+
+
+def main(path: str) -> None:
+    run = Run(Path(path))
+    results = {f"sweep-{rc}": sweep_record(run, rc) for rc in bank.RC}
+    results["coverage"] = coverage_record(run)
+    results["negative-control"] = fault_records(run)
+    results["checks"] = checks_record(run)
+    results["switch"] = switch_record(run)
+    print(results)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    main(sys.argv[1])

@@ -5,9 +5,13 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import bank
+
+#: Capacity refusals are retried this many times, each with its own 600 s wait.
+ATTEMPTS = 8
 
 
 def submit(work: Path, stage: str, jobs: list[bank.Job]) -> dict[str, dict]:
@@ -23,15 +27,25 @@ def submit(work: Path, stage: str, jobs: list[bank.Job]) -> dict[str, dict]:
                                                         "max_units_per_job": 32}}
     path = work / f"{stage}-request.json"
     path.write_text(json.dumps(request, indent=1) + "\n")
-    proc = subprocess.run(
-        ["klt", "sim", str(path), "--backend", "batch", "--wait-for-capacity", "600",
-         "-o", str(work / stage), "--format", "json"],
-        capture_output=True, text=True)
-    sys.stderr.write(proc.stderr[-4000:])
-    (work / f"{stage}-report.json").write_text(proc.stdout)
-    report = json.loads(proc.stdout)
-    if report.get("status") != "pass":
-        sys.exit(f"{stage}: klt sim status {report.get('status')}: {proc.stdout[:3000]}")
+    # --resume collects shards that already finished and submits only the rest
+    command = ["klt", "sim", str(path), "--backend", "batch", "--resume",
+               "--wait-for-capacity", "600", "-o", str(work / stage), "--format", "json"]
+    for attempt in range(1, ATTEMPTS + 1):
+        proc = subprocess.run(command, capture_output=True, text=True)
+        sys.stderr.write(f"{stage} attempt {attempt}: {proc.stderr[-1500:]}\n")
+        (work / f"{stage}-report.json").write_text(proc.stdout)
+        try:
+            status = json.loads(proc.stdout).get("status")
+        except json.JSONDecodeError:
+            status = None
+        if status == "pass":
+            break
+        if "batch_no_capacity" not in proc.stdout + proc.stderr \
+                and "batch_concurrency_cap" not in proc.stdout + proc.stderr:
+            break
+        time.sleep(30)
+    if status != "pass":
+        sys.exit(f"{stage}: klt sim status {status}: {proc.stdout[:3000]}")
     results = {}
     for job in jobs:
         stdout = (work / stage / job.id / "stdout.bin").read_text()
