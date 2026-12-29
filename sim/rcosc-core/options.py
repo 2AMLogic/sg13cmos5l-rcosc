@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Issue #18: compare circuit options against the supply sensitivity.
 
-    python3 sim/rcosc-core/options.py run     # batch fleet; writes runs/<id>-options/
+    python3 sim/rcosc-core/options.py run [<id>]   # batch fleet; <id> resumes a refused run
     python3 sim/rcosc-core/options.py report sim/rcosc-core/runs/<id>-options
 
 Each option is design/gen_rcosc.py's circuit with the sizes in OPTIONS changed.
@@ -78,7 +78,12 @@ def area_um2(text: str) -> dict:
 def run_stage(work: Path, stage: str, jobs: dict[str, tuple[deck.Point, str]]) -> dict:
     """jobs: unit id -> (point, netlist file). Returns unit id -> metrics."""
     duts = tuple(sorted({d for _, d in jobs.values()}))
-    campaign.submit(work, stage, {u: compose(p, d) for u, (p, d) in jobs.items()}, duts)
+    decks = {u: compose(p, d) for u, (p, d) in jobs.items()}
+    done = work / f"{stage}-report.json"
+    # a resumed run keeps a passed job only if it simulated today's decks
+    if not (done.is_file() and json.loads(done.read_text()).get("status") == "pass"
+            and all((work / f"{u}.spice").read_text() == t for u, t in decks.items())):
+        campaign.submit(work, stage, decks, duts)
     results = {}
     for unit, (p, dut) in jobs.items():
         wave = work / stage / unit / "wave.txt"
@@ -90,17 +95,20 @@ def run_stage(work: Path, stage: str, jobs: dict[str, tuple[deck.Point, str]]) -
     return results
 
 
-def run() -> None:
+def run(resume: str | None = None) -> None:
     sha = subprocess.run(["git", "rev-parse", "--short=7", "HEAD"], cwd=HERE,
                          capture_output=True, text=True, check=True).stdout.strip()
     dirty = subprocess.run(["git", "status", "--porcelain", "--", "design", "sim/rcosc-core"],
                            cwd=deck.ROOT, capture_output=True, text=True, check=True).stdout
     if dirty.strip():
         sys.exit(f"commit the design and testbench first:\n{dirty}")
-    run_id = f"{datetime.datetime.now(datetime.timezone.utc):%Y%m%d-%H%M%S}-{sha}-options"
+    run_id = resume or f"{datetime.datetime.now(datetime.timezone.utc):%Y%m%d-%H%M%S}-{sha}-options"
     work = deck.ROOT / ".cache" / "rcosc-runs" / run_id
-    work.mkdir(parents=True)
-    deck.stage(work)
+    if resume:
+        deck.verify_staged(work)
+    else:
+        work.mkdir(parents=True)
+        deck.stage(work)
 
     sizes = {n: {**BASELINE, **change} for n, (change, _) in OPTIONS.items()}
     duts = {n: netlist(work, n, s) for n, s in sizes.items()}
@@ -197,8 +205,8 @@ def report(out: Path) -> None:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["run"]:
-        run()
+    if sys.argv[1:2] == ["run"] and len(sys.argv) <= 3:
+        run(*sys.argv[2:])
     elif sys.argv[1:2] == ["report"] and len(sys.argv) == 3:
         report(Path(sys.argv[2]).resolve())
     else:
