@@ -1,0 +1,365 @@
+{
+ "backend": "batch",
+ "models": {
+  "pdk": "ihp-sg13cmos5l"
+ },
+ "decks": [
+  {
+   "id": "mos_tt_res_typ_27c_1p08v_base_held",
+   "deck": "mos_tt_res_typ_27c_1p08v_base_held.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "mos_tt_res_typ_27c_1p20v_base_held",
+   "deck": "mos_tt_res_typ_27c_1p20v_base_held.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "mos_tt_res_typ_27c_1p32v_base_held",
+   "deck": "mos_tt_res_typ_27c_1p32v_base_held.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "mos_tt_res_typ_27c_1p08v_tight_held",
+   "deck": "mos_tt_res_typ_27c_1p08v_tight_held.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "mos_tt_res_typ_27c_1p20v_tight_held",
+   "deck": "mos_tt_res_typ_27c_1p20v_tight_held.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "mos_tt_res_typ_27c_1p32v_tight_held",
+   "deck": "mos_tt_res_typ_27c_1p32v_tight_held.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "mos_ss_res_typ_m40c_1p08v_base_held",
+   "deck": "mos_ss_res_typ_m40c_1p08v_base_held.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "mos_ss_res_typ_m40c_1p20v_base_held",
+   "deck": "mos_ss_res_typ_m40c_1p20v_base_held.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "mos_ss_res_typ_m40c_1p32v_base_held",
+   "deck": "mos_ss_res_typ_m40c_1p32v_base_held.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "mos_ss_res_typ_m40c_1p08v_tight_held",
+   "deck": "mos_ss_res_typ_m40c_1p08v_tight_held.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "mos_ss_res_typ_m40c_1p20v_tight_held",
+   "deck": "mos_ss_res_typ_m40c_1p20v_tight_held.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "mos_ss_res_typ_m40c_1p32v_tight_held",
+   "deck": "mos_ss_res_typ_m40c_1p32v_tight_held.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "mos_ss_res_typ_125c_1p08v_base_held",
+   "deck": "mos_ss_res_typ_125c_1p08v_base_held.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "mos_ss_res_typ_125c_1p20v_base_held",
+   "deck": "mos_ss_res_typ_125c_1p20v_base_held.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "mos_ss_res_typ_125c_1p32v_base_held",
+   "deck": "mos_ss_res_typ_125c_1p32v_base_held.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "mos_ss_res_typ_125c_1p08v_tight_held",
+   "deck": "mos_ss_res_typ_125c_1p08v_tight_held.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "mos_ss_res_typ_125c_1p20v_tight_held",
+   "deck": "mos_ss_res_typ_125c_1p20v_tight_held.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "mos_ss_res_typ_125c_1p32v_tight_held",
+   "deck": "mos_ss_res_typ_125c_1p32v_tight_held.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "wave.txt"
+   ],
+   "timeout_s": 1200
+  },
+  {
+   "id": "res_typ",
+   "deck": "res_typ.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [],
+   "timeout_s": 1200
+  },
+  {
+   "id": "res_bcs",
+   "deck": "res_bcs.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [],
+   "timeout_s": 1200
+  },
+  {
+   "id": "res_wcs",
+   "deck": "res_wcs.spice",
+   "inputs": [
+    "dut.spice",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [],
+   "timeout_s": 1200
+  }
+ ],
+ "options": {
+  "max_workers": 8
+ },
+ "batch": {
+  "job_timeout_s": 3000
+ }
+}
