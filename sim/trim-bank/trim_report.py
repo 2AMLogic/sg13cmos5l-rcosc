@@ -125,7 +125,7 @@ def sweep_record(run: Run, rc: str) -> bool:
     ok = complete and len(valid) == len(freqs) and not r["failures"]
     by_kind = {}
     for c in range(TOP):
-        a, b = freqs[c], freqs[c + 1]
+        a, b = freqs.get(c), freqs.get(c + 1)
         if a and b:
             by_kind.setdefault((c + 1) % gen_trim.SEGMENT_UNITS == 0, []).append((b - a) / a)
     sel = nearest(freqs)
