@@ -29,5 +29,31 @@ stored beside them.
 The sweeps drive the bank's select lines from ideal sources (`bank.selects`);
 the decoder is checked against that mapping separately.
 
-The run is still **partial** (14 sweep decks missing): see
-[the latest notes](runs/20261229-051920-0226398-partial2/NOTES.md).
+## Completed data and records
+
+Run `20261229-051920-0226398` is complete
+([`results.json`](runs/20261229-051920-0226398/results.json),
+[notes](runs/20261229-051920-0226398/NOTES.md)). Spec revision:
+`spec/target-spec.md` as merged at `ba58940` (status proposed). All records are
+in [`records/`](records/), prefixed with the run id:
+
+| Record | Result |
+|---|---|
+| [`sweep-typ`](records/20261229-051920-0226398-sweep-typ.md) | 384 codes settled, 383 steps decreasing; worst -0.3745 % at 2 -> 3 |
+| [`sweep-rclo`](records/20261229-051920-0226398-sweep-rclo.md) | same; worst -0.3250 % at 1 -> 2 |
+| [`sweep-rchi-r2`](records/20261229-051920-0226398-sweep-rchi-r2.md) | same; worst -0.4138 % at 0 -> 1 |
+| [`coverage`](records/20261229-051920-0226398-coverage.md) | ten cases cover 16 MHz with unused codes at both ends |
+| [`checks`](records/20261229-051920-0226398-checks.md) | convergence, 25 C window and decoder pass; **125 C window fails** |
+| [`switch-r2`](records/20261229-051920-0226398-switch-r2.md) | pass |
+| negative control: [`baseline`](records/20261229-051920-0226398-negative-control-baseline.md), [`fault`](records/20261229-051920-0226398-negative-control-fault.md) | fault flagged at 127 -> 128, baseline clean |
+
+**Measurement window:** `EN` at 20 ns; rising edges from 520 ns to 1400 ns
+(`rclo`), 1700 ns (`typ`) or 2100 ns (`rchi`). This is shorter than the spec 1.2
+observation window.
+
+**Not verified:** unit mismatch; extracted layout capacitance; held-code
+voltage and temperature drift (spec R6); the spec 1.2 window and the 45-point
+calibration grid; the short window anywhere but `mos_tt`, typical passives,
+1.2 V, codes 0 and 192; codes outside the simulated windows at the four
+non-`tt` MOS corners. At 125 C the short window is off by up to -0.26 % at the
+codes compared, so do not use it for drift work.
