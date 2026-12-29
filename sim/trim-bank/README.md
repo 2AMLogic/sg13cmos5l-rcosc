@@ -11,6 +11,11 @@ python3 sim/trim-bank/trim_report.py sim/trim-bank/runs/<id>   # writes records/
 python3 sim/trim-bank/trim_probe.py mos_tt typ 192  # one code, locally, debugging
 ```
 
+`trim_campaign.py` reuses a log only when the deck and staged-input hashes
+recorded for its submission match. `trim_report.py` keeps an existing record
+that says the same, adds a `-r<n>` revision linking to it otherwise, and exits 1
+if any check fails.
+
 `trim_campaign.py` refuses to run with uncommitted changes under `design/` or
 here. The checker, settling limits and bounds (`bank.py`, `trim_campaign.py`)
 are committed before a graded run. Records and runs are append-only.

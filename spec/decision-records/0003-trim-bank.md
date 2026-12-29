@@ -47,8 +47,9 @@ still cycles, so frequency repeats and is not monotone. Calibration must stop at
 **Range.** R·C from resistor `res_bcs` x capacitor 0.75 to `res_wcs` x 1.25 is
 0.656 to 1.417 of typical (the 0.65 to 1.41 of 0001 with the model's resistor
 corners). The bank must also absorb MOS corner and comparator delay, and keep an
-unused code at each end. Endpoints bracket 16 MHz at both extremes and every
-MOS corner; the selected codes and residuals at the non-typical MOS corners are
+unused code at each end. At both R·C extremes the endpoints bracket 16 MHz at
+the four non-typical MOS corners. At `mos_tt` the fast code 0 has not been
+simulated, so coverage there is **not yet shown**; the selected codes and residuals at the non-typical MOS corners are
 in the second partial run's notes (observations, not yet a graded record).
 
 **Step.** At most 0.5 % (draft R4). One unit is about 6.85 fF on and 2.0 fF off
@@ -93,7 +94,9 @@ and decoder is under 0.01 mm², against the draft's 0.025 mm² for the macro.
   the capacitor temperature coefficient is not applied (it is zero at 25 °C).
 - **Drift at 125 °C**: frequency over 8.5 to 10 us differs from the 0.5 to
   1.7 us window by -0.26 % at code 0. The floating nodes of off segments are the
-  suspected cause. It matters for held-code temperature rows and for the
+  suspected cause. Code 192 differs by -0.07 %. Both exceed the campaign's
+  0.05 % long-window bound, so that check **fails**; the checks record that will
+  carry it is not yet written. It matters for held-code temperature rows and for the
   observation window, and may call for a bleed or a different switch arrangement.
 - Supply current: about 124 uA near 16 MHz at typical (first probe), above the
   draft R9 limit of 120 uA. The core alone was 105 uA.
