@@ -40,6 +40,20 @@ class ReuseTests(unittest.TestCase):
             self.assertIsNone(trim_campaign.output_of(work, "s", job))
 
 
+    def test_a_restored_log_survives_a_later_submission_of_other_decks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            (work / "dut.spice").write_text("* netlist\n")
+            (work / bank.core.INPUTS).write_text(json.dumps({"sha256": {"dut.spice": "x"}}))
+            job = bank.Job("j", (0,))
+            (work / "s" / "j").mkdir(parents=True)
+            (work / "s" / "j" / "stdout.bin").write_text(LOG)
+            (work / "s-identity.json").write_text(json.dumps({"other": {}}))
+            archived = fleet.identity(work, job)
+            with mock.patch.object(trim_campaign, "archived_identity", return_value=archived):
+                self.assertIsNotNone(trim_campaign.output_of(work, "s", job))
+
+
 class RecordTests(unittest.TestCase):
     def test_existing_records_are_reused_or_revised_never_rewritten(self):
         run = trim_report.Run.__new__(trim_report.Run)
@@ -73,6 +87,32 @@ class RecordTests(unittest.TestCase):
                     n: mock.Mock(return_value=n != failing) for n in names}), \
                     contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(trim_report.main("x"), status)
+
+
+class ChecksTests(unittest.TestCase):
+    def record(self, f25: float, f125: float) -> tuple[bool, str]:
+        freqs = {"long_25c_": {0: f25}, "long_125c_": {0: f125},
+                 "sweep_typ_": {0: 16e6}, "base125_": {0: 16e6}}
+        run = mock.Mock(id="r")
+        run.d = {"bounds": {"convergence": 0.0005, "long": 0.0005},
+                 "decoder": {"checked": 1, "expected": 1, "mismatches": []}}
+        run.freqs.side_effect = lambda prefix: freqs.get(prefix, {0: 17e6, 383: 7e6}
+                                                        if prefix.startswith(("end", "wire"))
+                                                        else {})
+        run.record.side_effect = lambda name, title, ok, body: (ok, "\n".join(body))
+        return trim_report.checks_record(run)
+
+    def test_the_calibration_window_is_graded_and_125c_is_reported_apart(self):
+        ok, body = self.record(16e6, 15.9e6)
+        self.assertTrue(ok)
+        self.assertIn("**125 C window result: FAIL**", body)
+        ok, body = self.record(15.9e6, 16e6)
+        self.assertFalse(ok)
+        self.assertIn("**125 C window result: pass**", body)
+
+    def test_a_window_has_to_cross_the_target(self):
+        self.assertTrue(trim_report.crosses({1: 16.1e6, 2: 15.9e6}))
+        self.assertFalse(trim_report.crosses({1: 16.2e6, 2: 16.1e6}))
 
 
 class TailTests(unittest.TestCase):

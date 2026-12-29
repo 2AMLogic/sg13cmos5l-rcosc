@@ -108,8 +108,10 @@ def output_of(work: Path, stage: str, job: bank.Job) -> Path | None:
         if not log.is_file():
             continue
         recorded = work / f"{log.parents[1].name}-identity.json"
-        have = json.loads(recorded.read_text()).get(job.id) if recorded.is_file() else \
-            archived_identity(work.name, job, hashlib.sha256(log.read_bytes()).hexdigest())
+        have = json.loads(recorded.read_text()).get(job.id) if recorded.is_file() else None
+        if have is None:
+            # a restored log: a later submission's identity file does not list it
+            have = archived_identity(work.name, job, hashlib.sha256(log.read_bytes()).hexdigest())
         if have == want and set(job.codes) <= set(bank.parse(log.read_text())):
             return log
     return None
