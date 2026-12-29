@@ -403,12 +403,23 @@ def digests(work: Path, units: dict) -> dict:
             for u, (text, inputs) in units.items()}
 
 
+def passed_report(path: Path) -> dict | None:
+    """The collected report at ``path`` if it passed; a refused submission
+    leaves an empty one, which must be submitted again."""
+    try:
+        report = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    return report if report.get("status") == "pass" else None
+
+
 def submit(plan: dict, work: Path, name: str, units: dict) -> dict:
     report_path, bound = work / f"{name}-report.json", work / f"{name}-inputs.json"
     now = digests(work, units)
-    if (report_path.is_file() and bound.is_file() and json.loads(bound.read_text()) == now
-            and json.loads(report_path.read_text()).get("status") == "pass"):
-        return json.loads(report_path.read_text())
+    if bound.is_file() and json.loads(bound.read_text()) == now:
+        done = passed_report(report_path)
+        if done:
+            return done
     for unit, (text, _) in units.items():
         (work / f"{unit}.spice").write_text(text)
     path = work / f"{name}-request.json"
@@ -419,6 +430,8 @@ def submit(plan: dict, work: Path, name: str, units: dict) -> dict:
          "-o", str(work / name), "--format", "json"], capture_output=True, text=True)
     (work / f"{name}-stderr.log").write_text(proc.stderr)
     report_path.write_text(proc.stdout)
+    if not proc.stdout.strip():
+        raise BenchError(f"{name}: klt sim exit {proc.returncode}: {proc.stderr[-1500:]}")
     report = json.loads(proc.stdout)
     if report.get("status") != "pass":
         raise BenchError(f"{name}: klt sim status {report.get('status')}: {proc.stdout[:2000]}")

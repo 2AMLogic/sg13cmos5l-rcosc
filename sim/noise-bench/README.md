@@ -49,6 +49,35 @@ each record). The ring's picosecond figure shows that the bench resolves
 injected noise above the solver floor. It is not a jitter estimate. Before the
 oscillator is measured, the bias dependence has to be modelled or bounded.
 
+## Bias-following sources (`harness/biasbench.py`)
+
+The bench above holds each source at one bias. This one follows the operating
+point, and is what the core jitter estimate uses. It does not replace the old
+bench or its record.
+
+```sh
+python3 sim/setup_env.py
+cd sim && python3 -m harness.biasbench --work /path/to/scratch   # local units + batch fleet
+```
+
+- **Source**: per MOSFET, `sqrt(sid(v)) * white + sqrt(sfl(v)) * flicker`
+  between drain and source (`harness/biasnoise.py`). `sid` and `sfl` are the
+  PSP model's operating-point white and 1/f drain noise, tabulated over
+  (Vgs, Vds, Vsb) and read in the transient by `table3d`. The two parts are
+  modulated separately, so the spectral shape changes with bias. 1/f
+  modulation is quasi-static. Resistors get stationary 4kT/R noise.
+- **Sequences**: white from `trrandom`, 1/f from seeded sample files through
+  `filesource` (8 columns per file: ngspice 47 crashed on 61). `setseed` does
+  not reproduce `trnoise`, so it is not used.
+- **Checks**: fixed bias points against `.noise`, mis-scaled and
+  held-at-0.6 V controls, the 0.6 V inverter check of the old bench, and a
+  ramp whose jitter is derived from `.noise` alone.
+- **Not modelled**: induced gate noise, gate and junction noise, and whatever
+  `.noise` shows beyond `sid + sfl/f` (large in relative terms when a device
+  is off, at high frequency; those points are below the solver floor).
+
+`bias_plan.json` holds every number; commit it before a run.
+
 ## Records
 
 - [20261228-212934-09daacd](records/20261228-212934-09daacd.md): density check
