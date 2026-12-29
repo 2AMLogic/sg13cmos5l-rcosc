@@ -36,6 +36,10 @@ evaluate each tier separately using its own nominal frequency and saved code.
 | R12 | Area, bounding box of the DRC-clean, LVS-matched layout | — | — | 0.025 mm² | layout | — | — | layout measurement |
 | R13 | `CLK_OUT` level while disabled | — | — | 0.1 `VDD` | `EN` = 0, at every instant from 1 to 20 µs after disable (1.2) | 20 fF | G_vt | corner |
 
+R6 is left out of any ratification for now: the merged supply record already
+exceeds its window (see [0002](decision-records/0002-target-spec.md)). It stays
+a proposed target with an unchanged bound.
+
 Stretch values, not commitments:
 
 | ID | Stretch |
@@ -60,7 +64,7 @@ code on each side. The terms act together, in one circuit:
 | Timing capacitor (`cap_cmomi`) | ×0.75 to ×1.25 | **assumed** ([0001](decision-records/0001-timing-capacitor.md), proposed) |
 | R·C, product of the two | ×0.656 to ×1.417, a ratio of 2.16 | derived |
 | MOS corners | five | in the sweep |
-| Comparator and logic delay | in the circuit; 4.8 ns of a 31.1 ns core period at `tt`. Other MOS corners at 25 °C | `tt`: simulated, unmerged. Others: **OPEN** |
+| Comparator and logic delay | in the circuit; 4.8 ns of a 31.1 ns core period at `tt`, 27 °C. Other MOS corners at 25 °C | `tt`: simulated, schematic. Others: **OPEN** |
 | Layout capacitance on the timing and comparator nodes | — | **OPEN** until extraction |
 
 A term marked OPEN is not zero. R3 cannot be passed without it.
@@ -126,11 +130,16 @@ The PDK `cap_*` sections all load the same nominal model and are never evidence.
 A G_vt pass is a pass on the sampled points only.
 
 **Monte Carlo.** For each tier evaluated, report a separate result at each
-of the 20 process points formed by crossing the five G_cal MOS corners with
-{`res_bcs`, `res_wcs`} and capacitor factors {×0.75, ×1.25}.
+of 21 process points: the 20 formed by crossing the five G_cal MOS corners with
+{`res_bcs`, `res_wcs`} and capacitor factors {×0.75, ×1.25}, and the nominal
+point (`mos_tt`, `res_typ`, ×1.0). Each result is a pass probability for device
+mismatch **conditional on that process point**. It is not a die yield: the
+points are not weighted by any process distribution, and this specification
+makes no yield claim.
 
-1. Predeclare the independent draw count and seeds for each process point.
-   One draw represents one die at that point. Sample the PDK MOS and resistor
+1. The draw budget is 299 draws at each point, 6279 per tier. Predeclare their
+   seeds. Do not add draws after seeing results. One draw represents one die at
+   that point. Sample the PDK MOS and resistor
    mismatch once per device and save the instance-to-offset mapping. Verify
    that each modeled mismatch term varies across draws. Reuse the same
    offsets for every code and operating condition of that die.
@@ -139,16 +148,24 @@ of the 20 process points formed by crossing the five G_cal MOS corners with
    30 combinations of the five G_vt temperatures, three supplies and two
    capacitor temperature coefficients at this process point.
 3. Count one success only if every required row passes at every required
-   point for that die. A missing, non-oscillating or unsettled result counts
+   point for that die. Under a partial ratification only ratified rows count;
+   results for the others are still recorded. A missing, non-oscillating or unsettled result counts
    as a failed draw. Keep every declared draw in the denominator.
 4. If the trim bank switches capacitor units, and their relative mismatch is
    neither modelled nor conservatively bounded (with the bound's source in a
-   decision record), report R4 and the die pass probability as **unverified**.
-   This applies to the R4 corner grade too. Other rows may be reported
-   separately, but not as die yield.
+   decision record), report R4 and the conditional pass probability as
+   **unverified**. This applies to the R4 corner grade too. Other rows may be
+   reported separately, but not as a combined per-die pass.
+5. **Negative control.** Every campaign also runs a seeded degradation with the
+   same deck, draw handling and grading code. Take the first 30 seeds of the
+   nominal point, select each die's code as in item 2, then multiply the timing
+   capacitance by 1.10 for the held-code sweep only. Every one of the 30 draws
+   must fail R6 at 25 °C and 1.2 V. If any passes, the campaign has not detected
+   the degradation and R2 to R6 and R8 are **unmet** by it. The control's draws
+   are not counted in any pass probability.
 
 At each process point, require the one-sided 95 % Clopper–Pearson lower bound
-on the die pass probability to reach 99 %. With `n` successes in `n` draws,
+on the conditional pass probability to reach 99 %. With `n` successes in `n` draws,
 the lower bound is `0.05^(1/n)`. Thus 299/299 suffices **at each point**.
 For example, pooling 299 draws across four corners would give about 75 at
 each, and 75/75 gives only 96.1 %. Confidence applies separately to each
@@ -167,8 +184,9 @@ These synthetic inputs give expected results for the measurement rules.
 | R7 | Relative to `EN`, rising crossings at 25, 87.5 and 150 ns. The first cycle misses the high level. The second and all later cycles, every 62.5 ns up to `T_end` = 10 µs, meet the level and frequency limits. | Startup is 150 ns. |
 | R7, R8, R2 to R6 | `T_end` = 10 µs. First rising crossing 25 ns, then sixteen full-swing 62.5 ns cycles at 50 % duty; after the last rising crossing (1025 ns) the output stays high. | Not settled. R7, R8 and the frequency rows fail. |
 | R13 | After disable, `CLK_OUT` stays at `VDD`; supply current is 0.1 µA | Fails, although the current is negligible. |
-| MC | Capacitive trim bank without a unit-mismatch model or bound; all 299 draws pass every simulated check | R4 and die pass are unverified, not 299/299. |
+| MC | Capacitive trim bank without a unit-mismatch model or bound; all 299 draws pass every simulated check | R4 and the conditional pass probability are unverified, not 299/299. |
 | R10 | Current is 0.1 µA throughout the window except for 2.1 µA from 15 to 16 µs after disable | Mean is 0.30 µA. |
+| MC negative control | 29 of the 30 degraded draws fail R6; one passes | Not detected. The campaign's R2 to R6 and R8 results are unmet. |
 | MC | At one process point, one of 299 dies has no output at its last held-code point. All other results pass. | Count 298/299 at this point. It misses the confidence requirement. |
 
 ## 3. Source of each row
@@ -178,21 +196,23 @@ These synthetic inputs give expected results for the measurement rules.
 at `2355566`, itself `proposed`: it is a source of a target, not evidence that
 the target is reachable. "Process spec" is the PDK's
 `SG13CMOS5L_os_process_spec.pdf` Rev. 0.2 (PDK commit `f7bca326`, SHA-256
-`26e28c28…78cd`). "Unmerged record" is from pull request #13 (run
-`20261228-220645-a512430`, head `0027aeb`): schematic only, ideal capacitor,
-`res_typ`. It informs this draft and grades nothing.
+`26e28c28…78cd`). "Timing-core record" is one of the merged
+[timing-core records](../sim/rcosc-core/records/) of run
+`20261228-220645-a512430` (the `regrade` record where one exists): schematic
+only, ideal capacitor, `res_typ` except the resistor record. It informs this
+draft and grades nothing.
 
 | ID | Source | Re-derived for this process |
 |---|---|---|
 | R1 | 1.2 V core `sg13_lv` devices; ±10 % as in the draft. Temperature: process spec §1.5 extraction range | Replaces the sibling's 1.8 V. |
-| R2 | Sibling R2; 16 MHz is also the STM32G031 HSI16 nominal (section 4) | Kept. The unmerged record runs 16.08 MHz untrimmed at typical. |
-| R3 | Derived. Resistor: `rppd` at 27 °C, `res_bcs`/`res_wcs` over `res_typ` = 22656.9/25914.9 and 29373.3/25914.9 (unmerged `-resistor` record; process spec §2.2.2 sheet limits 235/260/285 Ω agree). Capacitor: 0001. Unused-code rule: sibling R4 | Whole calculation is new. The sibling's frequency-span bounds are not copied. |
+| R2 | Sibling R2; 16 MHz is also the STM32G031 HSI16 nominal (section 4) | Kept. The `regrade-typical` record runs 16.08 MHz untrimmed at typical, 25 °C. |
+| R3 | Derived. Resistor: `rppd` at 27 °C, `res_bcs`/`res_wcs` over `res_typ` = 22656.9/25914.9 and 29373.3/25914.9 (`-resistor` timing-core record. The process spec §2.2.2 sheet limits 235/260/285 Ω are ±9.6 %, narrower than the model's −12.6/+13.4 %; the wider model range is used). Capacitor: 0001. Unused-code rule: sibling R4 | Whole calculation is new. The sibling's frequency-span bounds are not copied. |
 | R4 | Sibling R3 percentage limits and the step definition from [trim-bank issue #5](https://github.com/2AMLogic/sg13cmos5l-rcosc/issues/5) | The allowed step in Hz scales with the preceding code's frequency. The sibling caps every pair at 80 kHz. |
 | R5 | Sibling R5 | Proposed bound retained. Check the selected code directly against the tier's nominal frequency. |
 | R6 | Sibling R6 | Re-estimated and **at risk**; see decision record 0002. Bound not changed. |
-| R7 | Sibling R7 | First rising output edge at 25 to 40 ns in the unmerged run (27.2 ns at typical). The analyzer timestamps the opening edge and omits the two level checks. R7 completion time is unmeasured. [Measurement code](https://github.com/2AMLogic/sg13cmos5l-rcosc/blob/0027aeb605e46f51c1a8279061393b581d70f174/sim/rcosc-core/analyze.py#L90-L96) |
-| R8 | Sibling R8 | Unmerged record: 49.9 % at the points run. |
-| R9 | Sibling R9 | Unmerged record: 105 µA at `tt`, 25 °C, 1.2 V, without trim bank. |
+| R7 | Sibling R7 | First rising output edge at 25 to 40 ns in the timing-core records (27.2 ns at typical, 25 °C). The analyzer timestamps the opening edge and omits the two level checks. R7 completion time is unmeasured. [Measurement code](https://github.com/2AMLogic/sg13cmos5l-rcosc/blob/aedb65eb4c629d1a1e504bedfbd97880c726610d/sim/rcosc-core/analyze.py#L118-L123) |
+| R8 | Sibling R8 | Timing-core records: 49.9 % at the points run. |
+| R9 | Sibling R9 | `regrade-typical` record: 105 µA at `tt`, 25 °C, 1.2 V, without trim bank. |
 | R10 | none yet | OPEN. |
 | R11 | none yet | OPEN. |
 | R12 | Sibling R12 | Not re-derived. MoM density is 1.01 fF/µm² laid out (0001), and nothing goes under it. |

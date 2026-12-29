@@ -12,9 +12,10 @@ Issue #1 calls this record `DR-0001`. The number 0001 was already taken by the
 
 ### 16 MHz stays the target at 1.2 V
 
-The unmerged schematic run in pull request #13 (head `0027aeb`) reaches
-16.08 MHz at `tt`, 25 °C, 1.2 V with 105 µA. Delay takes 15.6 % of the period
-at `tt` and 21.8 % at `ss`, −40 °C, 1.08 V. That is a large share but leaves a
+The merged schematic [timing-core records](../../sim/rcosc-core/records/) (run
+`20261228-220645-a512430`) reach 16.08 MHz at `tt`, 25 °C, 1.2 V with 105 µA.
+Delay takes 15.6 % of the period at `tt`, 27 °C, 1.2 V and 21.8 % at `ss`,
+−40 °C, 1.08 V. That is a large share but leaves a
 working oscillator, so lowering the frequency is not proposed. It used an ideal
 capacitor and `res_typ`, so it says nothing about R3.
 
@@ -33,24 +34,32 @@ frequency, giving a fixed 80 kHz limit. Here the allowed step in hertz
 varies across the bank. R5 therefore checks the selected code's residual
 directly against 16 MHz for target or 32 MHz for stretch.
 
-### R6 stays at ±2.5 % although it is at risk
+### R6 stays at ±2.5 %, outside the ratification set
 
-A missed target is a finding. Two estimates say this one may be missed:
+The window is 5.0 % wide. The merged
+[supply record](../../sim/rcosc-core/records/20261228-220645-a512430-regrade-supply.md)
+exceeds it on the supply axis alone, with R and C held:
 
-- **Supply.** In the same unmerged run, with R and C held, frequency at 1.08 V
-  is 2.7 % below its 1.2 V value at `tt`, 27 °C, and 3.9 % below at `ss`,
-  −40 °C (15.076 against 15.686 MHz). Either exceeds the whole allowance. Most
-  of it is delay that changes with supply.
-- **Temperature, hand estimate, not an oscillator result.** `rppd` rises about
-  2.05 % from 25 to 125 °C (model and process spec TC1 170 ppm/K, TC2
-  0.4 ppm/K²). The assumed +100 ppm/K adds 1.0 % of capacitance. For a pure RC
-  period that is −3.0 % in frequency; scaled by the RC share of about 0.85 it
-  is about −2.5 %, before any drift of the delay itself or the 0.5 %
-  calibration error.
+| Point | 1.08 to 1.32 V, peak to peak | Share of the window | Part from comparator delay |
+|---|---|---|---|
+| `tt`, 27 °C | 4.77 % | 0.95× | 84 % |
+| `ss`, −40 °C | 6.60 % | 1.32× | 87 % |
 
-The public parts in the spec's section 4 hold about ±2 % over temperature, so
-±2.5 % over temperature and supply is not relaxed here. If the design cannot
-reach it, changing the bound needs its own record.
+After one-point calibration at 1.2 V, frequency at 1.08 V is 2.7 % low at `tt`,
+27 °C and 3.9 % low at `ss`, −40 °C. Either exceeds the −2.5 % limit.
+
+Temperature adds to this. A hand estimate, not an oscillator result: `rppd`
+rises about 2.05 % from 25 to 125 °C (model and process spec TC1 170 ppm/K, TC2
+0.4 ppm/K²) and the assumed +100 ppm/K adds 1.0 % of capacitance. For a pure RC
+period that is −3.0 % in frequency, or about −2.5 % scaled by an RC share of
+about 0.85. A hand sum at 125 °C and 1.08 V, of the supply shift at `ss`,
+125 °C (−2.9 %), that estimate (−2.5 %) and the calibration limit (−0.5 %),
+is about −5.9 %. It omits drift of the delay itself.
+
+So R6 is left out of any ratification until the delay's supply sensitivity has
+been reduced and simulated. No issue owns that work yet. The bound is not
+relaxed: the public parts in the spec's section 4 hold about ±2 % over
+temperature. Changing it needs its own record.
 
 ### R3 is a set of conditions, not one R·C number
 
@@ -67,6 +76,32 @@ grows from 2.16 to 2.16 × 26.4 / 25.3 = 2.25. The 5.9 ns is the `ss`, −40 °C
 
 Layout capacitance has no sourced number. Pull request #13 uses 50 fF beside
 400 fF as an allowance; it is not used here.
+
+The spec does not choose the trim element; #5 does. At R4's 0.5 % step, the
+illustrative 2.25 span needs at least 163 steps (ln 2.25 / ln 1.005), so about
+166 codes with R3's margin, and an LSB near 1/200 of the smallest setting. A
+capacitive bank at that resolution is the case where Monte Carlo item 4 reports
+R4 as unverified.
+
+### Monte Carlo is conditional, and its cost has no owner
+
+The capacitor spread is assumed and the corners are stacked extremes, so there
+is no process distribution to sample. Each point's bound is therefore a
+conditional pass probability, not a yield. The nominal point is included because
+the 20 extreme points never sample it. A single weighted-process population, as
+the sibling uses, would need sourced distributions that we do not have.
+
+The draw budget is 6279 dies per tier. With about 166 codes and 30 held points
+that is about 1.2 million transients. The timing-core schematic decks took about
+29 s for a 1.2 µs transient at the base setting; scaled linearly to 10 µs this
+is about 240 s each, or about 80,000 core-hours per tier, before post-layout
+parasitics. This is an extrapolation. No issue owns or funds the campaign, and
+until it is run the MC grades stay unreported. Reducing the budget needs a
+record that says what confidence is lost.
+
+The negative control raises the timing capacitance 10 % after calibration. For
+an RC share near 0.85 that moves frequency by about −8 %, well outside R6, so a
+campaign that does not flag it is not measuring the held-code frequency.
 
 ### Standby current: graded at typical, number OPEN
 
@@ -125,7 +160,7 @@ engineering choices. A stop after `T_end` is not observed.
 - ±25 % capacitor spread and ±100 ppm/K are assumptions, not foundry data.
 - Capacitor mismatch is not modelled, so R4 monotonicity across trim segments
   cannot be shown by Monte Carlo if the bank is capacitive. The spec then
-  reports R4 and die yield as unverified until unit mismatch is modelled or
+  reports R4 and the conditional pass probability as unverified until unit mismatch is modelled or
   bounded.
 - The 20 fF load, and most numeric bounds, come from a sibling spec that is
   itself not ratified.
@@ -133,8 +168,10 @@ engineering choices. A stop after `T_end` is not observed.
 
 ## What ratification still needs
 
-- Merged timing-core evidence for #4. The noise-bench cost record for #6
-  landed in #11.
+- A reduced and simulated delay supply sensitivity before R6 can be ratified.
+  The timing-core records for #4 and the noise-bench cost record for #6 (#11)
+  are merged.
+- A cost owner for the Monte Carlo campaign.
 - The trim design (#5) for R3 and R4.
 - `Status: RATIFIED`, or ratified rows marked, before review is requested; an EE
   and a market review; the operator's ratification.
