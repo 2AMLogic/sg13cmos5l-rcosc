@@ -52,6 +52,8 @@ python3 -m unittest discover -s sim/tests -v
 ## Experiments
 
 - [rc-inverter-smoke](rc-inverter-smoke/README.md): toolchain bring-up, one point.
+- [noise-bench](noise-bench/README.md): injected device noise checked against
+  `.noise`, on a 3-stage ring. Grades no spec row.
 - `rc-cap-scale-control`: control that the capacitor scale factor sets the period.
 - `rc-cap-section-control`: control that the PDK `cap_*` sections do not.
 - `cap-compare`: what the models return for the candidate capacitors.
