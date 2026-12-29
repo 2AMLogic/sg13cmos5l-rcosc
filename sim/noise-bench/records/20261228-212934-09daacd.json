@@ -1,0 +1,581 @@
+{
+ "id": "20261228-212934-09daacd",
+ "plan": {
+  "claim": "Qualification of an injected device-noise source on a 3-stage sg13_lv ring. Not the oscillator; grades no spec row.",
+  "point": {
+   "mos_section": "mos_tt",
+   "temp_c": 27.0,
+   "vdd_v": 1.2
+  },
+  "devices": {
+   "nmos": {
+    "model": "sg13_lv_nmos",
+    "w_um": 1.0,
+    "l_um": 0.13
+   },
+   "pmos": {
+    "model": "sg13_lv_pmos",
+    "w_um": 2.0,
+    "l_um": 0.13
+   }
+  },
+  "bias_v": {
+   "vgs": 0.6,
+   "vds": 0.6
+  },
+  "extra_bias_points_v": [
+   [
+    0.3,
+    0.6
+   ],
+   [
+    0.9,
+    0.6
+   ],
+   [
+    1.2,
+    0.6
+   ],
+   [
+    1.2,
+    1.2
+   ]
+  ],
+  "noise_sweep": {
+   "points_per_decade": 20,
+   "f_start_hz": 1000.0,
+   "f_stop_hz": 100000000000.0
+  },
+  "validation": {
+   "load_r_ohm": 1000.0,
+   "load_c_f": 1e-13,
+   "tolerance_db": 1.0,
+   "confidence_z": 2.576,
+   "runs": {
+    "lf": {
+     "dt_s": 2e-10,
+     "log2_samples": 19,
+     "wrap_samples": 1000,
+     "seed": 6001,
+     "bands_hz": [
+      [
+       1000000.0,
+       10000000.0
+      ],
+      [
+       10000000.0,
+       100000000.0
+      ]
+     ]
+    },
+    "hf": {
+     "dt_s": 1e-11,
+     "log2_samples": 19,
+     "wrap_samples": 1000,
+     "seed": 6002,
+     "bands_hz": [
+      [
+       100000000.0,
+       1000000000.0
+      ],
+      [
+       1000000000.0,
+       5000000000.0
+      ]
+     ]
+    }
+   },
+   "control_amplitude_scales": [
+    0.8,
+    1.25
+   ]
+  },
+  "ring": {
+   "stages": 3,
+   "load_c_f": 1e-13,
+   "noise_dt_s": 1e-11,
+   "log2_samples": 17,
+   "stop_s": 1.3e-06,
+   "max_step_s": 2e-12,
+   "skip_s": 2e-08,
+   "seeds": [
+    6101,
+    6201,
+    6301
+   ],
+   "options": "reltol=1e-5"
+  },
+  "projection": {
+   "periods": 2048,
+   "frequency_hz": 16000000.0,
+   "batch_job_ceiling_s": 3600
+  }
+ },
+ "environment": {
+  "ngspice": "ngspice-47 : Circuit level simulation program",
+  "pdk": {
+   "name": "sg13cmos5l",
+   "path": "pdks/ihp-open-pdk/ihp-sg13cmos5l",
+   "variant": "ihp-sg13cmos5l",
+   "version": "f7bca32694fe3d58be0cc7d9df4b9f5db7161a14",
+   "discovered_via": "search_root:pdks/ihp-open-pdk",
+   "osdi_sha256": {
+    "psp103.osdi": "bd030c8f1daf4473eaf73115bc3dd7b8bd17838137003ce4dc7fed0df4e1ee02",
+    "psp103_nqs.osdi": "c3e819de99181488429a82244a2bd8bd79cc91c195eb45ec19c22e8040e023bd",
+    "r3_cmc.osdi": "640cf131fee1c0ff27b792b432d8d52e4f5ba8b5b104f5501b37f6da48ee891c",
+    "mosvar.osdi": "ee3c66f633bd979bf07354b51f5cc7fdd4de75732907f75b38fd2820457c23ff",
+    "cap_cmomi.osdi": "4543d2ec95c3b1af44e47f33929426449cbfd39a33cb4a6faf860d50e79c647b",
+    "cap_cmomf.osdi": "629320b5596fd6bbc0ea04bcff374a8cbf558a7bcc1f8fb936cf9e9da40d1e61"
+   }
+  },
+  "python": "3.12.3",
+  "git": "09daacd on feature/issue-6",
+  "plan_commit": "09daacd",
+  "plan_sha256": "61611dd6d9fc8ee47d2b14ffe267acb4664e3ecfc0db9ddb067cd16157b433a9",
+  "load_average": 11.90673828125,
+  "cpus": 16
+ },
+ "drain_current_a": {
+  "nmos": 1.836885184481e-05,
+  "pmos": 2.623841617223e-05
+ },
+ "bias_ratios": [
+  {
+   "device": "nmos",
+   "vgs": 0.3,
+   "vds": 0.6,
+   "db_10MHz": -25.749837349470702,
+   "db_1GHz": -22.345569463516664
+  },
+  {
+   "device": "nmos",
+   "vgs": 0.9,
+   "vds": 0.6,
+   "db_10MHz": 8.915811575846215,
+   "db_1GHz": 5.742856722811499
+  },
+  {
+   "device": "nmos",
+   "vgs": 1.2,
+   "vds": 0.6,
+   "db_10MHz": 12.016540029734223,
+   "db_1GHz": 8.264761111257235
+  },
+  {
+   "device": "nmos",
+   "vgs": 1.2,
+   "vds": 1.2,
+   "db_10MHz": 13.396974528933974,
+   "db_1GHz": 8.151593554406153
+  },
+  {
+   "device": "pmos",
+   "vgs": 0.3,
+   "vds": 0.6,
+   "db_10MHz": -25.591630487378197,
+   "db_1GHz": -19.966618084739977
+  },
+  {
+   "device": "pmos",
+   "vgs": 0.9,
+   "vds": 0.6,
+   "db_10MHz": 10.103208053321769,
+   "db_1GHz": 5.079193426920888
+  },
+  {
+   "device": "pmos",
+   "vgs": 1.2,
+   "vds": 0.6,
+   "db_10MHz": 15.860425551624047,
+   "db_1GHz": 7.830126662544665
+  },
+  {
+   "device": "pmos",
+   "vgs": 1.2,
+   "vds": 1.2,
+   "db_10MHz": 17.64909900403402,
+   "db_1GHz": 8.376109754327198
+  }
+ ],
+ "validation": {
+  "vload_v": 0.59213043567258,
+  "vout_v": 0.6,
+  "runs": {
+   "lf": {
+    "seeds": [
+     60010,
+     60011
+    ],
+    "samples_sha256": "a9e0242d9688110b84f9d50e4e04d1b3a1eb35b978e87a780042cc15217bede5",
+    "scales": {
+     "1": {
+      "bands": [
+       {
+        "band_hz": [
+         1000000.0,
+         10000000.0
+        ],
+        "bins": 944,
+        "error_db": -0.04589526901256441,
+        "interval_db": [
+         -0.4552983839212807,
+         0.4061570165479672
+        ],
+        "grade": "pass"
+       },
+       {
+        "band_hz": [
+         10000000.0,
+         100000000.0
+        ],
+        "bins": 9437,
+        "error_db": 0.10686354760986409,
+        "interval_db": [
+         -0.010965399933796027,
+         0.22797869158805648
+        ],
+        "grade": "pass"
+       }
+      ],
+      "grade": "pass"
+     },
+     "0.8": {
+      "bands": [
+       {
+        "band_hz": [
+         1000000.0,
+         10000000.0
+        ],
+        "bins": 944,
+        "error_db": -1.9840321801971819,
+        "interval_db": [
+         -2.393435295105898,
+         -1.5319798946366512
+        ],
+        "grade": "fail"
+       },
+       {
+        "band_hz": [
+         10000000.0,
+         100000000.0
+        ],
+        "bins": 9437,
+        "error_db": -1.831473820216381,
+        "interval_db": [
+         -1.9493027677600405,
+         -1.7103586762381884
+        ],
+        "grade": "fail"
+       }
+      ],
+      "grade": "fail"
+     },
+     "1.25": {
+      "bands": [
+       {
+        "band_hz": [
+         1000000.0,
+         10000000.0
+        ],
+        "bins": 944,
+        "error_db": 1.8933613114780512,
+        "interval_db": [
+         1.483958196569335,
+         2.3454135970385828
+        ],
+        "grade": "fail"
+       },
+       {
+        "band_hz": [
+         10000000.0,
+         100000000.0
+        ],
+        "bins": 9437,
+        "error_db": 2.0457041567104244,
+        "interval_db": [
+         1.9278752091667648,
+         2.1668193006886165
+        ],
+        "grade": "fail"
+       }
+      ],
+      "grade": "fail"
+     }
+    },
+    "noise_off_rms_v": 1.192986915756403e-11
+   },
+   "hf": {
+    "seeds": [
+     60020,
+     60021
+    ],
+    "samples_sha256": "35c21c6d57cd6a7d68f9fd07aa7323cbd730b27887d13e6d06b79ae8f3e0746d",
+    "scales": {
+     "1": {
+      "bands": [
+       {
+        "band_hz": [
+         100000000.0,
+         1000000000.0
+        ],
+        "bins": 4718,
+        "error_db": 0.06220389106360852,
+        "interval_db": [
+         -0.09905922709619186,
+         0.22968675962483803
+        ],
+        "grade": "pass"
+       },
+       {
+        "band_hz": [
+         1000000000.0,
+         5000000000.0
+        ],
+        "bins": 20972,
+        "error_db": -0.07620741947330151,
+        "interval_db": [
+         -0.16619753752023597,
+         0.015686909661251764
+        ],
+        "grade": "pass"
+       }
+      ],
+      "grade": "pass"
+     },
+     "0.8": {
+      "bands": [
+       {
+        "band_hz": [
+         100000000.0,
+         1000000000.0
+        ],
+        "bins": 4718,
+        "error_db": -1.8759963659069745,
+        "interval_db": [
+         -2.0372594840667753,
+         -1.7085134973457445
+        ],
+        "grade": "fail"
+       },
+       {
+        "band_hz": [
+         1000000000.0,
+         5000000000.0
+        ],
+        "bins": 20972,
+        "error_db": -2.014407676893172,
+        "interval_db": [
+         -2.1043977949401063,
+         -1.9225133477586178
+        ],
+        "grade": "fail"
+       }
+      ],
+      "grade": "fail"
+     },
+     "1.25": {
+      "bands": [
+       {
+        "band_hz": [
+         100000000.0,
+         1000000000.0
+        ],
+        "bins": 4718,
+        "error_db": 2.0004041572658418,
+        "interval_db": [
+         1.8391410391060408,
+         2.1678870258270715
+        ],
+        "grade": "fail"
+       },
+       {
+        "band_hz": [
+         1000000000.0,
+         5000000000.0
+        ],
+        "bins": 20972,
+        "error_db": 1.8619928376105601,
+        "interval_db": [
+         1.7720027195636257,
+         1.953887166745114
+        ],
+        "grade": "fail"
+       }
+      ],
+      "grade": "fail"
+     }
+    },
+    "noise_off_rms_v": 1.3353219567594515e-11
+   }
+  },
+  "grade": "pass",
+  "controls": {
+   "0.8": "fail",
+   "1.25": "fail"
+  }
+ },
+ "ring": {
+  "samples": {
+   "6101": "f99198d0c32f553d30c8a9e738636723544bb305dd045599c5b9b203621e89ae",
+   "6201": "a0cdc1cde49fc2ff5fd1dbc12fa329690f751c9b7d8fcd69babe35be93d0ff94",
+   "6301": "a2897da9d82fee5f8a2295dc6f2b045a667c65d815040f7ad65e2d516a81a08b"
+  },
+  "sample_rows": 130002,
+  "sample_bytes": 12740103,
+  "noise_off": {
+   "periods": 680,
+   "mean_period_s": 1.8787758718495134e-09,
+   "rms_period_jitter_s": 3.4019455777745025e-16,
+   "rms_cycle_to_cycle_s": 6.170498592130754e-16,
+   "seconds": 40.81,
+   "points": 650008,
+   "waveform_sha256": "20c13519f5fbfcb6d37c45083aae7bc46c6fe15b4ae34aa8c6f4b8a3d447bcb1"
+  },
+  "noise_off_half_step": {
+   "periods": 680,
+   "mean_period_s": 1.878758689576295e-09,
+   "rms_period_jitter_s": 4.5651064472181235e-17,
+   "rms_cycle_to_cycle_s": 6.65066281339177e-17,
+   "seconds": 77.76,
+   "points": 1300008,
+   "waveform_sha256": "ec18259941a63f3f9f715b43d52d5f63ee720084a218513ca8f850539ba184e4"
+  },
+  "noise_on": {
+   "periods": 680,
+   "mean_period_s": 1.878778459847101e-09,
+   "rms_period_jitter_s": 3.305067183273056e-13,
+   "rms_cycle_to_cycle_s": 4.731784206326065e-13,
+   "seconds": 39.24,
+   "points": 650008,
+   "waveform_sha256": "1058e1b72da406dee64c0a37dde4b90a072b6e62fbad894fdd4f2c2d496d4b7a"
+  },
+  "noise_on_half_step": {
+   "periods": 680,
+   "mean_period_s": 1.8787613391399977e-09,
+   "rms_period_jitter_s": 3.3040854124215865e-13,
+   "rms_cycle_to_cycle_s": 4.744296361926338e-13,
+   "seconds": 74.92,
+   "points": 1300008,
+   "waveform_sha256": "23233b6fcc8c7b85ff799bc253a43adb53beac4a8c5569d912a11667534fbd4c"
+  },
+  "replay": {
+   "periods": 680,
+   "mean_period_s": 1.878778459847101e-09,
+   "rms_period_jitter_s": 3.305067183273056e-13,
+   "rms_cycle_to_cycle_s": 4.731784206326065e-13,
+   "seconds": 41.56,
+   "points": 650008,
+   "waveform_sha256": "1058e1b72da406dee64c0a37dde4b90a072b6e62fbad894fdd4f2c2d496d4b7a",
+   "samples_identical": true,
+   "waveform_identical": true
+  },
+  "other_seeds": {
+   "6201": {
+    "periods": 680,
+    "mean_period_s": 1.8787725830051112e-09,
+    "rms_period_jitter_s": 3.3642646237344933e-13,
+    "rms_cycle_to_cycle_s": 4.747621934974719e-13,
+    "seconds": 39.86,
+    "points": 650008,
+    "waveform_sha256": "dce8bc808cd62f8a8918a6783c89df704e177f4966bab301af437f1e58f035b2"
+   },
+   "6301": {
+    "periods": 680,
+    "mean_period_s": 1.8787976395551344e-09,
+    "rms_period_jitter_s": 3.3727514089491465e-13,
+    "rms_cycle_to_cycle_s": 4.912505950068598e-13,
+    "seconds": 39.72,
+    "points": 650008,
+    "waveform_sha256": "f34539116556fc74615c5ab50a7729ca61fad4f3a893180173e0668645a0225c"
+   }
+  }
+ },
+ "projection": {
+  "periods": 2048,
+  "simulated_s": 0.000128,
+  "host_seconds_6_mosfets": 3863.630769230769,
+  "jobs_ceiling_ratio": 1.0732307692307692,
+  "sample_bytes_6_sources": 1254390843.2177966,
+  "fits_one_job": false
+ },
+ "units": {
+  "dev-nmos": {
+   "seconds": 0.09
+  },
+  "dev-nmos-0.3-0.6": {
+   "seconds": 0.08
+  },
+  "dev-nmos-0.9-0.6": {
+   "seconds": 0.1
+  },
+  "dev-nmos-1.2-0.6": {
+   "seconds": 0.09
+  },
+  "dev-nmos-1.2-1.2": {
+   "seconds": 0.07
+  },
+  "dev-pmos": {
+   "seconds": 0.07
+  },
+  "dev-pmos-0.3-0.6": {
+   "seconds": 0.06
+  },
+  "dev-pmos-0.9-0.6": {
+   "seconds": 0.07
+  },
+  "dev-pmos-1.2-0.6": {
+   "seconds": 0.07
+  },
+  "dev-pmos-1.2-1.2": {
+   "seconds": 0.07
+  },
+  "val-dotnoise": {
+   "seconds": 0.07
+  },
+  "val-lf-x1": {
+   "seconds": 10.3
+  },
+  "val-lf-x0.8": {
+   "seconds": 9.84
+  },
+  "val-lf-x1.25": {
+   "seconds": 9.7
+  },
+  "val-lf-x0": {
+   "seconds": 10.39
+  },
+  "val-hf-x1": {
+   "seconds": 10.53
+  },
+  "val-hf-x0.8": {
+   "seconds": 10.44
+  },
+  "val-hf-x1.25": {
+   "seconds": 10.7
+  },
+  "val-hf-x0": {
+   "seconds": 9.63
+  },
+  "ring-off": {
+   "seconds": 40.81
+  },
+  "ring-off-half": {
+   "seconds": 77.76
+  },
+  "ring-on": {
+   "seconds": 39.24
+  },
+  "ring-on-half": {
+   "seconds": 74.92
+  },
+  "ring-replay": {
+   "seconds": 41.56
+  },
+  "ring-on-seed6201": {
+   "seconds": 39.86
+  },
+  "ring-on-seed6301": {
+   "seconds": 39.72
+  }
+ }
+}
