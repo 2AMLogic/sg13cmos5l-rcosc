@@ -1,0 +1,90 @@
+"""Log reuse, record resumption and tail grading. Needs no PDK and no simulator."""
+
+import contextlib
+import dataclasses
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "sim" / "trim-bank"))
+sys.path.insert(0, str(ROOT / "design"))
+
+import bank  # noqa: E402
+import fleet  # noqa: E402
+import trim_campaign  # noqa: E402
+import trim_report  # noqa: E402
+
+LOG = "CODE 0\nEND 0\n"
+
+
+class ReuseTests(unittest.TestCase):
+    def test_a_log_is_reused_only_for_the_deck_and_inputs_that_made_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            (work / "dut.spice").write_text("* netlist\n")
+            (work / bank.core.INPUTS).write_text(json.dumps({"sha256": {"dut.spice": "x"}}))
+            job = bank.Job("j", (0,))
+            (work / "s" / "j").mkdir(parents=True)
+            (work / "s" / "j" / "stdout.bin").write_text(LOG)
+            (work / "s-identity.json").write_text(json.dumps({"j": fleet.identity(work, job)}))
+            self.assertIsNotNone(trim_campaign.output_of(work, "s", job))
+            changed = dataclasses.replace(job, reltol="1e-5")
+            (work / "j.spice").write_text(bank.compose(changed))  # as fleet.submit does
+            self.assertIsNone(trim_campaign.output_of(work, "s", changed))
+            (work / "dut.spice").write_text("* another netlist\n")
+            self.assertIsNone(trim_campaign.output_of(work, "s", job))
+
+
+class RecordTests(unittest.TestCase):
+    def test_existing_records_are_reused_or_revised_never_rewritten(self):
+        run = trim_report.Run.__new__(trim_report.Run)
+        run.id = "r"
+        run.d = {"git_commit": "a", "netlist_sha256": "0" * 64, "inputs": {"pdk_commit": "p"}}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(trim_report, "HERE", Path(tmp)):
+            records = Path(tmp) / "records"
+            self.assertTrue(run.record("x", "T", True, ["one"]))
+            first = (records / "r-x.md").read_text()
+            run.d["git_commit"] = "b"
+            self.assertTrue(run.record("x", "T", True, ["one"]))
+            self.assertEqual([p.name for p in records.iterdir()], ["r-x.md"])
+            self.assertFalse(run.record("x", "T", False, ["two"]))
+            self.assertFalse(run.record("x", "T", False, ["two"]))
+            self.assertEqual(sorted(p.name for p in records.iterdir()), ["r-x-r2.md", "r-x.md"])
+            self.assertEqual((records / "r-x.md").read_text(), first)
+            self.assertIn("Supersedes: [`r-x`](r-x.md)", (records / "r-x-r2.md").read_text())
+
+    def test_an_endpoint_without_a_frequency_is_a_failed_record(self):
+        run = mock.Mock()
+        run.d = {"bounds": {"step": 0.005, "min_periods": 8, "spread": 0.001, "drift": 0.0005}}
+        run.codes.return_value = {0: {"f_hz": None, "faults": ["1 graded output edges"]}}
+        run.record.side_effect = lambda name, title, ok, body: ok
+        self.assertFalse(trim_report.sweep_record(run, "typ"))
+
+    def test_a_failed_check_is_a_failing_exit_status(self):
+        names = ("sweep_record", "coverage_record", "fault_records", "checks_record",
+                 "switch_record")
+        for failing, status in ((None, 0), ("checks_record", 1)):
+            with mock.patch.multiple(trim_report, Run=mock.DEFAULT, **{
+                    n: mock.Mock(return_value=n != failing) for n in names}), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(trim_report.main("x"), status)
+
+
+class TailTests(unittest.TestCase):
+    def test_a_full_edge_list_does_not_hide_a_stopped_output(self):
+        job = bank.Job("j", (0,), t_stop_ns=10000.0, from_ns=5000.0)
+        out = [8405e-9 - (bank.MAX_OUT_EDGES - 1 - i) * 62.5e-9 for i in range(bank.MAX_OUT_EDGES)]
+        edges = {"out": out, "drv": [t + k * 31.25e-9 for t in out for k in (0, 1)],
+                 "idd": -1e-4, "tlast": 10000e-9, "nodes": {}}
+        graded = bank.grade(edges, job)
+        self.assertIsNone(graded["f_hz"])
+        self.assertIn("edge list full", graded["faults"][0])
+
+
+if __name__ == "__main__":
+    unittest.main()
