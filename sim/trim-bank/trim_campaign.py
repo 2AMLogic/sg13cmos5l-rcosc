@@ -162,7 +162,7 @@ def decoder_check(work: Path) -> dict:
         ".include decode.spice", "Vdd vdd 0 1.08", srcs,
         "Xdec vdd 0 " + " ".join(b.lower() for b in bits) + " "
         + " ".join(s.lower() for s in gen_trim.SEL) + " trim_decode",
-        ".control", "  pre_osdi psp103.osdi", "  pre_osdi psp103_nqs.osdi", *runs,
+        ".control", "  set num_threads=1", "  pre_osdi psp103.osdi", "  pre_osdi psp103_nqs.osdi", *runs,
         ".endc", ".end", ""]))
     bad, checked = [], 0
     for block in re.split(r"^CODE ", out, flags=re.M)[1:]:
@@ -193,6 +193,7 @@ XM d g 0 0 sg13_lv_nmos w={gen_trim.SWITCH_W}u l={gen_trim.SWITCH_L}u ng=1 m=1
 .control
   pre_osdi psp103.osdi
   pre_osdi psp103_nqs.osdi
+  set num_threads=1
   set numdgt=10
   dc Vd {v_lo} {v_hi} {step}
   print -i(vd)
