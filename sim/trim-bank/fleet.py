@@ -24,7 +24,7 @@ def submit(work: Path, stage: str, jobs: list[bank.Job]) -> dict[str, dict]:
                       "outputs": [], "timeout_s": 3000})
     request = {"backend": "batch", "models": {"pdk": "ihp-sg13cmos5l"}, "decks": decks,
                "options": {"max_workers": 16}, "batch": {"job_timeout_s": 3600,
-                                                        "max_units_per_job": 32}}
+                                                        "max_units_per_job": 16}}
     path = work / f"{stage}-request.json"
     path.write_text(json.dumps(request, indent=1) + "\n")
     # --resume collects shards that already finished and submits only the rest

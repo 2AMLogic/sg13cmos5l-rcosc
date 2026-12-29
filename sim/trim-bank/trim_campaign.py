@@ -84,17 +84,37 @@ def side_jobs() -> list[bank.Job]:
     return jobs
 
 
+def output_of(work: Path, stage: str, job: bank.Job) -> Path | None:
+    """The log of a submission of ``stage`` that ran exactly this deck to the
+    end of every code, if there is one."""
+    deck = work / f"{job.id}.spice"
+    if not deck.is_file() or deck.read_text() != bank.compose(job):
+        return None
+    for log in [work / stage / job.id / "stdout.bin",
+                *sorted(work.glob(f"{stage}-r*/{job.id}/stdout.bin"))]:
+        if log.is_file() and set(job.codes) <= set(bank.parse(log.read_text())):
+            return log
+    return None
+
+
 def collect(work: Path, stage: str, jobs: list[bank.Job]) -> dict:
-    """Submit ``jobs``, or reuse a passed job that ran exactly these decks."""
-    report = work / f"{stage}-report.json"
-    done = report.is_file() and json.loads(report.read_text() or "{}").get("status") == "pass"
-    if done:
-        for j in jobs:
-            if (work / f"{j.id}.spice").read_text() != bank.compose(j):
-                sys.exit(f"{j.id}: deck changed since that run")
-        raw = {j.id: bank.parse((work / stage / j.id / "stdout.bin").read_text()) for j in jobs}
-    else:
-        raw = fleet.submit(work, stage, jobs)
+    """Submit the decks that have no complete output yet, then read them all."""
+    for round_ in range(1, 4):
+        missing = [j for j in jobs if output_of(work, stage, j) is None]
+        if not missing:
+            break
+        name = stage
+        while (work / f"{name}-request.json").exists():
+            name = f"{stage}-r{int(name.rpartition('-r')[2]) + 1 if '-r' in name else 1}"
+        try:
+            fleet.submit(work, name, missing)
+        except SystemExit as error:
+            print(f"round {round_}: {str(error)[:500]}", file=sys.stderr, flush=True)
+    logs = {j.id: output_of(work, stage, j) for j in jobs}
+    lost = sorted(n for n, log in logs.items() if log is None)
+    if lost:
+        sys.exit(f"{stage}: no complete output for {len(lost)} decks: {lost[:8]}")
+    raw = {n: bank.parse(log.read_text()) for n, log in logs.items()}
     points = {}
     for j in jobs:
         codes = {}
@@ -105,8 +125,8 @@ def collect(work: Path, stage: str, jobs: list[bank.Job]) -> dict:
         deck_text = (work / f"{j.id}.spice").read_bytes()
         points[j.id] = {"job": asdict(j), "codes": codes,
                         "deck_sha256": hashlib.sha256(deck_text).hexdigest(),
-                        "stdout_sha256": hashlib.sha256(
-                            (work / stage / j.id / "stdout.bin").read_bytes()).hexdigest()}
+                        "stdout_sha256": hashlib.sha256(logs[j.id].read_bytes()).hexdigest(),
+                        "log": logs[j.id].relative_to(work).as_posix()}
     return points
 
 
