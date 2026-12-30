@@ -1,0 +1,51 @@
+{
+  "id": "20261230-053827-0a0777b",
+  "git": "0a0777bfdaf8c2e4aa2af430b25cbee1ae99fd57",
+  "ngspice": "ngspice-47 : Circuit level simulation program",
+  "pdk": {
+    "name": "sg13cmos5l",
+    "path": "pdks/ihp-open-pdk/ihp-sg13cmos5l",
+    "variant": "ihp-sg13cmos5l",
+    "version": "f7bca32694fe3d58be0cc7d9df4b9f5db7161a14",
+    "discovered_via": "search_root:pdks/ihp-open-pdk",
+    "osdi_sha256": {
+      "psp103.osdi": "bd030c8f1daf4473eaf73115bc3dd7b8bd17838137003ce4dc7fed0df4e1ee02",
+      "psp103_nqs.osdi": "c3e819de99181488429a82244a2bd8bd79cc91c195eb45ec19c22e8040e023bd",
+      "r3_cmc.osdi": "640cf131fee1c0ff27b792b432d8d52e4f5ba8b5b104f5501b37f6da48ee891c",
+      "mosvar.osdi": "ee3c66f633bd979bf07354b51f5cc7fdd4de75732907f75b38fd2820457c23ff",
+      "cap_cmomi.osdi": "4543d2ec95c3b1af44e47f33929426449cbfd39a33cb4a6faf860d50e79c647b",
+      "cap_cmomf.osdi": "629320b5596fd6bbc0ea04bcff374a8cbf558a7bcc1f8fb936cf9e9da40d1e61"
+    }
+  },
+  "point": {
+    "mos_section": "mos_tt",
+    "res_section": "res_typ",
+    "temp_c": 27.0,
+    "vdd_v": 1.2
+  },
+  "gate_resistance_ohm": {
+    "n_w0_5u_l0_13u_ng1_m1": 200.3848330919539,
+    "n_w0_5u_l0_5u_ng1_m1": 52.100056603847605,
+    "n_w10u_l0_25u_ng1_m1": 5.210005660380063,
+    "n_w1u_l0_13u_ng1_m1": 100.19241654570942,
+    "n_w2u_l0_13u_ng1_m1": 50.096208272898544,
+    "n_w3u_l0_13u_ng1_m1": 33.39747218192459,
+    "n_w3u_l0_25u_ng1_m1": 17.36668553459727,
+    "n_w3u_l1u_ng1_m1": 4.341671383650402,
+    "n_w3u_l1u_ng1_m4": 1.0854178459124753,
+    "n_w6u_l0_13u_ng1_m1": 16.6987360909619,
+    "n_w8u_l0_25u_ng1_m1": 6.512507075478938,
+    "p_w0_3u_l20u_ng1_m1": 0.16586420313827946,
+    "p_w0_5u_l0_13u_ng1_m1": 9.934914629017065,
+    "p_w12u_l0_13u_ng1_m1": 0.4139547762093476,
+    "p_w16u_l0_25u_ng1_m1": 0.18734053187451305,
+    "p_w1u_l0_13u_ng1_m1": 4.967457314516007,
+    "p_w20u_l0_13u_ng1_m1": 0.24837286572553074,
+    "p_w2u_l0_13u_ng1_m1": 2.4837286572529003,
+    "p_w4u_l0_13u_ng1_m1": 1.2418643286274376,
+    "p_w6u_l0_13u_ng1_m1": 0.8279095524186486,
+    "p_w6u_l0_25u_ng1_m1": 0.49957475166549237,
+    "p_w8u_l1u_ng1_m1": 0.11429975203564792,
+    "p_w8u_l1u_ng1_m4": 0.028574938008920456
+  }
+}

@@ -108,6 +108,8 @@ The same check applies when reusing results in an existing scratch directory.
 
 ## Records
 
+- [20261230-053827-0a0777b](records/20261230-053827-0a0777b.md) covers the
+  gate-resistance extraction for all 23 geometries.
 - [20261230-020500-superseding-dbe951f](records/20261230-020500-superseding-dbe951f.md):
   the 47 ps estimate and the `below_floor` grades of the record below are
   superseded; there is no replacement result yet.
