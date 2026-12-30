@@ -61,6 +61,22 @@ class ClockTests(unittest.TestCase):
         self.assertAlmostEqual(r["f_out_hz"], 1 / 60e-9, delta=1e3)
         self.assertIsNotNone(r["startup_s"])
 
+    def test_threshold_margin_uses_the_reference_at_the_same_sample(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wave = Path(tmp) / "wave.txt"
+            write_wave(wave)
+            rows = wave.read_text().splitlines()
+            for i in range(1, len(rows)):
+                fields = rows[i].split()
+                cap = float(fields[2])
+                fields[4:6] = [str(cap + 0.01), str(cap - 0.02)]
+                rows[i] = " ".join(fields)
+            wave.write_text("\n".join(rows) + "\n")
+            r = analyze.analyze(wave, 1.2, 20.0, 1200.0)
+            self.assertAlmostEqual(r["cap_minus_vh_max_v"], -0.01)
+            self.assertAlmostEqual(r["cap_minus_vl_min_v"], 0.02)
+            self.assertAlmostEqual(r["duty_mean"], 0.5)
+
     def test_stopped_output_truncated_trace_and_missed_toggle_fail(self):
         for kw in ({"out_stop": 800}, {"t_stop": 800}, {"skip_toggle": 25}):
             with self.subTest(**kw):
