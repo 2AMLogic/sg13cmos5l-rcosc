@@ -110,7 +110,7 @@ def verify_staged(workdir: Path) -> dict:
     return recorded
 
 
-def compose(p: Point) -> str:
+def compose(p: Point, *, dut: str = "dut.spice") -> str:
     s = SOLVER[p.solver]
     osdi = "\n".join(f"  pre_osdi {name}.osdi" for name in OSDI)
     held = ""
@@ -125,7 +125,7 @@ def compose(p: Point) -> str:
 .lib models/cornerMOSlv.lib {p.mos}
 .lib models/cornerRES.lib {p.res}
 .temp {p.temp}
-.include dut.spice
+.include {dut}
 
 * Supply is up from t=0 with EN low; the operating point is the disabled state.
 * No .ic and no UIC: nothing pre-seeds the oscillation.
