@@ -119,6 +119,15 @@ and verifies the job ID and deck, input, model and waveform hashes before
 grading. A missing or mismatched receipt fails collection unless a verified
 result is already present.
 
+If only the launch log survives, use its four IDs on the new host.
+Here the shell variables hold the IDs printed for each group.
+
+```sh
+python3 -m harness.biasbench --work /path/to/scratch \
+  --attach "checks=$checks" --attach "others=$others" \
+  --attach "seeds=$seeds" --attach "extra=$extra"
+```
+
 The default command also saves receipts. If it stops partway through launch,
 rerun it with the same scratch directory: it reuses matching jobs and launches
 the missing ones. To replace an expired or failed job, move its receipt aside
@@ -128,11 +137,14 @@ An older fixed-bias job can be collected by ID with `--checks-only RECORD
 
 ## Records
 
+- [20261230-065302-6037547](records/20261230-065302-6037547.md) covers the
+  NMOS-off 0.1–1 and 1–5 GHz bands and the 1,000-cycle known-answer ramp.
+  Both band intervals and the ramp interval pass. The amplitude and stationary
+  controls fail. The other 31 fixed-bias units still need fleet results.
 - [20261230-053827-0a0777b](records/20261230-053827-0a0777b.md) covers the
   gate-resistance extraction for all 23 geometries.
 - [20261230-020500-superseding-dbe951f](records/20261230-020500-superseding-dbe951f.md):
-  the 47 ps estimate and the `below_floor` grades of the record below are
-  superseded; there is no replacement result yet.
+  withdraws the clamped core estimate and the `below_floor` grades.
 - [20261230-004951-dbe951f](records/20261230-004951-dbe951f.md) **Superseded.**
   Table clamping invalidated the core estimate. The off-state density grades
   used an assumed solver floor. The inverter and ramp checks predate the
