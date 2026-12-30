@@ -195,7 +195,7 @@ class Reuse(unittest.TestCase):
         for name in biasbench.OSDI:
             (self.work / f"{name}.osdi").write_text("o")
 
-    def fake_klt(self, work, content, forged=None):
+    def fake_klt(self, work, content, forged=None, job_id="klt-sim-a"):
         """``klt sim`` reporting the hashes of what is in ``work``; ``forged``
         overrides entries of the unit's report."""
         def digest(path):
@@ -211,7 +211,8 @@ class Reuse(unittest.TestCase):
                     "include_sha256": {"models/r.lib": digest(work / "models" / "r.lib")},
                     "output_sha256": {"out.raw": hashlib.sha256(content).hexdigest()}}
             unit.update(forged or {})
-            report = {"status": "pass", "units": [unit]}
+            report = {"status": "pass", "units": [unit],
+                      "environment": {"remote": {"job_id": job_id}}}
             return subprocess.CompletedProcess(cmd, 0, json.dumps(report), "")
         return mock.patch.object(biasbench.subprocess, "run", side_effect=run)
 
@@ -229,8 +230,33 @@ class Reuse(unittest.TestCase):
         units = {"u": (".lib models/r.lib typ", [])}
         with self.fake_klt(self.work, b"A", {"deck_sha256": "0"}) as run:
             with self.assertRaisesRegex(biasbench.BenchError, "does not match"):
-                biasbench.submit(self.PLAN, self.work, "j", units, "klt-sim-x")
-        self.assertEqual(run.call_args[0][0][-2:], ["--attach", "klt-sim-x"])
+                biasbench.submit(self.PLAN, self.work, "j", units, "klt-sim-a")
+        self.assertEqual(run.call_args.args[0], [
+            "klt", "sim", str(self.work / "j-request.json"), "--backend", "batch",
+            "-o", str(self.work / "j"), "--format", "json", "--attach", "klt-sim-a"])
+
+    def test_attach_reuses_only_the_requested_job(self):
+        work, units = self.work, {"u": (".lib models/r.lib typ", [])}
+        with self.fake_klt(work, b"A") as run:
+            biasbench.submit(self.PLAN, work, "j", units)
+            biasbench.submit(self.PLAN, work, "j", units, attach="klt-sim-a")
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_args.args[0], [
+            "klt", "sim", str(work / "j-request.json"), "--backend", "batch",
+            "-o", str(work / "j"), "--format", "json", "--wait-for-capacity", "600"])
+        with self.fake_klt(work, b"B", job_id="klt-sim-b") as run:
+            report = biasbench.submit(self.PLAN, work, "j", units, attach="klt-sim-b")
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(biasbench.job_id(report), "klt-sim-b")
+        self.assertEqual((work / "j" / "u" / "out.raw").read_bytes(), b"B")
+
+    def test_attach_requires_the_job_id_on_the_collected_report(self):
+        units = {"u": (".lib models/r.lib typ", [])}
+        for job_id in ("klt-sim-a", None):
+            with self.subTest(job_id=job_id), self.fake_klt(self.work, b"A", job_id=job_id):
+                with self.assertRaisesRegex(biasbench.BenchError, "expected job klt-sim-b"):
+                    biasbench.submit(self.PLAN, self.work, "j", units, attach="klt-sim-b")
+            self.assertFalse((self.work / "j-result.json").exists())
 
     def test_a_report_of_other_files_is_refused(self):
         units = {"u": (".lib models/r.lib typ", [])}

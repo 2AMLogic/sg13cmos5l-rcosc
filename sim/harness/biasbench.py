@@ -579,16 +579,20 @@ def submit(plan: dict, work: Path, name: str, units: dict,
     path.write_text(json.dumps(request(plan, units), indent=1) + "\n")
     done = read_json(result)
     if (done and done["inputs"] == now and done["report"].get("status") == "pass"
+            and (attach is None or job_id(done["report"]) == attach)
             and not report_problems(work, name, done["report"], units)):
         report_path.write_text(json.dumps(done["report"]))
         return done["report"]
     result.unlink(missing_ok=True)
     report_path.unlink(missing_ok=True)
     shutil.rmtree(work / name, ignore_errors=True)
-    proc = subprocess.run(
-        ["klt", "sim", str(path), "--backend", "batch", "--wait-for-capacity", "600",
-         "-o", str(work / name), "--format", "json",
-         *(["--attach", attach] if attach else [])], capture_output=True, text=True)
+    command = ["klt", "sim", str(path), "--backend", "batch",
+               "-o", str(work / name), "--format", "json"]
+    if attach is None:
+        command.extend(["--wait-for-capacity", "600"])
+    else:
+        command.extend(["--attach", attach])
+    proc = subprocess.run(command, capture_output=True, text=True)
     (work / f"{name}-stderr.log").write_text(proc.stderr)
     report_path.write_text(proc.stdout)
     if not proc.stdout.strip():
@@ -596,6 +600,9 @@ def submit(plan: dict, work: Path, name: str, units: dict,
     report = json.loads(proc.stdout)
     if report.get("status") != "pass":
         raise BenchError(f"{name}: klt sim status {report.get('status')}: {proc.stdout[:2000]}")
+    collected = job_id(report)
+    if attach is not None and collected != attach:
+        raise BenchError(f"{name}: expected job {attach}, got {collected or 'no job ID'}")
     problems = report_problems(work, name, report, units)
     if problems:
         raise BenchError(f"{name}: report does not match the intended run: {problems}")
@@ -841,8 +848,8 @@ def resolution_text(d: dict) -> str:
                 "below zero there, `.noise` holds noise beyond `sid + sfl/f` that the source does "
                 "not carry.")
     return (f"Every band is graded. A copy of the nominal current times {d['resolution_scale']:g} "
-            "drives a second load; the RMS disagreement of the two, rescaled, is what the solver "
-            "does not resolve. A band is `unresolved` if that exceeds "
+            "drives a second load. The resolution limit combines the RMS disagreement after "
+            "rescaling with the quiet pair's RMS in quadrature. A band is `unresolved` if that exceeds "
             f"{100 * d['resolution_max_fraction']:g} % of its expected RMS.")
 
 
@@ -1036,6 +1043,8 @@ def checks_markdown(r: dict) -> str:
         "- Its fixed-bias grades of `below_floor` were not demonstrated solver limits. The bands "
         "are graded here.", "",
         "## Verdicts", "",
+        f"- Each band must have its full interval (z = {plan['density']['confidence_z']}) "
+        f"within ±{plan['density']['tolerance_db']:g} dB to pass.",
         f"- Density check as a whole (nominal passes and controls fail where required): "
         f"**{'pass' if passed else 'fail'}**",
         f"- Nominal source passes at {len(dens) - len(failing)} of {len(dens)} points"
@@ -1044,6 +1053,11 @@ def checks_markdown(r: dict) -> str:
         "- The source is `sid` and `sfl/f` at the drain plus 4kT·Rg in series with the gate, "
         "Rg per geometry from `.noise`: " + ", ".join(
             f"{k} {v:.2f} Ω" for k, v in r["gate_resistance_ohm"].items()) + ".", "",
+        "The pinned PSP cards use contact resistance `rint/(W_f L_f)` for these devices. "
+        "At 0.13 µm drawn length, the NMOS finger length stays at 0.13 µm. The PMOS card "
+        "gives 0.13 + 0.09695 × (1 − 0.03438/0.13) = 0.20131 µm, reducing Rg to "
+        "0.64577 times the drawn-length calculation. See the model parameters in the "
+        "[bench README](../README.md).", "",
         *density_markdown(plan, dens), "",
         "## Environment", "",
         f"- ngspice (local): {env['ngspice']}",
@@ -1085,9 +1099,9 @@ def copy_evidence(files: dict[str, Path], keep: Path) -> None:
         shutil.copy2(path, keep / name)
 
 
-def job_id(report: dict) -> str:
+def job_id(report: dict) -> str | None:
     remote = report.get("environment", {}).get("remote", {})
-    return str(remote.get("job_id") or remote.get("id") or "unknown")
+    return remote.get("job_id") or remote.get("id")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1165,7 +1179,7 @@ def main(argv: list[str] | None = None) -> int:
         "plan_commit": _git("log", "-1", "--format=%h", "--", "noise-bench/bias_plan.json"),
         "netlist_sha256": sha256_file(NETLIST),
         "mosfets": len(mos), "resistors": len(res),
-        "jobs": {n: job_id(r) for n, r in reports.items()},
+        "jobs": {n: job_id(r) or "unknown" for n, r in reports.items()},
         "not_run": args.extra_refused and (
             "Noise-off half step, half-step noise-on and replay were NOT run: "
             f"{args.extra_refused} The noise-off floor was run as a single unit on the "
@@ -1208,7 +1222,7 @@ def checks_only(plan: dict, work: Path, pdk, version: str, refs: dict, supersede
             "ngspice": version, "pdk": pdk.provenance(),
             "git": f"{_git('rev-parse', '--short', 'HEAD')} on "
                    f"{_git('rev-parse', '--abbrev-ref', 'HEAD')}",
-            "jobs": {"checks": job_id(report)}},
+            "jobs": {"checks": job_id(report) or "unknown"}},
         "table_sha256": {p.name: sha256_file(p) for p in sorted(work.glob("*.table"))},
         "density": analyse_density(plan, work, refs),
     }
