@@ -78,8 +78,14 @@ class ClockTests(unittest.TestCase):
             self.assertAlmostEqual(r["cap_minus_vl_min_v"], 0.02)
             self.assertAlmostEqual(r["duty_mean"], 0.5)
 
-    def test_stopped_output_truncated_trace_and_missed_toggle_fail(self):
-        for kw in ({"out_stop": 800}, {"t_stop": 800}, {"skip_toggle": 25}):
+    def test_trace_short_of_the_stop_time_is_not_graded(self):
+        for t_stop in (10, 800):   # before EN rises; while running
+            with self.subTest(t_stop=t_stop), self.assertRaisesRegex(
+                    analyze.IncompleteWaveform, "before the 1200.0 ns stop time"):
+                self.grade(t_stop=t_stop)
+
+    def test_stopped_output_and_missed_toggle_fail(self):
+        for kw in ({"out_stop": 800}, {"skip_toggle": 25}):
             with self.subTest(**kw):
                 r = self.grade(**kw)
                 self.assertFalse(r["clock_ok"])
@@ -273,6 +279,36 @@ class MismatchTests(unittest.TestCase):
                 mismatch.check_draws([draw(1, 0.001), draw(1, 0.002), draw(2, 0.002)])
             with self.assertRaisesRegex(ValueError, "distinct"):
                 mismatch.check_draws([draw(1, 0.001), draw(2, 0.001)])
+
+
+class TruncatedDrawTests(unittest.TestCase):
+    def draw(self, cut):
+        """mismatch.simulate on a successful ngspice whose wave.txt is ``cut`` short."""
+        def ngspice(*args, cwd, **kw):
+            write_undivided(cwd / "wave.txt")
+            (cwd / "wave.txt").write_text(cut((cwd / "wave.txt").read_text()))
+            log = "".join(f"{v} = 0\n" for v in mismatch.PROBES.values())
+            return SimpleNamespace(returncode=0, stdout=log, stderr="")
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(mismatch.subprocess, "run", ngspice):
+            return mismatch.simulate(Path(tmp), "ngspice", (deck.Point(), None))
+
+    def test_partial_waveform_is_a_failed_measurement_not_a_circuit_result(self):
+        row_end = lambda text, ns: text.index("\n", text.index(f"\n{ns}e-9 ") + 1)
+        cuts = {
+            "complete rows, before EN": (lambda s: s[:row_end(s, 10.0) + 1], "trace ends at 10.0 ns"),
+            "timestamp only": (lambda s: s[:s.index("\n600.0e-9 ") + len("\n600.0e-9")], "cut short"),
+            "inside the last number": (lambda s: s[:-3], "cut short"),
+            "header only": (lambda s: s[:s.index("\n") + 1], "no samples"),
+            "empty file": (lambda s: "", "no complete header"),
+        }
+        for name, (cut, detail) in cuts.items():
+            with self.subTest(name):
+                row = self.draw(cut)
+                self.assertEqual(row["status"], "failed")
+                self.assertIn(detail, row["detail"])
+        self.assertEqual(self.draw(lambda s: s)["status"], "settled")
 
 
 class SchematicTests(unittest.TestCase):
