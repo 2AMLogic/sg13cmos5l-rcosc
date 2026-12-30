@@ -208,6 +208,22 @@ def resistor_source(r: Resistor, tag: str, ohm: float, temp_c: float, nt: float,
     return [white_source(f"nr{tag}", nt), f"Br{tag} {r.a} {r.b} i={gain!r}*v(nr{tag})"]
 
 
+#: Nodes carrying the extremes of every MOSFET's bias, inside the subcircuit.
+EXCURSION_NODES = tuple((f"{a}{f}", a, f) for a in "xyz" for f in ("min", "max"))
+
+
+def excursion_sources(tags: list[str]) -> list[str]:
+    """Running min and max of Vgs (x), Vds (y) and Vsb (z) over all devices, so
+    a run can be checked against the table axes it was interpolated from."""
+    def fold(func: str, items: list[str]) -> str:
+        if len(items) == 1:
+            return items[0]
+        half = len(items) // 2
+        return f"{func}({fold(func, items[:half])},{fold(func, items[half:])})"
+    return [f"Be{node} {node} 0 v={fold(func, [f'v({a}{t})' for t in tags])}"
+            for node, a, func in EXCURSION_NODES]
+
+
 def noisy_netlist(netlist: str, ohms: dict[str, float], temp_c: float, nt: float,
                   scale: float, flicker_stem: str) -> str:
     """``netlist`` with every MOSFET's and resistor's noise source added inside
@@ -216,6 +232,7 @@ def noisy_netlist(netlist: str, ohms: dict[str, float], temp_c: float, nt: float
     extra = [f"* injected noise: {len(mos)} MOSFETs, {len(res)} resistors, scale {scale!r}"]
     for i, m in enumerate(mos):
         extra += mos_source(m, f"m{i}", nt, scale)
+    extra += excursion_sources([f"m{i}" for i in range(len(mos))])
     extra += flicker_source([f"nfm{i}" for i in range(len(mos))], flicker_stem)
     for i, r in enumerate(res):
         extra += resistor_source(r, f"r{i}", ohms[r.name], temp_c, nt, scale)

@@ -95,6 +95,20 @@ def local(work: Path, name: str, text: str) -> None:
         raise BenchError(f"{name}: exit {proc.returncode}, {errors[:3]} (log in {work})")
 
 
+def read_json(path: Path):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def publish(path: Path, value) -> None:
+    """Write ``value`` whole or not at all."""
+    part = path.with_name(path.name + ".part")
+    part.write_text(json.dumps(value))
+    os.replace(part, path)
+
+
 def table_rows(path: Path) -> list[list[float]]:
     return [[float(x) for x in ln.split()] for ln in path.read_text().splitlines() if ln.strip()]
 
@@ -108,8 +122,6 @@ def classes_of(plan: dict, netlist: str) -> dict[str, bn.Mos]:
 
 
 def make_tables(plan: dict, work: Path, classes: dict[str, bn.Mos]) -> None:
-    if all((work / f"{c}.{k}.table").is_file() for c in classes for k in "wf"):
-        return
     xs, ys, zs = (bn.axis(plan["table"][k]) for k in ("vgs", "vds", "vsb"))
     step_x, step_y = plan["table"]["vgs"][2], plan["table"]["vds"][2]
     circuit, control = [], []
@@ -125,7 +137,23 @@ def make_tables(plan: dict, work: Path, classes: dict[str, bn.Mos]) -> None:
                 f"vd{i} 0 {p * ys[-1]!r} {p * step_y!r}",
                 f"wrdata {cls}.{iz}.dc {dev}[sid] {dev}[sfl]", "destroy all"]
         control.append(f"alter vb{i} = 0")
-    local(work, "tables", deck(plan, "noise tables", circuit, control))
+    text = deck(plan, "noise tables", circuit, control)
+    stamp = work / "tables-inputs.json"
+    names = [f"{c}.{k}.table" for c in sorted(classes) for k in "wf"]
+    # the deck carries grid, corner, temperature and geometries; hash the rest
+    inputs = {"deck": hashlib.sha256(text.encode()).hexdigest(),
+              "generator": {n: sha256_file(Path(__file__).with_name(n))
+                            for n in ("biasbench.py", "biasnoise.py")},
+              "models": {str(p.relative_to(work)): sha256_file(p)
+                         for p in sorted((work / "models").rglob("*")) if p.is_file()},
+              "osdi": {n: sha256_file(work / f"{n}.osdi") for n in OSDI
+                       if (work / f"{n}.osdi").is_file()}}
+    if (all((work / n).is_file() for n in names)
+            and read_json(stamp) == {"inputs": inputs,
+                                     "tables": {n: sha256_file(work / n) for n in names}}):
+        return
+    stamp.unlink(missing_ok=True)
+    local(work, "tables", text)
     for cls in classes:
         data = [table_rows(work / f"{cls}.{iz}.dc") for iz in range(len(zs))]
         if any(len(d) != len(xs) * len(ys) for d in data):
@@ -136,6 +164,7 @@ def make_tables(plan: dict, work: Path, classes: dict[str, bn.Mos]) -> None:
                 lambda ix, iy, iz: math.sqrt(data[iz][iy * len(xs) + ix][col]) * scale))
         for iz in range(len(zs)):
             (work / f"{cls}.{iz}.dc").unlink()
+    publish(stamp, {"inputs": inputs, "tables": {n: sha256_file(work / n) for n in names}})
 
 
 def device_noise_deck(plan: dict, work: Path, name: str, points: list[tuple]) -> dict:
@@ -237,6 +266,12 @@ def density_deck(plan: dict, kind: str, label: str, key: str) -> tuple[str, set[
                                  ports=(f"o{i}", "0"), flicker="nf")
         circuit += load(plan, f"o{i}")
         outputs.append(f"v(o{i})")
+        if name == "nominal":
+            # the same current, from the same sequences, times a large factor
+            source = circuit[-len(load(plan, "ores")) - 1]
+            expr = source.split(" i=", 1)[1]
+            circuit += [f"Bires ores 0 i={d['resolution_scale']!r}*({expr})", *load(plan, "ores")]
+            outputs.append("v(ores)")
     circuit += bn.flicker_source(["nf"], f"flicker-d-{key}")
     circuit += bn.table_models([m.cls])
     end = run_end(run)
@@ -316,8 +351,9 @@ def core_deck(plan: dict, classes: set[str], netlist_name: str, seed: int, step:
                f".include {netlist_name}",
                "Xdut vdd 0 en out rcosc",
                "Cload out 0 20f"]
-    control = [f"setseed {seed}", "reset", "save v(out)", f"tran {step!r} {stop!r} 0 {step!r}",
-               "write out.raw v(out)"]
+    outputs = " ".join(["v(out)", *[f"v(xdut.{n})" for n, _, _ in bn.EXCURSION_NODES]])
+    control = [f"setseed {seed}", "reset", "save " + outputs,
+               f"tran {step!r} {stop!r} 0 {step!r}", "write out.raw " + outputs]
     return deck(plan, f"core seed {seed}", circuit, control, plan["core"]["options"])
 
 
@@ -416,18 +452,32 @@ def passed_report(path: Path) -> dict | None:
     return report if report.get("status") == "pass" else None
 
 
+def outputs_match(work: Path, job: str, report: dict, units: dict) -> bool:
+    """Every unit's raw file on disk is the one ``report`` describes."""
+    by_id = {u.get("id"): u for u in report.get("units", [])}
+    for unit in units:
+        found = list((work / job).rglob(f"{unit}/out.raw"))
+        want = by_id.get(unit, {}).get("output_sha256", {}).get("out.raw")
+        if len(found) != 1 or sha256_file(found[0]) != want:
+            return False
+    return True
+
+
 def submit(plan: dict, work: Path, name: str, units: dict) -> dict:
-    report_path, bound = work / f"{name}-report.json", work / f"{name}-inputs.json"
+    report_path, result = work / f"{name}-report.json", work / f"{name}-result.json"
     now = digests(work, units)
-    if bound.is_file() and json.loads(bound.read_text()) == now:
-        done = passed_report(report_path)
-        if done:
-            return done
+    done = read_json(result)
+    if (done and done["inputs"] == now and done["report"].get("status") == "pass"
+            and outputs_match(work, name, done["report"], units)):
+        report_path.write_text(json.dumps(done["report"]))
+        return done["report"]
+    result.unlink(missing_ok=True)
+    report_path.unlink(missing_ok=True)
+    shutil.rmtree(work / name, ignore_errors=True)
     for unit, (text, _) in units.items():
         (work / f"{unit}.spice").write_text(text)
     path = work / f"{name}-request.json"
     path.write_text(json.dumps(request(plan, units), indent=1) + "\n")
-    bound.write_text(json.dumps(now))
     proc = subprocess.run(
         ["klt", "sim", str(path), "--backend", "batch", "--wait-for-capacity", "600",
          "-o", str(work / name), "--format", "json"], capture_output=True, text=True)
@@ -438,7 +488,29 @@ def submit(plan: dict, work: Path, name: str, units: dict) -> dict:
     report = json.loads(proc.stdout)
     if report.get("status") != "pass":
         raise BenchError(f"{name}: klt sim status {report.get('status')}: {proc.stdout[:2000]}")
+    if not outputs_match(work, name, report, units):
+        raise BenchError(f"{name}: collected raw files do not match the report")
+    publish(result, {"inputs": now, "report": report})
     return report
+
+
+def local_unit(work: Path, job: str, unit: str, text: str, inputs: list[str]) -> None:
+    """One batch-style unit run alone on this host, reused only while the deck,
+    every file it reads and the raw output are unchanged."""
+    where = work / job / unit
+    result = where / "result.json"
+    now = digests(work, {unit: (text, inputs)})[unit]
+    now["osdi"] = {n: sha256_file(work / f"{n}.osdi") for n in OSDI}
+    raw = where / "out.raw"
+    if raw.is_file() and read_json(result) == {"inputs": now, "raw": sha256_file(raw)}:
+        return
+    shutil.rmtree(where, ignore_errors=True)
+    where.mkdir(parents=True)
+    for n in [*inputs, *[f"{o}.osdi" for o in OSDI]]:
+        shutil.copy2(work / n, where / n)
+    shutil.copytree(work / "models", where / "models")
+    local(where, unit, text)
+    publish(result, {"inputs": now, "raw": sha256_file(raw)})
 
 
 def raw_of(work: Path, job: str, unit: str) -> Path:
@@ -466,6 +538,13 @@ def band_rms(freqs, asd, band) -> float:
                                for i in range(1, len(grid))))
 
 
+def resolution_rms(scaled, plain, factor: float) -> float:
+    """RMS disagreement of a trace with its ``factor`` times larger copy: what
+    the solver does not resolve at the plain amplitude."""
+    return math.sqrt(math.fsum((a / factor - b) ** 2 for a, b in zip(scaled, plain))
+                     / len(plain))
+
+
 def analyse_density(plan: dict, work: Path, refs: dict) -> dict:
     d = plan["density"]
     z = d["confidence_z"]
@@ -481,19 +560,22 @@ def analyse_density(plan: dict, work: Path, refs: dict) -> dict:
                 raw = read_raw(raw_of(work, "checks", f"d-{kind}-{label}-{key}"))
                 traces = {name: window(raw[f"v(o{i})"], run)
                           for i, name in enumerate(variants(plan))}
+                residual = resolution_rms(window(raw["v(ores)"], run), traces["nominal"],
+                                          d["resolution_scale"])
                 for band in run["bands_hz"]:
-                    below = band_rms(freqs, expected, band) < d["solver_floor_v"]
+                    level = band_rms(freqs, expected, band)
+                    resolved = residual <= d["resolution_max_fraction"] * level
                     for name in entry:
                         result = graded_band(noise.band_ratio(
                             traces[name], run["dt_s"], freqs, expected, band, z),
                             d["tolerance_db"])
-                        if below:
-                            result["grade"] = "below_floor"
-                        result["expected_rms_v"] = band_rms(freqs, expected, band)
+                        if not resolved:
+                            result["grade"] = "unresolved"
+                        result["expected_rms_v"] = level
+                        result["resolution_rms_v"] = residual
                         entry[name]["bands"].append(result)
             for name, v in entry.items():
-                graded = [b["grade"] for b in v["bands"] if b["grade"] != "below_floor"]
-                v["grade"] = noise.combine(graded) if graded else "below_floor"
+                v["grade"] = noise.combine([b["grade"] for b in v["bands"]])
             out[f"{kind}:{label}"] = entry
     return out
 
@@ -584,14 +666,34 @@ def analyse_known(plan: dict, work: Path, ref: dict) -> dict:
     return out
 
 
+def bias_range(plan: dict, raw: dict, unit: str) -> dict:
+    """Extremes of Vgs, Vds, Vsb after settling. ``table3d`` clamps an input off
+    its axis to the boundary value, so leaving the table fails the run."""
+    start = next((i for i, t in enumerate(raw["time"]) if t >= plan["core"]["settle_s"]),
+                 len(raw["time"]))
+    out, outside = {}, []
+    for key, axis in (("vgs", "x"), ("vds", "y"), ("vsb", "z")):
+        lo = min(raw[f"v(xdut.{axis}min)"][start:])
+        hi = max(raw[f"v(xdut.{axis}max)"][start:])
+        first, last = plan["table"][key][:2]
+        out[key] = [lo, hi]
+        if lo < first - 1e-6 or hi > last + 1e-6:
+            outside.append(f"{key} {lo:.3f} to {hi:.3f} V, table {first} to {last} V")
+    if outside:
+        raise BenchError(f"{unit}: bias left the noise tables: " + "; ".join(outside))
+    return out
+
+
 def core_periods(plan: dict, work: Path, job: str, unit: str, periods: int) -> dict:
     raw = read_raw(raw_of(work, job, unit))
     vdd = plan["point"]["vdd_v"]
+    reached = bias_range(plan, raw, unit)
     crossings = [t for t in noise.rising_crossings(raw["time"], raw["v(out)"], vdd / 2)
                  if t >= plan["core"]["settle_s"]]
     if len(crossings) < periods + 1:
         raise BenchError(f"{unit}: only {len(crossings) - 1} periods after settling")
     stats = noise.period_stats(crossings[:periods + 1])
+    stats["bias_range_v"] = reached
     stats["waveform_sha256"] = sha256_file(raw_of(work, job, unit))
     return stats
 
@@ -614,6 +716,45 @@ def analyse_core(plan: dict, work: Path) -> dict:
 
 
 # ---- record ------------------------------------------------------------------
+def resolution_text(d: dict) -> str:
+    if "resolution_scale" not in d:  # records made before the scaled-copy demonstration
+        return ("A band whose expected RMS voltage on "
+                f"the load is below ngspice's `vntol` ({d['solver_floor_v']:g} V) is **below the "
+                "solver floor**: it is reported and not counted as passing. Where an error is far "
+                "below zero there, `.noise` holds noise beyond `sid + sfl/f` that the source does "
+                "not carry.")
+    return (f"Every band is graded. A copy of the nominal current times {d['resolution_scale']:g} "
+            "drives a second load; the RMS disagreement of the two, rescaled, is what the solver "
+            "does not resolve. A band is `unresolved` if that exceeds "
+            f"{100 * d['resolution_max_fraction']:g} % of its expected RMS.")
+
+
+def density_markdown(plan: dict, dens: dict) -> list[str]:
+    d = plan["density"]
+    lines = [
+        "## Fixed bias points", "",
+        "One device at DC, its source driving a noiseless "
+        f"{d['load_r_ohm']:g} Ω ∥ {d['load_c_f']:g} F load; expected density from `.noise` "
+        "of the device at the same bias. Stationary = tables frozen at "
+        f"{d['stationary_bias_v']} V. Error of the nominal source per band (dB), bands "
+        + ", ".join(f"{a:g}–{b:g} Hz" for run in d["runs"].values()
+                    for a, b in run["bands_hz"]) + ". " + resolution_text(d), "",
+        "| Point (Vgs, Vds, Vsb) | Nominal errors (dB) | Nominal | "
+        + " | ".join(n for n in next(iter(dens.values())) if n != "nominal")
+        + " | Largest expected band RMS (V) |",
+        "|---|---|---|" + "---|" * (len(next(iter(dens.values()))) - 1) + "---:|"]
+    for key, v in dens.items():
+        kind, label = key.split(":")
+        bias = d["bias_points_v"][label]
+        lines.append(
+            f"| {kind} {label} ({bias[0]}, {bias[1]}, {bias[2]}) | "
+            + ", ".join(f"{float(b['error_db']):+.2f}" for b in v["nominal"]["bands"])
+            + f" | {v['nominal']['grade']} | "
+            + " | ".join(v[n]["grade"] for n in v if n != "nominal")
+            + f" | {max(b['expected_rms_v'] for b in v['nominal']['bands']):.1e} |")
+    return lines
+
+
 def markdown(r: dict) -> str:
     plan, dens, inv, ka, core = (r["plan"], r["density"], r["inverter"], r["known_answer"],
                                  r["core"])
@@ -691,30 +832,7 @@ def markdown(r: dict) -> str:
         "2048-period window would read higher by the low-frequency flicker these windows "
         "miss (growth is logarithmic in window length). 2048 periods were not run.",
         "- One corner, one temperature, one supply, one netlist. Not a bound.", "",
-        "## Fixed bias points", "",
-        "One device at DC, its source driving a noiseless "
-        f"{d['load_r_ohm']:g} Ω ∥ {d['load_c_f']:g} F load; expected density from `.noise` "
-        "of the device at the same bias. Stationary = tables frozen at "
-        f"{d['stationary_bias_v']} V. Error of the nominal source per band (dB), bands "
-        + ", ".join(f"{a:g}–{b:g} Hz" for run in d["runs"].values()
-                    for a, b in run["bands_hz"]) + ". A band whose expected RMS voltage on "
-        f"the load is below ngspice's `vntol` ({d['solver_floor_v']:g} V) is **below the "
-        "solver floor**: it is reported and not counted as passing. Where an error is far "
-        "below zero there, `.noise` holds noise beyond `sid + sfl/f` that the source does "
-        "not carry.", "",
-        "| Point (Vgs, Vds, Vsb) | Nominal errors (dB) | Nominal | "
-        + " | ".join(n for n in next(iter(dens.values())) if n != "nominal")
-        + " | Largest expected band RMS (V) |",
-        "|---|---|---|" + "---|" * (len(next(iter(dens.values()))) - 1) + "---:|"]
-    for key, v in dens.items():
-        kind, label = key.split(":")
-        bias = d["bias_points_v"][label]
-        lines.append(
-            f"| {kind} {label} ({bias[0]}, {bias[1]}, {bias[2]}) | "
-            + ", ".join(f"{float(b['error_db']):+.2f}" for b in v["nominal"]["bands"])
-            + f" | {v['nominal']['grade']} | "
-            + " | ".join(v[n]["grade"] for n in v if n != "nominal")
-            + f" | {max(b['expected_rms_v'] for b in v['nominal']['bands']):.1e} |")
+        *density_markdown(plan, dens)]
     lines += ["", "## Inverter check (0.6 V)", "",
               "| Amplitude | Band (Hz) | Error (dB) | Interval (dB) | Grade |",
               "|---|---|---:|---|---|"]
@@ -782,6 +900,44 @@ def _sinc(x: float) -> float:
     return math.sin(math.pi * x) / (math.pi * x)
 
 
+def checks_markdown(r: dict) -> str:
+    """Record of the fixed-bias check alone, superseding parts of an earlier one."""
+    plan, dens, env = r["plan"], r["density"], r["environment"]
+    failing = [k for k, v in dens.items() if v["nominal"]["grade"] != "pass"]
+    passed = density_ok(plan["density"], dens)
+    lines = [
+        f"# noise-bench record {r['id']}", "",
+        f"Fixed-bias density check only. Supersedes parts of record `{r['supersedes']}`.", "",
+        "## What is superseded, and why", "",
+        "- **The core period-jitter estimate of that record must not be used.** Its noise tables "
+        "stopped at Vds = 1.35 V and covered Vsb from -0.1 to 0.9 V, while the core leaves that "
+        "range after settling; `table3d` clamps there, so some devices were given boundary noise "
+        "amplitudes. The tables and an excursion check are corrected, but **the core has not been "
+        "re-run**, so there is no replacement number.",
+        "- Its fixed-bias grades of `below_floor` were not demonstrated solver limits. The bands "
+        "are graded here.", "",
+        "## Verdicts", "",
+        f"- Density check as a whole (nominal passes and controls fail where required): "
+        f"**{'pass' if passed else 'fail'}**",
+        f"- Nominal source passes at {len(dens) - len(failing)} of {len(dens)} points"
+        + ("; does not pass at " + ", ".join(f"`{k}` ({dens[k]['nominal']['grade']})"
+                                            for k in failing) if failing else ""),
+        "- Where the error is far below zero, `.noise` holds noise beyond `sid + sfl/f` that the "
+        "injected source does not carry. It is not modelled; how much it matters to core jitter "
+        "has not been established.", "",
+        *density_markdown(plan, dens), "",
+        "## Environment", "",
+        f"- ngspice (local): {env['ngspice']}",
+        f"- PDK: {env['pdk']['variant']} `{env['pdk']['version']}`",
+        f"- git: {env['git']}; batch job `{env['jobs']['checks']}`",
+        f"- Decks, request, report and `.noise` references: `corners/{r['id']}/`; numbers and "
+        f"table hashes: `records/{r['id']}.json`.", "",
+        "## Rerun", "", "```sh", "python3 sim/setup_env.py",
+        "cd sim && python3 -m harness.biasbench --work /path/to/scratch "
+        f"--checks-only {r['supersedes']}", "```", ""]
+    return "\n".join(lines)
+
+
 def job_id(report: dict) -> str:
     remote = report.get("environment", {}).get("remote", {})
     return str(remote.get("job_id") or remote.get("id") or "unknown")
@@ -792,7 +948,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--work", type=Path, required=True, help="scratch directory, reusable")
     parser.add_argument("--extra-refused", metavar="REASON",
                         help="the fleet refused the floor/step/replay job: do not submit it; "
-                             "the noise-off unit run alone on this host is in DIR/extra/off/")
+                             "run only its noise-off unit, alone on this host")
+    parser.add_argument("--checks-only", metavar="RECORD",
+                        help="run and record only the fixed-bias check, superseding parts of RECORD")
     args = parser.parse_args(argv)
     plan = json.loads((BENCH / "bias_plan.json").read_text())
     pdk = find_pdk(SIM_DIR)
@@ -819,15 +977,16 @@ def main(argv: list[str] | None = None) -> int:
     make_tables(plan, work, classes)
     print("references", flush=True)
     refs = references(plan, work)
+    if args.checks_only:
+        return checks_only(plan, work, pdk, version, refs, args.checks_only,
+                           jobs(plan, work, resistances(plan, work, netlist),
+                                inverter_reference(plan, work))["checks"])
     ka_ref = known_reference(plan, work)
     ohms = resistances(plan, work, netlist)
     vload = inverter_reference(plan, work)
     todo = jobs(plan, work, ohms, vload)
     if args.extra_refused:
-        alone = work / "extra" / "off"
-        deck_text = todo.pop("extra")["off"][0]
-        if (alone / "off.spice").read_text() != deck_text:
-            raise BenchError("the local noise-off unit is not the deck of this plan")
+        local_unit(work, "extra", "off", *todo.pop("extra")["off"])
     print("batch jobs:", {k: len(v) for k, v in todo.items()}, flush=True)
     with ThreadPoolExecutor(len(todo)) as pool:
         futures = {n: pool.submit(submit, plan, work, n, u) for n, u in todo.items()}
@@ -883,13 +1042,65 @@ def main(argv: list[str] | None = None) -> int:
         f.write(markdown(record))
     finalize_bundle(keep)
     print(f"record {record_id}")
-    density_ok = all(
-        v["nominal"]["grade"] in ("pass", "below_floor") and v["stationary"]["grade"] != "unresolved"
-        for v in record["density"].values())
-    controls_ok = all(v["grade"] == "fail" for k, v in
-                      record["known_answer"]["variants"].items() if k not in ("nominal", "off"))
-    return 0 if (density_ok and controls_ok and record["inverter"]["grade"] == "pass"
-                 and record["known_answer"]["variants"]["nominal"]["grade"] == "pass") else 1
+    return exit_code(record)
+
+
+def checks_only(plan: dict, work: Path, pdk, version: str, refs: dict, supersedes: str,
+                units: dict) -> int:
+    try:
+        report = submit(plan, work, "checks", units)
+    except (BenchError, ValueError) as exc:
+        print(f"checks: {exc}", file=sys.stderr)
+        return 2
+    record = {
+        "supersedes": supersedes, "plan": plan,
+        "environment": {
+            "ngspice": version, "pdk": pdk.provenance(),
+            "git": f"{_git('rev-parse', '--short', 'HEAD')} on "
+                   f"{_git('rev-parse', '--abbrev-ref', 'HEAD')}",
+            "jobs": {"checks": job_id(report)}},
+        "table_sha256": {p.name: sha256_file(p) for p in sorted(work.glob("*.table"))},
+        "density": analyse_density(plan, work, refs),
+    }
+    record_id, keep = reserve_record_id(SIM_DIR.parent, BENCH,
+                                        git={"short": _git("rev-parse", "--short", "HEAD")})
+    record = {"id": record_id, **record}
+    for pattern in ("checks-request.json", "checks-report.json", "ref.spice", "ref.*.txt",
+                    "d-nmos-off-*.spice", "d-nmos-mid-*.spice"):
+        for path in work.glob(pattern):
+            shutil.copy2(path, keep / path.name)
+    records = BENCH / "records"
+    with open(records / f"{record_id}.json", "x") as f:
+        f.write(json.dumps(record, indent=1, allow_nan=False) + "\n")
+    with open(records / f"{record_id}.md", "x") as f:
+        f.write(checks_markdown(record))
+    finalize_bundle(keep)
+    print(f"record {record_id}")
+    return 0 if density_ok(plan["density"], record["density"]) else 1
+
+
+def exit_code(record: dict) -> int:
+    """0 only if every nominal check passes and every required control fails."""
+    d, known = record["plan"]["density"], record["known_answer"]["variants"]
+    inverter = record["inverter"]
+    ok = [inverter["grade"] == "pass", known["nominal"]["grade"] == "pass",
+          len(inverter["controls"]) == 2,
+          *[g == "fail" for g in inverter["controls"].values()],
+          *[v["grade"] == "fail" for k, v in known.items() if k not in ("nominal", "off")],
+          density_ok(d, record["density"])]
+    return 0 if all(ok) else 1
+
+
+def density_ok(d: dict, density: dict) -> bool:
+    ok = []
+    for key, v in density.items():
+        label = key.split(":")[1]
+        ok.append(v["nominal"]["grade"] == "pass")
+        ok += [v[f"x{s:g}"]["grade"] == "fail" for s in d["control_amplitude_scales"]]
+        # held at the matching bias, the stationary control is the same source
+        if list(d["bias_points_v"][label]) != list(d["stationary_bias_v"]):
+            ok.append(v["stationary"]["grade"] == "fail")
+    return bool(ok) and all(ok)
 
 
 if __name__ == "__main__":

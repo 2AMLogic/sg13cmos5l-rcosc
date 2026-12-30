@@ -1,11 +1,14 @@
 """Bias-following noise sources and their analysis, without a PDK or simulator."""
 
 import array
+import hashlib
 import json
 import math
+import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 SIM = Path(__file__).resolve().parent.parent
@@ -116,6 +119,138 @@ class Analysis(unittest.TestCase):
             raw = biasbench.read_raw(path)
         self.assertEqual(list(raw["time"]), [0, 1, 2])
         self.assertEqual(list(raw["v(out)"]), [10, 11, 12])
+
+
+def archived():
+    record = biasbench.BENCH / "records" / "20261230-004951-dbe951f.json"
+    return json.loads(record.read_text())
+
+
+class ExitDecision(unittest.TestCase):
+    """A required control that passes must fail the command."""
+
+    def good(self):
+        record = archived()
+        d = record["plan"]["density"]
+        for key, v in record["density"].items():
+            matching = d["bias_points_v"][key.split(":")[1]] == d["stationary_bias_v"]
+            for name, entry in v.items():
+                entry["grade"] = "fail"
+                if name == "nominal" or (name == "stationary" and matching):
+                    entry["grade"] = "pass"
+        return record
+
+    def test_all_as_required(self):
+        self.assertEqual(biasbench.exit_code(self.good()), 0)
+
+    def test_every_required_control(self):
+        for point, name in (("nmos:weak", "x0.8"), ("pmos:off", "x1.25"),
+                            ("nmos:saturation", "stationary")):
+            record = self.good()
+            record["density"][point][name]["grade"] = "pass"
+            self.assertEqual(biasbench.exit_code(record), 1, (point, name))
+        for control in ("0.8", "1.25"):
+            record = self.good()
+            record["inverter"]["controls"][control] = "pass"
+            self.assertEqual(biasbench.exit_code(record), 1, control)
+
+    def test_nominal_must_pass(self):
+        for grade in ("fail", "unresolved", "below_floor"):
+            record = self.good()
+            record["density"]["nmos:off"]["nominal"]["grade"] = grade
+            self.assertEqual(biasbench.exit_code(record), 1, grade)
+
+
+class Reuse(unittest.TestCase):
+    PLAN = {"batch": {"deck_timeout_s": 1, "job_timeout_s": 1, "max_workers": 1}}
+
+    def fake_klt(self, work, content):
+        def run(cmd, **kwargs):
+            out = work / "j" / "u"
+            out.mkdir(parents=True)
+            (out / "out.raw").write_bytes(content)
+            report = {"status": "pass", "units": [{"id": "u", "output_sha256": {
+                "out.raw": hashlib.sha256(content).hexdigest()}}]}
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(report), "")
+        return mock.patch.object(biasbench.subprocess, "run", side_effect=run)
+
+    def test_an_interrupted_resubmission_does_not_return_the_old_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            a, b = {"u": ("deck A", [])}, {"u": ("deck B", [])}
+            with self.fake_klt(work, b"A"):
+                biasbench.submit(self.PLAN, work, "j", a)
+            with mock.patch.object(biasbench.subprocess, "run", side_effect=KeyboardInterrupt):
+                with self.assertRaises(KeyboardInterrupt):
+                    biasbench.submit(self.PLAN, work, "j", b)
+            with self.fake_klt(work, b"B") as run:
+                biasbench.submit(self.PLAN, work, "j", b)
+                biasbench.submit(self.PLAN, work, "j", b)
+            self.assertEqual(run.call_count, 1)
+
+    def test_local_unit_follows_its_inputs_and_raw_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            (work / "models").mkdir()
+            for name in biasbench.OSDI:
+                (work / f"{name}.osdi").write_text("o")
+            (work / "dut").write_text("400 fF")
+            calls = []
+
+            def fake(where, name, text):
+                calls.append(text)
+                (where / "out.raw").write_text((where / "dut").read_text())
+
+            with mock.patch.object(biasbench, "local", side_effect=fake):
+                run = lambda: biasbench.local_unit(work, "extra", "off", "wrapper", ["dut"])
+                run()
+                run()
+                self.assertEqual(len(calls), 1)
+                (work / "dut").write_text("410 fF")
+                run()
+                self.assertEqual(len(calls), 2)
+                (work / "extra" / "off" / "out.raw").write_text("other")
+                run()
+                self.assertEqual(len(calls), 3)
+
+    def test_tables_are_remade_when_an_input_changes(self):
+        plan = archived()["plan"]
+        plan["table"] = {"vgs": [0, 0.1, 0.1], "vds": [0, 0.1, 0.1], "vsb": [0, 0.1, 0.1]}
+        classes = biasbench.classes_of(plan, "")
+        calls = []
+
+        def fake(work, name, text):
+            calls.append(text)
+            for cls in classes:
+                for iz in range(len(bn.axis(plan["table"]["vsb"]))):
+                    (work / f"{cls}.{iz}.dc").write_text("0 1 1\n" * 4)
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(biasbench, "local", side_effect=fake):
+            work = Path(tmp)
+            (work / "models").mkdir()
+            biasbench.make_tables(plan, work, classes)
+            biasbench.make_tables(plan, work, classes)
+            self.assertEqual(len(calls), 1)
+            plan["point"]["temp_c"] = 85.0
+            biasbench.make_tables(plan, work, classes)
+            self.assertEqual(len(calls), 2)
+            (work / "models" / "m.lib").write_text("changed")
+            biasbench.make_tables(plan, work, classes)
+            self.assertEqual(len(calls), 3)
+
+
+class Excursion(unittest.TestCase):
+    def test_a_bias_off_the_table_fails_the_run(self):
+        plan = json.loads((biasbench.BENCH / "bias_plan.json").read_text())
+        raw = {"time": [0.0, plan["core"]["settle_s"]]}
+        for axis in "xyz":
+            raw[f"v(xdut.{axis}min)"] = [-9.0, 0.0]
+            raw[f"v(xdut.{axis}max)"] = [9.0, 0.5]
+        self.assertEqual(biasbench.bias_range(plan, raw, "u")["vds"], [0.0, 0.5])
+        raw["v(xdut.ymax)"] = [0.5, plan["table"]["vds"][1] + 0.01]
+        with self.assertRaisesRegex(biasbench.BenchError, "vds"):
+            biasbench.bias_range(plan, raw, "u")
 
 
 if __name__ == "__main__":
