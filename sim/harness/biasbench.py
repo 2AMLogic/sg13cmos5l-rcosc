@@ -311,7 +311,7 @@ def core_deck(plan: dict, classes: set[str], netlist_name: str, seed: int, step:
               stop: float, en_ns: float = 20.0) -> str:
     vdd = plan["point"]["vdd_v"]
     circuit = [f"Vdd vdd 0 {vdd}",
-               f"Ven en 0 PWL(0 0 {en_ns!r}n 0 {en_ns + 1!r}n {vdd})",
+               f"Ven en 0 PWL(0 0 {en_ns:g}n 0 {en_ns + 1:g}n {vdd})",
                *bn.table_models(classes),
                f".include {netlist_name}",
                "Xdut vdd 0 en out rcosc",
