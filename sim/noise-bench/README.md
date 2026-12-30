@@ -101,22 +101,59 @@ cd sim && python3 -m harness.biasbench --work /path/to/scratch   # local units +
 
 `bias_plan.json` holds every number; commit it before a run.
 
-If the session ends while the `--checks-only` job is still on the fleet, rerun
-the same command with `--attach JOB_ID` to collect it. The collected report is
-accepted only if the job ID and the deck, input, model and output hashes match.
-The same check applies when reusing results in an existing scratch directory.
+### Collecting a fleet run in a later session
+
+From `sim/`, launch the four jobs and collect them in a later session with
+the same source revision and pinned models:
+
+```sh
+python3 -m harness.biasbench --work /path/to/scratch --submit-only
+python3 -m harness.biasbench --work /path/to/scratch --collect-only
+```
+
+Each launch writes a small receipt under `--work` as soon as the fleet returns
+the ID. Keep `checks-job.json`, `others-job.json`, `seeds-job.json` and
+`extra-job.json`. To collect on another host, copy them into its scratch
+directory. Collection regenerates the decks and inputs, checks the receipt,
+and verifies the job ID and deck, input, model and waveform hashes before
+grading. A missing or mismatched receipt fails collection unless a verified
+result is already present.
+
+If only the launch log survives, use its four IDs on the new host.
+Here the shell variables hold the IDs printed for each group.
+
+```sh
+python3 -m harness.biasbench --work /path/to/scratch \
+  --attach "checks=$checks" --attach "others=$others" \
+  --attach "seeds=$seeds" --attach "extra=$extra"
+```
+
+The default command also saves receipts. If it stops partway through launch,
+rerun it with the same scratch directory: it reuses matching jobs, including
+one whose ID reached only the launch log, and launches the missing ones. If a
+launch was stopped before any ID was recorded, the job may be running: the run
+refuses to launch it again and names the `*-pending.json` file to delete once
+you have checked. A collection that fails leaves an earlier verified result in
+place. A result reused for a request other than the one it was collected under
+(or saved before results recorded the request) gets no new receipt. To replace
+an expired or failed job, move its receipt aside and rerun. For a fixed-bias check, pass `--checks-only RECORD` to both commands.
+An older fixed-bias job can be collected by ID with `--checks-only RECORD
+--attach JOB_ID`.
 
 ## Records
 
+- [20261230-065302-6037547](records/20261230-065302-6037547.md) covers the
+  NMOS-off 0.1–1 and 1–5 GHz bands and the 1,000-cycle known-answer ramp.
+  Both band intervals and the ramp interval pass. The amplitude and stationary
+  controls fail. The other 31 fixed-bias units still need fleet results.
 - [20261230-053827-0a0777b](records/20261230-053827-0a0777b.md) covers the
   gate-resistance extraction for all 23 geometries.
 - [20261230-020500-superseding-dbe951f](records/20261230-020500-superseding-dbe951f.md):
-  the 47 ps estimate and the `below_floor` grades of the record below are
-  superseded; there is no replacement result yet.
-- [20261230-004951-dbe951f](records/20261230-004951-dbe951f.md)
-  (bias-following sources): fixed points and the known-answer ramp pass, their
-  controls fail; nominal core period jitter 47 ps RMS (95 % 44 to 50 ps, 512
-  periods, exploratory). The half-step and replay core runs were not run.
+  withdraws the clamped core estimate and the `below_floor` grades.
+- [20261230-004951-dbe951f](records/20261230-004951-dbe951f.md) **Superseded.**
+  Table clamping invalidated the core estimate. The off-state density grades
+  used an assumed solver floor. The inverter and ramp checks predate the
+  gate-resistance source.
 - [20261228-212934-09daacd](records/20261228-212934-09daacd.md): density check
   passes, both controls fail; the spec-sized window does not fit one batch job
   (1.07 × the ceiling for this 6-device ring).

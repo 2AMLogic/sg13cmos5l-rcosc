@@ -4,6 +4,7 @@ import array
 import hashlib
 import json
 import math
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -202,7 +203,10 @@ class Reuse(unittest.TestCase):
             return hashlib.sha256(path.read_bytes()).hexdigest()
 
         def run(cmd, **kwargs):
-            out = work / "j" / "u"
+            if "--submit-only" in cmd:
+                launch = {"status": "submitted", "job_id": job_id}
+                return subprocess.CompletedProcess(cmd, 0, json.dumps(launch), "")
+            out = Path(cmd[cmd.index("-o") + 1]) / "u"
             out.mkdir(parents=True)
             (out / "out.raw").write_bytes(content)
             unit = {"id": "u", "deck_sha256": digest(work / "u.spice"),
@@ -224,7 +228,61 @@ class Reuse(unittest.TestCase):
             with self.fake_klt(work, b"%d" % i) as run:
                 biasbench.submit(self.PLAN, work, "j", units)
                 biasbench.submit(self.PLAN, work, "j", units)
-            self.assertEqual(run.call_count, 1, path)
+            self.assertEqual(run.call_count, 2, path)  # one launch and one collection
+
+    def test_collect_after_interruption_or_on_another_host(self):
+        units = {"u": (".lib models/r.lib typ", [])}
+        with self.fake_klt(self.work, b"A") as run:
+            biasbench.submit(self.PLAN, self.work, "j", units, mode="submit")
+        self.assertEqual(run.call_count, 1)
+        self.assertIn("--submit-only", run.call_args.args[0])
+        self.assertFalse((self.work / "j-result.json").exists())
+
+        # Only the small job receipt survives, next to the regenerated inputs.
+        with tempfile.TemporaryDirectory() as tmp:
+            fresh = Path(tmp)
+            shutil.copytree(self.work / "models", fresh / "models")
+            for path in [*self.work.glob("*.osdi"), self.work / "j-job.json"]:
+                shutil.copy2(path, fresh)
+            with self.fake_klt(fresh, b"A") as run:
+                report = biasbench.submit(self.PLAN, fresh, "j", units, mode="collect")
+            self.assertEqual(run.call_count, 1)
+            self.assertEqual(run.call_args.args[0][-2:], ["--attach", "klt-sim-a"])
+            self.assertEqual(biasbench.job_id(report), "klt-sim-a")
+
+    def test_collect_refuses_missing_or_stale_receipt_without_submitting(self):
+        units = {"u": (".lib models/r.lib typ", [])}
+        with self.fake_klt(self.work, b"A") as run:
+            with self.assertRaises(biasbench.BenchError):
+                biasbench.submit(self.PLAN, self.work, "j", units, mode="collect")
+            run.assert_not_called()
+            biasbench.submit(self.PLAN, self.work, "j", units, mode="submit")
+            (self.work / "models" / "r.lib").write_text("2k")
+            with self.assertRaises(biasbench.BenchError):
+                biasbench.submit(self.PLAN, self.work, "j", units, mode="collect")
+            self.assertEqual(run.call_count, 1)
+
+    def test_full_run_can_collect_by_ids_from_the_launch_log(self):
+        args = ["--work", str(self.work)]
+        ids = {group: f"klt-sim-{i}" for i, group in enumerate(("checks", "others", "seeds", "extra"))}
+        for group, job in ids.items():
+            args.extend(["--attach", f"{group}={job}"])
+        with mock.patch.object(biasbench, "run_bench", return_value=0) as run:
+            self.assertEqual(biasbench.main(args), 0)
+        options = run.call_args.args[0]
+        self.assertEqual(options.attach, ids)
+        self.assertEqual(options.mode, "collect")
+
+    def test_collection_error_preserves_receipt_for_retry(self):
+        units = {"u": (".lib models/r.lib typ", [])}
+        with self.fake_klt(self.work, b"A", {"deck_sha256": "bad"}) as run:
+            with self.assertRaisesRegex(biasbench.BenchError, "does not match"):
+                biasbench.submit(self.PLAN, self.work, "j", units)
+            self.assertEqual(run.call_count, 2)
+        with self.fake_klt(self.work, b"A") as run:
+            biasbench.submit(self.PLAN, self.work, "j", units)
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_args.args[0][-2:], ["--attach", "klt-sim-a"])
 
     def test_attach_collects_the_named_job_and_still_checks_its_hashes(self):
         units = {"u": (".lib models/r.lib typ", [])}
@@ -233,17 +291,18 @@ class Reuse(unittest.TestCase):
                 biasbench.submit(self.PLAN, self.work, "j", units, "klt-sim-a")
         self.assertEqual(run.call_args.args[0], [
             "klt", "sim", str(self.work / "j-request.json"), "--backend", "batch",
-            "-o", str(self.work / "j"), "--format", "json", "--attach", "klt-sim-a"])
+            "-o", str(self.work / "j-candidate"), "--format", "json", "--attach", "klt-sim-a"])
 
     def test_attach_reuses_only_the_requested_job(self):
         work, units = self.work, {"u": (".lib models/r.lib typ", [])}
         with self.fake_klt(work, b"A") as run:
             biasbench.submit(self.PLAN, work, "j", units)
             biasbench.submit(self.PLAN, work, "j", units, attach="klt-sim-a")
-        self.assertEqual(run.call_count, 1)
-        self.assertEqual(run.call_args.args[0], [
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_args_list[0].args[0], [
             "klt", "sim", str(work / "j-request.json"), "--backend", "batch",
-            "-o", str(work / "j"), "--format", "json", "--wait-for-capacity", "600"])
+            "-o", str(work / "j"), "--format", "json", "--wait-for-capacity", "600",
+            "--submit-only"])
         with self.fake_klt(work, b"B", job_id="klt-sim-b") as run:
             report = biasbench.submit(self.PLAN, work, "j", units, attach="klt-sim-b")
         self.assertEqual(run.call_count, 1)
@@ -343,9 +402,107 @@ class Reuse(unittest.TestCase):
             with self.assertRaises(KeyboardInterrupt):
                 biasbench.submit(self.PLAN, work, "j", b)
         with self.fake_klt(work, b"B") as run:
+            # no job ID was recorded, so the launch may have happened
+            with self.assertRaisesRegex(biasbench.BenchError, "recorded no job ID"):
+                biasbench.submit(self.PLAN, work, "j", b)
+            run.assert_not_called()
+            (work / "j-pending.json").unlink()
             biasbench.submit(self.PLAN, work, "j", b)
             biasbench.submit(self.PLAN, work, "j", b)
-        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_count, 2)
+
+    def test_a_failed_attach_keeps_the_verified_result(self):
+        units = {"u": (".lib models/r.lib typ", [])}
+        with self.fake_klt(self.work, b"A"):
+            biasbench.submit(self.PLAN, self.work, "j", units)
+        kept = [self.work / n for n in ("j-result.json", "j-report.json", "j-job.json",
+                                        "j/u/out.raw")]
+        before = [p.read_bytes() for p in kept]
+        refused = subprocess.CompletedProcess([], 1, '{"error": "batch_unknown_job"}', "")
+        with mock.patch.object(biasbench.subprocess, "run", return_value=refused):
+            with self.assertRaisesRegex(biasbench.BenchError, "batch_unknown_job"):
+                biasbench.submit(self.PLAN, self.work, "j", units, attach="klt-sim-b")
+        with self.fake_klt(self.work, b"B", {"deck_sha256": "0"}, job_id="klt-sim-b"):
+            with self.assertRaisesRegex(biasbench.BenchError, "does not match"):
+                biasbench.submit(self.PLAN, self.work, "j", units, attach="klt-sim-b")
+        self.assertEqual([p.read_bytes() for p in kept], before)
+        with self.fake_klt(self.work, b"B") as run:
+            report = biasbench.submit(self.PLAN, self.work, "j", units)
+        run.assert_not_called()
+        self.assertEqual(biasbench.job_id(report), "klt-sim-a")
+
+    def test_a_recorded_launch_is_not_repeated_after_an_interruption(self):
+        units = {"u": (".lib models/r.lib typ", [])}
+        real = biasbench.publish
+
+        def stop_at_receipt(path, value):
+            if path.name == "j-job.json":
+                raise KeyboardInterrupt
+            real(path, value)
+
+        for mode in ("submit", "collect"):
+            with self.subTest(mode=mode), self.fake_klt(self.work, b"A") as run:
+                for name in ("j-job.json", "j-result.json"):
+                    (self.work / name).unlink(missing_ok=True)
+                with mock.patch.object(biasbench, "publish", side_effect=stop_at_receipt):
+                    with self.assertRaises(KeyboardInterrupt):
+                        biasbench.submit(self.PLAN, self.work, "j", units, mode="submit")
+                biasbench.submit(self.PLAN, self.work, "j", units, mode=mode)
+                launches = [c for c in run.call_args_list if "--submit-only" in c.args[0]]
+                self.assertEqual(len(launches), 1)
+                receipt = biasbench.read_json(self.work / "j-job.json")
+                self.assertEqual(receipt["job_id"], "klt-sim-a")
+
+    def test_a_refused_launch_can_be_retried(self):
+        units = {"u": ("deck A", [])}
+        refused = subprocess.CompletedProcess([], 1, '{"error": "batch_no_capacity"}', "")
+        with mock.patch.object(biasbench.subprocess, "run", return_value=refused):
+            with self.assertRaisesRegex(biasbench.BenchError, "batch_no_capacity"):
+                biasbench.submit(self.PLAN, self.work, "j", units)
+        with self.fake_klt(self.work, b"A") as run:
+            biasbench.submit(self.PLAN, self.work, "j", units)
+        self.assertEqual(run.call_count, 2)
+
+    def test_a_cache_hit_gives_no_receipt_to_a_request_the_job_never_ran(self):
+        a, b = ("deck A", []), ("deck B", [])
+
+        def both(cmd, **kwargs):
+            if "--submit-only" in cmd:
+                out = '{"status": "submitted", "job_id": "klt-sim-a"}'
+                return subprocess.CompletedProcess(cmd, 0, out, "")
+            units = []
+            for name in ("a", "b"):
+                out = Path(cmd[cmd.index("-o") + 1]) / name
+                out.mkdir(parents=True)
+                (out / "out.raw").write_text(name)
+                units.append({
+                    "id": name,
+                    "deck_sha256": hashlib.sha256(f"deck {name.upper()}".encode()).hexdigest(),
+                    "input_sha256": {f"{n}.osdi": hashlib.sha256(b"o").hexdigest()
+                                     for n in biasbench.OSDI},
+                    "output_sha256": {"out.raw": hashlib.sha256(name.encode()).hexdigest()}})
+            report = {"status": "pass", "units": units,
+                      "environment": {"remote": {"job_id": "klt-sim-a"}}}
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(report), "")
+
+        with mock.patch.object(biasbench.subprocess, "run", side_effect=both):
+            biasbench.submit(self.PLAN, self.work, "j", {"a": a, "b": b})
+        receipt = (self.work / "j-job.json").read_text()
+        done = biasbench.read_json(self.work / "j-result.json")
+        legacy = {k: v for k, v in done.items() if k != "fingerprint"}
+        for label, units, saved in (("reordered", {"b": b, "a": a}, done),
+                                    ("no fingerprint", {"a": a, "b": b}, legacy)):
+            with self.subTest(label):
+                (self.work / "j-job.json").unlink(missing_ok=True)
+                biasbench.publish(self.work / "j-result.json", saved)
+                with mock.patch.object(biasbench.subprocess, "run") as run:
+                    biasbench.submit(self.PLAN, self.work, "j", units, mode="submit")
+                run.assert_not_called()
+                self.assertFalse((self.work / "j-job.json").exists())
+        biasbench.publish(self.work / "j-result.json", done)
+        with mock.patch.object(biasbench.subprocess, "run"):
+            biasbench.submit(self.PLAN, self.work, "j", {"a": a, "b": b})
+        self.assertEqual((self.work / "j-job.json").read_text(), receipt)
 
     def test_local_unit_follows_its_inputs_and_raw_file(self):
         work = self.work
