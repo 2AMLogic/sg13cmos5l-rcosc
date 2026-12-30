@@ -42,10 +42,16 @@ The `duty` stage sweeps all 384 codes at `mos_ff`, 125 °C, 1.32 V and 20 fF.
 It uses typical passives, nominal capacitor scale and zero temperature
 coefficient for comparison with the #18 bare-core point. EN crosses 0.66 V
 at 20.5 ns. The trace ends at 10020.5 ns, and the final 5000 ns supply the
-complete cycles for the §1.2 duty screen. The duty record reports extrema,
+complete cycles for the §1.2 duty screen. The decks set ngspice
+`measureprec=12` to preserve the ordering of closely spaced driver and output
+crossings at the end of the trace. The duty record reports extrema,
 out-of-range codes and unsettled points. Per-code cycle counts and extrema
 are in `results.json`. Run the batch and report commands above to generate
 these records.
+
+[Local sizing and hot endpoint probes](records/20261230-010506-9698376-probes.md)
+record the initial measurements on the 1 µm × 84 µm design. The full batch
+campaign is pending.
 
 ## Divided-core data and records (#5)
 

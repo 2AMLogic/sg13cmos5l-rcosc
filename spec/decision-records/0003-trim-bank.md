@@ -2,16 +2,35 @@
 
 **Status: proposed**
 
-Issue #5. A design decision. It changes no spec row or bound. Numbers it relies
-on are schematic simulations. **The planned schematic sweeps are complete**
-(run [`20261229-051920-0226398`](../../sim/trim-bank/runs/20261229-051920-0226398/NOTES.md);
-records in [`sim/trim-bank/records/`](../../sim/trim-bank/records/)); the
-[125 C window comparison](../../sim/trim-bank/records/20261229-051920-0226398-checks.md)
-**fails**, and the items under "Open" are unverified.
-Spec revision used: [`target-spec.md`](../target-spec.md) as merged at
-`ba58940` (proposed, [0002](0002-target-spec.md)). The window is `EN` + 500 ns
-to 1400, 1700 or 2100 ns of trace (fast, typical, slow passives), shorter than
-that spec's 1.2 observation window.
+The switched bank loads the timing node of the undivided #18 core (issue #23).
+Removing the output divider calls for roughly twice the former ramp period.
+With a 1 µm × 84 µm timing resistor, nominal probes at 25 °C, 1.2 V give **16.01553 MHz at code 144**, a signed
+error of **+0.09703%**. Codes 143 and 145 give 16.05409 and 15.97667 MHz.
+Selecting 144 over the three measured codes leaves 144 codes below and
+239 above. A nearest-code claim over the entire bank requires the pending
+sweep. [Undivided-core probe record](../../sim/trim-bank/records/20261230-010506-9698376-probes.md).
+
+At the fast R·C endpoint (`mos_ff`, code 383) the probe reaches 14.85132 MHz.
+At the slow R·C endpoint (`mos_ss`, code 0) it reaches 18.95221 MHz. Each
+measurement checks one end of a different corner.
+
+At `mos_ff`, 125 °C, 1.32 V and 20 fF, the final 5 µs gave
+47.98995–47.99480% duty at code 0 (all 127 cycles below 48%) and 48.15158%
+at code 383 (51 cycles within range). Reducing the maximum step from 50 ps
+to 20 ps and the relative tolerance from 1e-4 to 1e-5 gave 47.98977–47.99457%
+at code 0, again below the floor on all 127 cycles. The probes used typical
+passives and zero capacitor temperature coefficient. The bare #18 core reached 47.91%
+with its placeholder capacitor in its [verification run](../../sim/rcosc-core/records/20261229-192612-814f9ad-verify.md).
+
+The ten-case coverage screen, the three 383-pair step screens and the
+384-code hot-fast duty screen still require a fleet run on this netlist.
+The earlier #5 campaign measured a divided oscillator with a 1/39 µm
+resistor. Its results are identified below by design revision.
+[Divided-core run](../../sim/trim-bank/runs/20261229-051920-0226398/NOTES.md).
+
+The bounds are those of the [proposed target spec](../target-spec.md) at
+`ba58940` ([0002](0002-target-spec.md)). All results here use schematic
+netlists and nominal device matching.
 
 ## Decision
 
@@ -23,7 +42,7 @@ that spec's 1.2 observation window.
 | Tuning direction | Code up, frequency down (every step negative) |
 | Unit | `cap_cmomi` 2 x 3.4 um, Metal1 to Metal4, `feed=double`; one 0.4/0.13 um `sg13_lv` NMOS to ground per unit |
 | Fixed capacitance | None added. The off units and wiring are the minimum |
-| Timing resistor | `rppd` 1/39 um (the core alone uses 1/133 with its placeholder capacitor) |
+| Timing resistor | `rppd` W/L = 1/84 µm with the switched bank on the undivided core. The bare #18 core uses 1/287.7 µm with its placeholder capacitor. |
 | Decoder | `design/trim_decode.sch`, static CMOS "greater than or equal" gates; `TRIM` is static |
 
 Codes 384 to 511 are **not legal**: every segment is on there and the fine field
@@ -35,7 +54,7 @@ still cycles, so frequency repeats and is not monotone. Calibration must stop at
 - **Capacitor, not resistor.** A switched resistor puts the switch's
   temperature- and supply-dependent resistance in series with the timing
   resistor. In a capacitor bank it only adds a time constant of the order of
-  tens of picoseconds ([switch record](../../sim/trim-bank/records/20261229-051920-0226398-switch-r2.md): doubling the on-resistance moves frequency by at most 0.038 %).
+  tens of picoseconds ([#5 switch record](../../sim/trim-bank/records/20261229-051920-0226398-switch-r2.md): doubling the on-resistance moves frequency by at most 0.038 %).
 - **Not all binary.** A 9-bit binary bank exchanges 255 units for 256 at its
   middle carry. The sibling GF180 ladder failed there
   ([GF180 DR 0048](https://github.com/2AMLogic/gf180-rcosc/blob/939dd0846008c5246337dc2fcae8cc08fb5105ce/spec/decision-records/0048-row2-no-re-sizing-of-the-binary-trim-bank-meets-the-step-and-monotonicity-the-screen-is-negative-next-option-a-segmented-thermometer-upper-bank.md)).
@@ -44,7 +63,7 @@ still cycles, so frequency repeats and is not monotone. Calibration must stop at
 - **Identical units everywhere**, so nominal weights are exact: the model's
   capacitance has a feed term and is not proportional to `w x l`.
 
-## Budgets
+## Divided-core range and step measurements (#5)
 
 **Range.** R·C from resistor `res_bcs` x capacitor 0.75 to `res_wcs` x 1.25 is
 0.656 to 1.417 of typical (the 0.65 to 1.41 of 0001 with the model's resistor
@@ -79,8 +98,8 @@ No layout exists. The netlist carries:
 
 Both the length and the per-length figure are engineering assumptions, not
 extracted or taken from the process specification. Extraction replaces them.
-With both allowances (the 50 fF included) scaled by 0 and by 1.5, the endpoints
-still bracket 16 MHz at the two corners closest to losing coverage. The margin
+On the divided #5 core, with both allowances (the 50 fF included) scaled by 0
+and by 1.5, the endpoints still bracket 16 MHz at the two corners closest to losing coverage. The margin
 is small in one case: with no wiring capacitance, `mos_ff` fast has f(383) =
 15.954 MHz, 0.29 % below target.
 
@@ -99,14 +118,14 @@ and decoder is under 0.01 mm², against the draft's 0.025 mm² for the macro.
 - Layout capacitance, including coupling between segments, and switch placement.
 - Supply and temperature drift with the code held (spec R6) is not examined here;
   the capacitor temperature coefficient is not applied (it is zero at 25 °C).
-- The spec 1.2 observation window and 45-point calibration grid.
-- **Drift at 125 °C** (relevant to R6): frequency over 8.5 to 10 us differs from
-  the sweep window by -0.26 % at code 0 and -0.07 % at code 192, both outside the
+- The full 45-point calibration grid and the §1.2 frequency window across it.
+- **Short-window drift on the #5 divided core** (125 °C, relevant to R6).
+  Frequency over 8.5 to 10 us differs from the sweep window by -0.26 % at code 0 and -0.07 % at code 192, both outside the
   campaign's 0.05 % bound; at 25 °C both are within it
   ([checks record](../../sim/trim-bank/records/20261229-051920-0226398-checks.md)).
   Floating nodes of off segments are the suspected cause, not shown. Short-window
   data must not be used for 125 °C conclusions; this may call for a bleed or a
   different switch arrangement. The window is unchecked at other corners.
-- Supply current: 124.1 uA at the code nearest 16 MHz at typical and up to
-  153.9 uA across the ten coverage cases, above the draft R9 limit of 120 uA
+- Divided-core supply current (#5) was 124.1 uA at the code nearest 16 MHz
+  at typical and up to 153.9 uA across the ten coverage cases, above the draft R9 limit of 120 uA
   (typical). The core alone was 105 uA.

@@ -81,11 +81,12 @@ class RecordTests(unittest.TestCase):
 
     def test_a_failed_check_is_a_failing_exit_status(self):
         names = ("sweep_record", "coverage_record", "fault_records", "checks_record",
-                 "switch_record")
-        for failing, status in ((None, 0), ("checks_record", 1)):
+                 "switch_record", "duty_record")
+        for failing, status in ((None, 0), ("checks_record", 1), ("duty_record", 1)):
             with mock.patch.multiple(trim_report, Run=mock.DEFAULT, **{
                     n: mock.Mock(return_value=n != failing) for n in names}), \
                     contextlib.redirect_stdout(io.StringIO()):
+                trim_report.Run.return_value.d = {"bounds": {"duty": [0.48, 0.52]}}
                 self.assertEqual(trim_report.main("x"), status)
 
 
@@ -97,8 +98,12 @@ class DutyScreenTests(unittest.TestCase):
             self.assertEqual((job.mos, job.temp, job.vdd, job.rc), ("mos_ff", 125, 1.32, "typ"))
             self.assertEqual((job.from_ns, job.t_stop_ns), (5020.5, 10020.5))
             self.assertTrue(job.measure_duty)
-        self.assertIn("Cload out 0 20f", bank.compose(jobs[0]))
-        self.assertIn("when v(out)=0.66 td=5020.5n fall=1", bank.compose(jobs[0]))
+        deck = bank.compose(jobs[0])
+        self.assertIn("Cload out 0 20f", deck)
+        self.assertIn("when v(out)=0.66 td=5020.5n fall=1", deck)
+        # Near 10 µs the default meas output can round driver and output
+        # crossings (~15 ps apart) onto the same printed timestamp.
+        self.assertIn("set measureprec=12", deck)
 
     def test_report_includes_extrema_and_all_failure_kinds(self):
         run = mock.Mock()
