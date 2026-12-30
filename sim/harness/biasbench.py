@@ -484,7 +484,7 @@ def jobs(plan: dict, work: Path, ohms: dict[str, float], rg: dict[str, float],
     seeds = {f"on-{s}": unit("on", s, s, step, core["stop_s"]) for s in core["seeds"]}
     extra = {
         "off": unit("off", first, first, step, core["stop_s"]),
-        "off-half": unit("off", first, first, step / 2, core["stop_s"]),
+        "off-half": unit("off", first, first, step / 2, core["halved_step_stop_s"]),
         "half": unit("half", first, first, step / 2, core["halved_step_stop_s"]),
         "replay": unit("on", core["replay_seed"], core["replay_seed"], step, core["stop_s"]),
     }
@@ -905,7 +905,7 @@ def analyse_core(plan: dict, work: Path, extra: dict[str, str]) -> dict:
     n = core["periods_per_seed"]
     seeds = {str(s): core_periods(plan, work, "seeds", f"on-{s}", n) for s in core["seeds"]}
     out = {"seeds": seeds}
-    for key, unit, periods in (("noise_off", "off", n), ("noise_off_half_step", "off-half", n),
+    for key, unit, periods in (("noise_off", "off", n), ("noise_off_half_step", "off-half", core["halved_step_periods"]),
                                ("half_step", "half", core["halved_step_periods"]),
                                ("replay", "replay", n)):
         # the noise-off floor is required; the other three are reported if they ran
