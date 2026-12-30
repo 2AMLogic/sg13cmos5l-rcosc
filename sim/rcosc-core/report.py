@@ -55,7 +55,10 @@ class Run:
                 f"{'ok' if clock else '; '.join(faults)} | {'pass' if good else 'FAIL'} |")
         return rows, ok
 
-    def write(self, name: str, title: str, ok: bool, body: list[str], keys=None) -> None:
+    def write(self, name: str, title: str, graded: tuple[list[str] | None, bool],
+              body: list[str]) -> None:
+        """``graded`` is a ``convergence`` result; rows are None for a record with no solver table."""
+        rows, ok = graded
         d = self.data
         raw = d.get("regrade_of", d["run_id"])
         head = [
@@ -78,8 +81,7 @@ class Run:
         notes = self.dir.parent / raw / "NOTES.md"
         if notes.exists():
             head += ["## Run provenance", "", notes.read_text().rstrip(), ""]
-        if keys is not None:
-            rows, _ = self.convergence(keys)
+        if rows is not None:
             # runs from before the key existed used the divide-by-two netlist
             edges, cores = (("two driver edges", "two core periods") if d.get("divide", 2) == 2
                             else ("one driver edge", "one core period"))
@@ -125,7 +127,7 @@ def share(run: Run) -> None:
             f"{r['t_ramp_s'] * 1e9:.3f} | {r['t_delay_s'] * 1e9:.3f} | **{r['delay_share'] * 100:.2f} %** | "
             f"{x['delay_share'] * 100:.2f} % | {r['t_prop_h_s'] * 1e9:.2f} / {r['t_prop_l_s'] * 1e9:.2f} | "
             f"{r['cap_min_v']:.3f} to {r['cap_max_v']:.3f} | {r['v_l']:.3f} / {r['v_h']:.3f} |")
-    run.write("share", "Comparator share of the period", run.convergence(keys)[1], body, keys)
+    run.write("share", "Comparator share of the period", run.convergence(keys), body)
 
 
 def split(run: Run, m: str, t: float, solver: str) -> dict:
@@ -181,7 +183,7 @@ def supply(run: Run) -> None:
             r = run.get(m, t, v)
             body.append(f"| {m} {t:g} C | {v:.2f} | {r['v_nb']:.4f} | {r['v_sg_pb']:.4f} | "
                         f"{r['i_vdd_a'] * 1e6:.1f} | {r['delay_share'] * 100:.2f} % |")
-    run.write("supply", "Supply sensitivity, split", run.convergence(keys)[1], body, keys)
+    run.write("supply", "Supply sensitivity, split", run.convergence(keys), body)
 
 
 def startup_us(r: dict) -> str:
@@ -214,19 +216,19 @@ def typical(run: Run) -> None:
              f"| Duty cycle, 20 fF | 48 to 52 % | {r['duty_min'] * 100:.2f} to {r['duty_max'] * 100:.2f} % |",
              f"| Active current | <= 120 uA | {r['i_vdd_a'] * 1e6:.1f} uA |",
              f"| Output frequency | 16.0 MHz (after trim) | {r['f_out_hz'] / 1e6:.3f} MHz (untrimmed, no trim bank yet) |"]
-    run.write("typical", "Typical operating point", run.convergence(keys)[1], body, keys)
+    run.write("typical", "Typical operating point", run.convergence(keys), body)
 
 
 def cold_start(run: Run) -> None:
     keys = [(m, -40.0, 1.08, False) for m in MOS]
     body = ["## Start from EN rising at -40 C, 1.08 V, five MOS corners", "", PASSIVES, "", STIMULUS, ""]
     body += TABLE + [startup_row(run.get(m, -40.0, 1.08), f"{m} -40 C 1.08 V") for m in MOS]
-    ok = run.convergence(keys)[1]
+    graded = run.convergence(keys)
     running = all(run.get(m, -40.0, 1.08, s)["clock_ok"] for m in MOS for s in campaign.SOLVERS)
     body += ["", ("Each corner's output toggles through to the stop time." if running else
                   "**At least one corner's output does not run through to the stop time**; see the "
                   "output clock column.") + " This covers `res_typ` only."]
-    run.write("cold-start", "Cold, low-supply startup", ok, body, keys)
+    run.write("cold-start", "Cold, low-supply startup", graded, body)
 
 
 def resistors(run: Run) -> None:
@@ -246,7 +248,7 @@ def resistors(run: Run) -> None:
     body += ["**Choice: rppd.** Its temperature drift is roughly a tenth of rhigh's, which one trim at "
              "25 C cannot remove, and its corner spread, which the trim must cover, is smaller.",
              "", "This is a model comparison with no solver settings to converge (DC operating points)."]
-    run.write("resistor", "Timing resistor: rppd against rhigh", True, body)
+    run.write("resistor", "Timing resistor: rppd against rhigh", (None, True), body)
 
 
 if __name__ == "__main__":
