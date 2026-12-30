@@ -2,8 +2,10 @@
 
 import contextlib
 import dataclasses
+import hashlib
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -52,6 +54,62 @@ class ReuseTests(unittest.TestCase):
             archived = fleet.identity(work, job)
             with mock.patch.object(trim_campaign, "archived_identity", return_value=archived):
                 self.assertIsNotNone(trim_campaign.output_of(work, "s", job))
+
+
+class CollectionTests(unittest.TestCase):
+    jobs = [bank.Job("a", (0,)), bank.Job("b", (0, 1))]
+    complete = LOG + "CODE 1\ntlast = 1.7e-6\nEND 1\n"
+
+    @contextlib.contextmanager
+    def submissions(self, *rounds):
+        """Stage a run and have KLT return the specified logs for each request."""
+        responses = iter(rounds)
+
+        def run(command, **kwargs):
+            decks = json.loads(Path(command[2]).read_text())["decks"]
+            output = Path(command[command.index("-o") + 1])
+            logs = next(responses)
+            self.assertCountEqual([deck["id"] for deck in decks], logs)
+            for name, log in logs.items():
+                if log is not None:
+                    (output / name).mkdir(parents=True)
+                    (output / name / "stdout.bin").write_text(log)
+            return subprocess.CompletedProcess(command, 0, stdout='{"status":"pass"}', stderr="")
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(fleet.subprocess, "run", run):
+            work = Path(tmp)
+            (work / "dut.spice").write_text("* netlist\n")
+            (work / bank.core.INPUTS).write_text(json.dumps({"sha256": {"dut.spice": "x"}}))
+            yield work
+            self.assertEqual(list(responses), [])
+
+    def test_successful_submission_leaves_parsing_to_the_collector(self):
+        with self.submissions({"a": LOG}) as work, mock.patch.object(bank, "parse") as parse:
+            self.assertIsNone(fleet.submit(work, "s", [self.jobs[0]]))
+            parse.assert_not_called()
+
+    def test_incomplete_and_absent_logs_retry_only_the_unfinished_deck(self):
+        with self.submissions({"a": LOG, "b": self.complete}) as work:
+            fresh = trim_campaign.collect(work, "s", self.jobs)
+        for job, log in zip(self.jobs, (LOG, self.complete)):
+            point = fresh[job.id]
+            deck_hash = hashlib.sha256(bank.compose(job).encode()).hexdigest()
+            grades = {code: bank.grade(edges, job) for code, edges in bank.parse(log).items()}
+            self.assertEqual(point["log"], f"s/{job.id}/stdout.bin")
+            self.assertEqual(point["deck_sha256"], deck_hash)
+            self.assertEqual(point["stdout_sha256"], hashlib.sha256(log.encode()).hexdigest())
+            self.assertEqual(point["codes"], grades)
+
+        for first_log in (LOG + "CODE 1\n", None):
+            with self.subTest(first_log=first_log), self.submissions(
+                    {"a": LOG, "b": first_log}, {"b": self.complete}) as work:
+                points = trim_campaign.collect(work, "s", self.jobs)
+                self.assertEqual(points, {**fresh, "b": {**fresh["b"], "log": "s-r1/b/stdout.bin"}})
+
+    def test_persistently_absent_log_fails_after_three_submissions(self):
+        with self.submissions({"a": LOG, "b": None}, {"b": None}, {"b": None}) as work:
+            with self.assertRaisesRegex(SystemExit, r"no complete output.*\['b'\]"):
+                trim_campaign.collect(work, "s", self.jobs)
 
 
 class RecordTests(unittest.TestCase):
