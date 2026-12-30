@@ -77,12 +77,19 @@ cd sim && python3 -m harness.biasbench --work /path/to/scratch   # local units +
   ramp whose jitter is derived from `.noise` alone.
 - **Not modelled**: induced gate noise, gate and junction noise, and whatever
   `.noise` shows beyond `sid + sfl/f` (large in relative terms when a device
-  is off, at high frequency; those points are below the solver floor).
+  is off, at high frequency; the source is outside the tolerance there).
+- **Resolution**: a 1000× copy of the nominal current shows what the solver
+  resolves, band by band; there is no assumed floor.
+- **Table range**: the core run saves the extremes of Vgs, Vds and Vsb over
+  all devices and fails if they leave the tables, which `table3d` would clamp.
 
 `bias_plan.json` holds every number; commit it before a run.
 
 ## Records
 
+- [20261230-020500-superseding-dbe951f](records/20261230-020500-superseding-dbe951f.md):
+  the 47 ps estimate and the `below_floor` grades of the record below are
+  superseded; there is no replacement result yet.
 - [20261230-004951-dbe951f](records/20261230-004951-dbe951f.md)
   (bias-following sources): fixed points and the known-answer ramp pass, their
   controls fail; nominal core period jitter 47 ps RMS (95 % 44 to 50 ps, 512
