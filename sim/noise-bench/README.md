@@ -42,6 +42,9 @@ of a spec-sized window, are listed in each record.
 
 ## Reading the ring number
 
+This section is about the stationary ring bench; the bias-following sources
+below replace it for the oscillator.
+
 The sources hold one bias, the switching midpoint. That is **not** an upper
 bound: a device's noise amplitude at other points of the cycle is up to about
 18 dB above the injected one, and far below it when the device is off (table in
@@ -49,8 +52,71 @@ each record). The ring's picosecond figure shows that the bench resolves
 injected noise above the solver floor. It is not a jitter estimate. Before the
 oscillator is measured, the bias dependence has to be modelled or bounded.
 
+## Bias-following sources (`harness/biasbench.py`)
+
+The bench above holds each source at one bias. This one follows the operating
+point. The core measurement remains open in #20.
+
+```sh
+python3 sim/setup_env.py
+cd sim && python3 -m harness.biasbench --work /path/to/scratch   # local units + batch fleet
+```
+
+- **Source**: per MOSFET, `sqrt(sid(v)) * white + sqrt(sfl(v)) * flicker`
+  between drain and source (`harness/biasnoise.py`). `sid` and `sfl` are the
+  PSP model's operating-point white and 1/f drain noise, tabulated over
+  (Vgs, Vds, Vsb) and read in the transient by `table3d`. The two parts are
+  modulated separately, so the spectral shape changes with bias. 1/f
+  modulation is quasi-static. Resistors get stationary 4kT/R noise.
+- **Sequences**: white from `trrandom`, 1/f from seeded sample files through
+  `filesource` (8 columns per file: ngspice 47 crashed on 61). `setseed` does
+  not reproduce `trnoise`, so it is not used.
+- **Checks**: fixed bias points against `.noise`, mis-scaled and
+  held-at-0.6 V controls, the 0.6 V inverter check of the old bench, and a
+  ramp whose jitter is derived from `.noise` alone.
+- **Gate resistance**: `sid` excludes it, so each gate also gets a white
+  4kT·Rg series voltage, Rg per geometry from `.noise`. At a fixed bias its
+  drain current is what a device behind that source draws beyond a quiet twin.
+  The known-answer ramp has no device, so its reference excludes this part.
+  That subtraction is of powers, which assumes the two parts are uncorrelated.
+  The table lookup reads Vgs at the outer gate node, without the injected noise.
+  A missing or non-positive contribution stops the run.
+- **Why PMOS Rg is smaller**. The pinned cards (`rfmode=0`) use the contact
+  term `rint/(W_f L_f)` with `rint` equal to 1.3025e-11 Ω·m² for NMOS and
+  1e-12 Ω·m² for PMOS. For the single-finger validation devices, the finger
+  width equals the drawn width. NMOS also uses the drawn length. For PMOS,
+  PSP adds `lvaro × (1 + lvarl × 1 µm/L)` to the drawn length. At L = 0.13 µm,
+  this gives 0.20131 µm, reducing Rg by a factor of 0.64577. The resulting
+  100.19 Ω (NMOS, 1 µm wide) and 2.48 Ω (PMOS, 2 µm wide) agree with the
+  `.noise` extraction at `mos_tt`, 27 °C.
+  [Model cards](https://github.com/IHP-GmbH/IHP-Open-PDK/blob/f7bca32694fe3d58be0cc7d9df4b9f5db7161a14/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_parm.lib#L344-L350)
+  · [Finger geometry](https://github.com/IHP-GmbH/IHP-Open-PDK/blob/f7bca32694fe3d58be0cc7d9df4b9f5db7161a14/ihp-sg13g2/libs.tech/verilog-a/psp103/PSP103_scaling.include#L27-L48)
+  · [Gate resistance](https://github.com/IHP-GmbH/IHP-Open-PDK/blob/f7bca32694fe3d58be0cc7d9df4b9f5db7161a14/ihp-sg13g2/libs.tech/verilog-a/psp103/PSP103_scaling.include#L601-L605)
+- **Not modelled**: induced gate noise as a separate gate-drain correlated
+  source, and gate and junction noise.
+- **Resolution**: a 1000× copy of the nominal current shows what the solver
+  resolves, band by band; there is no assumed floor.
+- **Table range**: the core run saves the extremes of Vgs, Vds and Vsb over
+  all devices and fails if they leave the tables, which `table3d` would clamp.
+
+`bias_plan.json` holds every number; commit it before a run.
+
+If the session ends while the `--checks-only` job is still on the fleet, rerun
+the same command with `--attach JOB_ID` to collect it. The collected report is
+accepted only if the job ID and the deck, input, model and output hashes match.
+The same check applies when reusing results in an existing scratch directory.
+
 ## Records
 
+- [20261230-053827-0a0777b](records/20261230-053827-0a0777b.md) covers the
+  gate-resistance extraction for all 23 geometries.
+- [20261230-020500-superseding-dbe951f](records/20261230-020500-superseding-dbe951f.md):
+  the 47 ps estimate and the `below_floor` grades of the record below are
+  superseded; there is no replacement result yet.
+- [20261230-004951-dbe951f](records/20261230-004951-dbe951f.md)
+  (bias-following sources): fixed points and the known-answer ramp pass, their
+  controls fail; nominal core period jitter 47 ps RMS (95 % 44 to 50 ps, 512
+  periods, exploratory). The half-step and replay core runs were not run.
 - [20261228-212934-09daacd](records/20261228-212934-09daacd.md): density check
   passes, both controls fail; the spec-sized window does not fit one batch job
   (1.07 × the ceiling for this 6-device ring).

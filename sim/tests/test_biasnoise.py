@@ -1,0 +1,418 @@
+"""Bias-following noise sources and their analysis, without a PDK or simulator."""
+
+import array
+import hashlib
+import json
+import math
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+from pathlib import Path
+
+SIM = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SIM))
+
+from harness import biasbench, biasnoise as bn, noise  # noqa: E402
+
+NETLIST = (SIM.parent / "design" / "rcosc.spice").read_text()
+
+
+class Netlist(unittest.TestCase):
+    def test_every_mosfet_and_resistor_gets_its_own_source(self):
+        mos, res, caps = bn.parse(NETLIST)
+        elements = [ln for ln in NETLIST.splitlines() if ln[:1] in ("X", "C")]
+        self.assertEqual(len(mos) + len(res) + len(caps), len(elements))
+        rg = {m.cls: 10.0 for m in mos}
+        noisy = bn.noisy_netlist(NETLIST, {r.name: 1e4 for r in res}, rg, 27.0, 2e-11, 1.0, "f")
+        self.assertEqual(sum(ln.startswith("Bim") for ln in noisy.splitlines()), len(mos))
+        self.assertEqual(sum(ln.startswith("Brr") for ln in noisy.splitlines()), len(res))
+        self.assertEqual(noisy.count("trrandom"), 2 * len(mos) + len(res))
+        # every device's gate sits behind its own series source
+        gates = {ln.split()[0]: ln.split()[2] for ln in noisy.splitlines() if ln[:1] == "X"}
+        for i, m in enumerate(mos):
+            self.assertEqual(gates[m.name], f"gnm{i}")
+            self.assertIn(f"\nBgm{i} gnm{i} {m.g} v=", noisy)
+        self.assertTrue(noisy.rstrip().endswith(".ends"))
+
+    def test_an_element_with_no_noise_decision_is_refused(self):
+        with self.assertRaises(ValueError):
+            bn.parse("R1 a b 10k\n")
+
+    def test_bias_follows_the_terminals_and_the_control_holds_it(self):
+        n = bn.Mos("m", "d", "g", "s", "b", "sg13_lv_nmos", "w=1u l=1u")
+        p = bn.Mos("m", "d", "g", "s", "b", "sg13_lv_pmos", "w=1u l=1u")
+        self.assertIn("v(g)-min(v(d),v(s))", bn.bias_nodes(n, "0")[0])
+        self.assertIn("max(v(d),v(s))-v(g)", bn.bias_nodes(p, "0")[0])
+        frozen = bn.mos_source(n, "0", 1e-11, frozen=(0.6, 0.6, 0.0))
+        self.assertEqual(frozen[:3], ["Vx0 x0 0 0.6", "Vy0 y0 0 0.6", "Vz0 z0 0 0.0"])
+        self.assertFalse(any("v(g)" in ln for ln in frozen))
+
+    def test_white_only_source_has_no_flicker_term(self):
+        m = bn.Mos("m", "d", "g", "0", "0", "sg13_lv_nmos", "w=1u l=1u")
+        lines = bn.mos_source(m, "0", 1e-11, flicker=None)
+        self.assertFalse(any("tabf" in ln or "nf0" in ln for ln in lines))
+
+
+class Sources(unittest.TestCase):
+    def test_flicker_is_grouped_and_reproducible_from_the_seed(self):
+        a = bn.flicker_texts("f", 10, 1e-8, 1e-10, 5)
+        self.assertEqual(list(a), ["f-0.txt", "f-1.txt"])
+        self.assertEqual(len(a["f-0.txt"].splitlines()[0].split()), 1 + bn.FLICKER_GROUP)
+        self.assertEqual(len(a["f-1.txt"].splitlines()[0].split()), 3)
+        self.assertEqual(a, bn.flicker_texts("f", 10, 1e-8, 1e-10, 5))
+        self.assertNotEqual(a, bn.flicker_texts("f", 10, 1e-8, 1e-10, 6))
+
+    def test_flicker_table_cancels_the_interpolation_droop(self):
+        dt = 1e-10
+        freqs, asd = bn.flicker_table(dt, 1024)
+        for f in (1e8, 2e9):
+            droop = (math.sin(math.pi * f * dt) / (math.pi * f * dt)) ** 2
+            self.assertAlmostEqual(noise.loglog_interp(freqs, asd, f) * droop * math.sqrt(f),
+                                   1.0, places=3)
+
+    def test_table_layout_is_x_fastest_then_y_then_z(self):
+        text = bn.table_text("t", [0, 1], [0, 1], [0, 1],
+                             lambda x, y, z: 100 * x + 10 * y + z).splitlines()
+        self.assertEqual(text[1:4], ["2", "2", "2"])
+        body = [float(v) for ln in text[7:] for v in ln.split()]
+        self.assertEqual(body, [0, 100, 10, 110, 1, 101, 11, 111])
+
+
+class GateResistance(unittest.TestCase):
+    def test_refers_the_part_to_the_gate(self):
+        kt4 = 4 * bn.BOLTZMANN * 300.15
+        gain, rg = 1e-3, 100.0
+        part = gain * math.sqrt(kt4 * rg)
+        got = biasbench.gate_resistance("nmos", [1e8, 2 * gain, 2.0, part], 27.0)
+        self.assertAlmostEqual(got, rg)
+
+    def test_missing_or_non_positive_contribution_fails(self):
+        for row in ([], [1e8, 1e-9, 1e-6], [1e8, 1e-9, 1e-6, 0.0],
+                    [1e8, 1e-9, 1e-6, -1e-12], [1e8, 0.0, 1e-6, 1e-12],
+                    [1e8, 1e-9, 1e-6, math.nan]):
+            with self.subTest(row=row), self.assertRaises(biasbench.BenchError):
+                biasbench.gate_resistance("nmos", row, 27.0)
+
+
+class Records(unittest.TestCase):
+    def test_archived_markdown_reproduces_from_its_numbers(self):
+        record = biasbench.BENCH / "records" / "20261230-004951-dbe951f.json"
+        self.assertEqual(biasbench.markdown(json.loads(record.read_text())),
+                         record.with_suffix(".md").read_text())
+
+
+class Analysis(unittest.TestCase):
+    def test_seed_interval_pools_variances(self):
+        out = noise.seed_interval([3.0, 4.0], 0.95)
+        self.assertAlmostEqual(out["rms"], math.sqrt(12.5))
+        self.assertEqual(out["interval"][0], 0.0)
+        self.assertGreater(out["interval"][1], out["rms"])
+        with self.assertRaises(ValueError):
+            noise.seed_interval([1.0], 0.95)
+
+    def test_one_crossing_per_cycle_or_nothing(self):
+        time = [i * 0.1 for i in range(40)]
+        ramp = [(t % 1.0) for t in time]
+        offsets = biasbench.crossing_offsets(time, ramp, 0.55, 0.0, 1.0, 3)
+        for value in offsets:
+            self.assertAlmostEqual(value, 0.55)
+        with self.assertRaises(biasbench.BenchError):
+            biasbench.crossing_offsets(time, ramp, 2.0, 0.0, 1.0, 3)
+
+    def test_a_refused_submission_is_not_reused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.json"
+            self.assertIsNone(biasbench.passed_report(path))
+            for text in ("", '{"status": "error"}'):
+                path.write_text(text)
+                self.assertIsNone(biasbench.passed_report(path))
+            path.write_text('{"status": "pass"}')
+            self.assertEqual(biasbench.passed_report(path), {"status": "pass"})
+
+    def test_binary_rawfile_is_read_by_column(self):
+        head = (b"Title: t\nNo. Variables: 2\nNo. Points: 3\nVariables:\n"
+                b"\t0\ttime\ttime\n\t1\tv(out)\tvoltage\nBinary:\n")
+        data = array.array("d", [0, 10, 1, 11, 2, 12]).tobytes()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "out.raw"
+            path.write_bytes(head + data)
+            raw = biasbench.read_raw(path)
+        self.assertEqual(list(raw["time"]), [0, 1, 2])
+        self.assertEqual(list(raw["v(out)"]), [10, 11, 12])
+
+
+def archived():
+    record = biasbench.BENCH / "records" / "20261230-004951-dbe951f.json"
+    return json.loads(record.read_text())
+
+
+class ExitDecision(unittest.TestCase):
+    """A required control that passes must fail the command."""
+
+    def good(self):
+        record = archived()
+        d = record["plan"]["density"]
+        for key, v in record["density"].items():
+            matching = d["bias_points_v"][key.split(":")[1]] == d["stationary_bias_v"]
+            for name, entry in v.items():
+                entry["grade"] = "fail"
+                if name == "nominal" or (name == "stationary" and matching):
+                    entry["grade"] = "pass"
+        return record
+
+    def test_all_as_required(self):
+        self.assertEqual(biasbench.exit_code(self.good()), 0)
+
+    def test_every_required_control(self):
+        for point, name in (("nmos:weak", "x0.8"), ("pmos:off", "x1.25"),
+                            ("nmos:saturation", "stationary")):
+            record = self.good()
+            record["density"][point][name]["grade"] = "pass"
+            self.assertEqual(biasbench.exit_code(record), 1, (point, name))
+        for control in ("0.8", "1.25"):
+            record = self.good()
+            record["inverter"]["controls"][control] = "pass"
+            self.assertEqual(biasbench.exit_code(record), 1, control)
+
+    def test_nominal_must_pass(self):
+        for grade in ("fail", "unresolved", "below_floor"):
+            record = self.good()
+            record["density"]["nmos:off"]["nominal"]["grade"] = grade
+            self.assertEqual(biasbench.exit_code(record), 1, grade)
+
+
+class Reuse(unittest.TestCase):
+    PLAN = {"batch": {"deck_timeout_s": 1, "job_timeout_s": 1, "max_workers": 1}}
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.work = Path(tmp.name)
+        (self.work / "models").mkdir()
+        (self.work / "models" / "r.lib").write_text("1k")
+        for name in biasbench.OSDI:
+            (self.work / f"{name}.osdi").write_text("o")
+
+    def fake_klt(self, work, content, forged=None, job_id="klt-sim-a"):
+        """``klt sim`` reporting the hashes of what is in ``work``; ``forged``
+        overrides entries of the unit's report."""
+        def digest(path):
+            return hashlib.sha256(path.read_bytes()).hexdigest()
+
+        def run(cmd, **kwargs):
+            out = work / "j" / "u"
+            out.mkdir(parents=True)
+            (out / "out.raw").write_bytes(content)
+            unit = {"id": "u", "deck_sha256": digest(work / "u.spice"),
+                    "input_sha256": {f"{n}.osdi": digest(work / f"{n}.osdi")
+                                     for n in biasbench.OSDI},
+                    "include_sha256": {"models/r.lib": digest(work / "models" / "r.lib")},
+                    "output_sha256": {"out.raw": hashlib.sha256(content).hexdigest()}}
+            unit.update(forged or {})
+            report = {"status": "pass", "units": [unit],
+                      "environment": {"remote": {"job_id": job_id}}}
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(report), "")
+        return mock.patch.object(biasbench.subprocess, "run", side_effect=run)
+
+    def test_a_changed_binary_or_library_is_submitted_again(self):
+        work, units = self.work, {"u": (".lib models/r.lib typ", [])}
+        for i, path in enumerate([None, work / "psp103.osdi", work / "models" / "r.lib"]):
+            if path:
+                path.write_text("changed")
+            with self.fake_klt(work, b"%d" % i) as run:
+                biasbench.submit(self.PLAN, work, "j", units)
+                biasbench.submit(self.PLAN, work, "j", units)
+            self.assertEqual(run.call_count, 1, path)
+
+    def test_attach_collects_the_named_job_and_still_checks_its_hashes(self):
+        units = {"u": (".lib models/r.lib typ", [])}
+        with self.fake_klt(self.work, b"A", {"deck_sha256": "0"}) as run:
+            with self.assertRaisesRegex(biasbench.BenchError, "does not match"):
+                biasbench.submit(self.PLAN, self.work, "j", units, "klt-sim-a")
+        self.assertEqual(run.call_args.args[0], [
+            "klt", "sim", str(self.work / "j-request.json"), "--backend", "batch",
+            "-o", str(self.work / "j"), "--format", "json", "--attach", "klt-sim-a"])
+
+    def test_attach_reuses_only_the_requested_job(self):
+        work, units = self.work, {"u": (".lib models/r.lib typ", [])}
+        with self.fake_klt(work, b"A") as run:
+            biasbench.submit(self.PLAN, work, "j", units)
+            biasbench.submit(self.PLAN, work, "j", units, attach="klt-sim-a")
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_args.args[0], [
+            "klt", "sim", str(work / "j-request.json"), "--backend", "batch",
+            "-o", str(work / "j"), "--format", "json", "--wait-for-capacity", "600"])
+        with self.fake_klt(work, b"B", job_id="klt-sim-b") as run:
+            report = biasbench.submit(self.PLAN, work, "j", units, attach="klt-sim-b")
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(biasbench.job_id(report), "klt-sim-b")
+        self.assertEqual((work / "j" / "u" / "out.raw").read_bytes(), b"B")
+
+    def test_attach_requires_the_job_id_on_the_collected_report(self):
+        units = {"u": (".lib models/r.lib typ", [])}
+        for job_id in ("klt-sim-a", None):
+            with self.subTest(job_id=job_id), self.fake_klt(self.work, b"A", job_id=job_id):
+                with self.assertRaisesRegex(biasbench.BenchError, "expected job klt-sim-b"):
+                    biasbench.submit(self.PLAN, self.work, "j", units, attach="klt-sim-b")
+            self.assertFalse((self.work / "j-result.json").exists())
+
+    def test_a_report_of_other_files_is_refused(self):
+        units = {"u": (".lib models/r.lib typ", [])}
+        for forged in ({"deck_sha256": "0"}, {"input_sha256": {}}, {"include_sha256": {}},
+                       {"include_sha256": {"models/r.lib": "0"}}):
+            with self.fake_klt(self.work, b"A", forged):
+                with self.assertRaisesRegex(biasbench.BenchError, "does not match"):
+                    biasbench.submit(self.PLAN, self.work, "j", units)
+
+    def test_a_nested_library_missing_from_the_report_is_refused(self):
+        models = self.work / "models"
+        (models / "r.lib").write_text(".LIB typ\n .include nested.lib\n.ENDL\n")
+        (models / "nested.lib").write_text("1k")
+        units = {"u": (".lib models/r.lib typ", [])}
+        self.assertEqual(biasbench.model_files(self.work, units["u"][0]),
+                         {"models/r.lib", "models/nested.lib"})
+        # the stand-in report carries the top library only
+        with self.fake_klt(self.work, b"A"):
+            with self.assertRaisesRegex(biasbench.BenchError, "nested.lib"):
+                biasbench.submit(self.PLAN, self.work, "j", units)
+
+    def test_archived_report_lists_every_library_the_walk_requires(self):
+        bundle = biasbench.BENCH / "corners" / "20261230-004951-dbe951f"
+        report = json.loads((bundle / "seeds-report.json").read_text())
+        listed = {n for n in report["units"][0]["include_sha256"] if n.startswith("models/")}
+        try:
+            models = biasbench.find_pdk(SIM).path / "libs.tech" / "ngspice" / "models"
+        except Exception as exc:  # no PDK on this machine
+            self.skipTest(str(exc))
+        (self.work / "pdk").mkdir()
+        (self.work / "pdk" / "models").symlink_to(models)
+        deck = (bundle / "on-7201.spice").read_text()
+        self.assertEqual(biasbench.model_files(self.work / "pdk", deck), listed)
+
+    def test_a_cache_hit_restores_the_deck_and_request(self):
+        work, units = self.work, {"u": ("deck A", [])}
+        with self.fake_klt(work, b"A"):
+            biasbench.submit(self.PLAN, work, "j", units)
+        request = (work / "j-request.json").read_text()
+        (work / "u.spice").write_text("edited")
+        (work / "j-request.json").unlink()
+        with self.fake_klt(work, b"B") as run:
+            biasbench.submit(self.PLAN, work, "j", units)
+        self.assertEqual(run.call_count, 0)
+        self.assertEqual((work / "u.spice").read_text(), "deck A")
+        self.assertEqual((work / "j-request.json").read_text(), request)
+
+    def test_an_incomplete_bundle_is_not_copied(self):
+        (self.work / "here").write_text("x")
+        keep = self.work / "keep"
+        keep.mkdir()
+        with self.assertRaisesRegex(biasbench.BenchError, "gone"):
+            biasbench.copy_evidence({"here": self.work / "here",
+                                     "gone": self.work / "gone"}, keep)
+        self.assertEqual(list(keep.iterdir()), [])
+
+    def test_leftover_units_are_neither_analysed_nor_kept(self):
+        work, plan = self.work, archived()["plan"]
+        for leftover in ("replay", "half", "off-half"):
+            (work / "extra" / leftover).mkdir(parents=True)
+            (work / "extra" / leftover / "out.raw").write_text("old")
+            (work / f"{leftover}.spice").write_text("old")
+        read = []
+
+        def fake(plan, work, job, unit, periods):
+            read.append((job, unit))
+            return {"rms_period_jitter_s": 1.0, "rms_cycle_to_cycle_s": 1.0}
+
+        with mock.patch.object(biasbench, "core_periods", side_effect=fake):
+            out = biasbench.analyse_core(plan, work, {"off": "floor"})
+        self.assertEqual([r for r in read if r[0] != "seeds"], [("floor", "off")])
+        self.assertNotIn("replay", out)
+        kept = biasbench.evidence_files(plan, work, {"seeds": {}}, {"off": "floor"})
+        self.assertFalse({"replay.spice", "half.spice", "off-half.spice",
+                          "extra-report.json"} & set(kept))
+        self.assertEqual(kept["off.spice"], work / "floor" / "off" / "off.spice")
+
+    def test_an_interrupted_resubmission_does_not_return_the_old_result(self):
+        work = self.work
+        a, b = {"u": ("deck A", [])}, {"u": ("deck B", [])}
+        with self.fake_klt(work, b"A"):
+            biasbench.submit(self.PLAN, work, "j", a)
+        with mock.patch.object(biasbench.subprocess, "run", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                biasbench.submit(self.PLAN, work, "j", b)
+        with self.fake_klt(work, b"B") as run:
+            biasbench.submit(self.PLAN, work, "j", b)
+            biasbench.submit(self.PLAN, work, "j", b)
+        self.assertEqual(run.call_count, 1)
+
+    def test_local_unit_follows_its_inputs_and_raw_file(self):
+        work = self.work
+        (work / "dut").write_text("400 fF")
+        calls = []
+
+        def fake(where, name, text):
+            calls.append(text)
+            (where / "out.raw").write_text((where / "dut").read_text())
+            (where / f"{name}.log").write_text("log")
+
+        with mock.patch.object(biasbench, "local", side_effect=fake):
+            run = lambda: biasbench.local_unit(work, "extra", "off", "wrapper", ["dut"])
+            run()
+            (work / "extra" / "off" / "off.spice").write_text("edited")
+            run()
+            self.assertEqual(len(calls), 1)
+            self.assertEqual((work / "extra" / "off" / "off.spice").read_text(), "wrapper")
+            (work / "dut").write_text("410 fF")
+            run()
+            self.assertEqual(len(calls), 2)
+            (work / "extra" / "off" / "out.raw").write_text("other")
+            run()
+            self.assertEqual(len(calls), 3)
+            (work / "models" / "r.lib").write_text("3k")
+            run()
+            self.assertEqual(len(calls), 4)
+
+    def test_tables_are_remade_when_an_input_changes(self):
+        plan = archived()["plan"]
+        plan["table"] = {"vgs": [0, 0.1, 0.1], "vds": [0, 0.1, 0.1], "vsb": [0, 0.1, 0.1]}
+        classes = biasbench.classes_of(plan, "")
+        calls = []
+
+        def fake(work, name, text):
+            calls.append(text)
+            for cls in classes:
+                for iz in range(len(bn.axis(plan["table"]["vsb"]))):
+                    (work / f"{cls}.{iz}.dc").write_text("0 1 1\n" * 4)
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(biasbench, "local", side_effect=fake):
+            work = Path(tmp)
+            (work / "models").mkdir()
+            biasbench.make_tables(plan, work, classes)
+            biasbench.make_tables(plan, work, classes)
+            self.assertEqual(len(calls), 1)
+            plan["point"]["temp_c"] = 85.0
+            biasbench.make_tables(plan, work, classes)
+            self.assertEqual(len(calls), 2)
+            (work / "models" / "m.lib").write_text("changed")
+            biasbench.make_tables(plan, work, classes)
+            self.assertEqual(len(calls), 3)
+
+
+class Excursion(unittest.TestCase):
+    def test_a_bias_off_the_table_fails_the_run(self):
+        plan = json.loads((biasbench.BENCH / "bias_plan.json").read_text())
+        raw = {"time": [0.0, plan["core"]["settle_s"]]}
+        for axis in "xyz":
+            raw[f"v(xdut.{axis}min)"] = [-9.0, 0.0]
+            raw[f"v(xdut.{axis}max)"] = [9.0, 0.5]
+        self.assertEqual(biasbench.bias_range(plan, raw, "u")["vds"], [0.0, 0.5])
+        raw["v(xdut.ymax)"] = [0.5, plan["table"]["vds"][1] + 0.01]
+        with self.assertRaisesRegex(biasbench.BenchError, "vds"):
+            biasbench.bias_range(plan, raw, "u")
+
+
+if __name__ == "__main__":
+    unittest.main()
