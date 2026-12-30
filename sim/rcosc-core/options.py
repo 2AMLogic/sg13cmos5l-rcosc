@@ -59,10 +59,6 @@ def netlist(work: Path, name: str, sizing: dict) -> str:
     return out
 
 
-def compose(p: deck.Point, dut: str) -> str:
-    return deck.compose(p).replace(".include dut.spice", f".include {dut}")
-
-
 def area_um2(text: str) -> dict:
     """Drawn gate area of the MOSFETs and body area of the resistors. Not a
     layout area: no contacts, spacing, wells or routing; capacitors excluded."""
@@ -81,7 +77,7 @@ def run_stage(work: Path, stage: str, jobs: dict[str, tuple[deck.Point, str]],
     """jobs: unit id -> (point, netlist file). Returns unit id -> metrics.
     ``divide``: netlist file -> core periods per output period, default 2."""
     duts = tuple(sorted({d for _, d in jobs.values()}))
-    decks = {u: compose(p, d) for u, (p, d) in jobs.items()}
+    decks = {u: deck.compose(p, dut=d) for u, (p, d) in jobs.items()}
     # a resumed run keeps a job only if its report hashes match today's files
     if campaign.reuse_problems(work, stage, decks, duts):
         campaign.submit(work, stage, decks, duts)
