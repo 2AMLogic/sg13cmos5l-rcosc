@@ -1,0 +1,622 @@
+{
+ "backend": "batch",
+ "models": {
+  "pdk": "ihp-sg13cmos5l"
+ },
+ "decks": [
+  {
+   "id": "d-nmos-off-lf",
+   "deck": "d-nmos-off-lf.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "flicker-d-lf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-nmos-off-hf",
+   "deck": "d-nmos-off-hf.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "flicker-d-hf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-nmos-off_full_vds-lf",
+   "deck": "d-nmos-off_full_vds-lf.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "flicker-d-lf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-nmos-off_full_vds-hf",
+   "deck": "d-nmos-off_full_vds-hf.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "flicker-d-hf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-nmos-weak-lf",
+   "deck": "d-nmos-weak-lf.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "flicker-d-lf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-nmos-weak-hf",
+   "deck": "d-nmos-weak-hf.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "flicker-d-hf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-nmos-mid-lf",
+   "deck": "d-nmos-mid-lf.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "flicker-d-lf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-nmos-mid-hf",
+   "deck": "d-nmos-mid-hf.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "flicker-d-hf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-nmos-saturation-lf",
+   "deck": "d-nmos-saturation-lf.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "flicker-d-lf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-nmos-saturation-hf",
+   "deck": "d-nmos-saturation-hf.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "flicker-d-hf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-nmos-vds_zero-lf",
+   "deck": "d-nmos-vds_zero-lf.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "flicker-d-lf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-nmos-vds_zero-hf",
+   "deck": "d-nmos-vds_zero-hf.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "flicker-d-hf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-nmos-vds_near_zero-lf",
+   "deck": "d-nmos-vds_near_zero-lf.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "flicker-d-lf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-nmos-vds_near_zero-hf",
+   "deck": "d-nmos-vds_near_zero-hf.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "flicker-d-hf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-nmos-between_grid-lf",
+   "deck": "d-nmos-between_grid-lf.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "flicker-d-lf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-nmos-between_grid-hf",
+   "deck": "d-nmos-between_grid-hf.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "flicker-d-hf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-pmos-off-lf",
+   "deck": "d-pmos-off-lf.spice",
+   "inputs": [
+    "p_w2u_l0_13u_ng1_m1.w.table",
+    "p_w2u_l0_13u_ng1_m1.f.table",
+    "flicker-d-lf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-pmos-off-hf",
+   "deck": "d-pmos-off-hf.spice",
+   "inputs": [
+    "p_w2u_l0_13u_ng1_m1.w.table",
+    "p_w2u_l0_13u_ng1_m1.f.table",
+    "flicker-d-hf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-pmos-off_full_vds-lf",
+   "deck": "d-pmos-off_full_vds-lf.spice",
+   "inputs": [
+    "p_w2u_l0_13u_ng1_m1.w.table",
+    "p_w2u_l0_13u_ng1_m1.f.table",
+    "flicker-d-lf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-pmos-off_full_vds-hf",
+   "deck": "d-pmos-off_full_vds-hf.spice",
+   "inputs": [
+    "p_w2u_l0_13u_ng1_m1.w.table",
+    "p_w2u_l0_13u_ng1_m1.f.table",
+    "flicker-d-hf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-pmos-weak-lf",
+   "deck": "d-pmos-weak-lf.spice",
+   "inputs": [
+    "p_w2u_l0_13u_ng1_m1.w.table",
+    "p_w2u_l0_13u_ng1_m1.f.table",
+    "flicker-d-lf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-pmos-weak-hf",
+   "deck": "d-pmos-weak-hf.spice",
+   "inputs": [
+    "p_w2u_l0_13u_ng1_m1.w.table",
+    "p_w2u_l0_13u_ng1_m1.f.table",
+    "flicker-d-hf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-pmos-mid-lf",
+   "deck": "d-pmos-mid-lf.spice",
+   "inputs": [
+    "p_w2u_l0_13u_ng1_m1.w.table",
+    "p_w2u_l0_13u_ng1_m1.f.table",
+    "flicker-d-lf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-pmos-mid-hf",
+   "deck": "d-pmos-mid-hf.spice",
+   "inputs": [
+    "p_w2u_l0_13u_ng1_m1.w.table",
+    "p_w2u_l0_13u_ng1_m1.f.table",
+    "flicker-d-hf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-pmos-saturation-lf",
+   "deck": "d-pmos-saturation-lf.spice",
+   "inputs": [
+    "p_w2u_l0_13u_ng1_m1.w.table",
+    "p_w2u_l0_13u_ng1_m1.f.table",
+    "flicker-d-lf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-pmos-saturation-hf",
+   "deck": "d-pmos-saturation-hf.spice",
+   "inputs": [
+    "p_w2u_l0_13u_ng1_m1.w.table",
+    "p_w2u_l0_13u_ng1_m1.f.table",
+    "flicker-d-hf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-pmos-vds_zero-lf",
+   "deck": "d-pmos-vds_zero-lf.spice",
+   "inputs": [
+    "p_w2u_l0_13u_ng1_m1.w.table",
+    "p_w2u_l0_13u_ng1_m1.f.table",
+    "flicker-d-lf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-pmos-vds_zero-hf",
+   "deck": "d-pmos-vds_zero-hf.spice",
+   "inputs": [
+    "p_w2u_l0_13u_ng1_m1.w.table",
+    "p_w2u_l0_13u_ng1_m1.f.table",
+    "flicker-d-hf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-pmos-vds_near_zero-lf",
+   "deck": "d-pmos-vds_near_zero-lf.spice",
+   "inputs": [
+    "p_w2u_l0_13u_ng1_m1.w.table",
+    "p_w2u_l0_13u_ng1_m1.f.table",
+    "flicker-d-lf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-pmos-vds_near_zero-hf",
+   "deck": "d-pmos-vds_near_zero-hf.spice",
+   "inputs": [
+    "p_w2u_l0_13u_ng1_m1.w.table",
+    "p_w2u_l0_13u_ng1_m1.f.table",
+    "flicker-d-hf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-pmos-between_grid-lf",
+   "deck": "d-pmos-between_grid-lf.spice",
+   "inputs": [
+    "p_w2u_l0_13u_ng1_m1.w.table",
+    "p_w2u_l0_13u_ng1_m1.f.table",
+    "flicker-d-lf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "d-pmos-between_grid-hf",
+   "deck": "d-pmos-between_grid-hf.spice",
+   "inputs": [
+    "p_w2u_l0_13u_ng1_m1.w.table",
+    "p_w2u_l0_13u_ng1_m1.f.table",
+    "flicker-d-hf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  }
+ ],
+ "options": {
+  "max_workers": 8
+ },
+ "batch": {
+  "job_timeout_s": 3500
+ }
+}

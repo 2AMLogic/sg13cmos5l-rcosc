@@ -393,6 +393,21 @@ class Reuse(unittest.TestCase):
                           "extra-report.json"} & set(kept))
         self.assertEqual(kept["off.spice"], work / "floor" / "off" / "off.spice")
 
+    def test_the_half_step_units_are_graded_over_the_short_window(self):
+        plan, asked = archived()["plan"], {}
+
+        def fake(plan, work, job, unit, periods):
+            asked[unit] = periods
+            return {"rms_period_jitter_s": 1.0, "rms_cycle_to_cycle_s": 1.0}
+
+        with mock.patch.object(biasbench, "core_periods", side_effect=fake):
+            biasbench.analyse_core(plan, self.work,
+                                   {u: "extra" for u in ("off", "off-half", "half", "replay")})
+        core = plan["core"]
+        self.assertEqual(asked["off-half"], core["halved_step_periods"])
+        self.assertEqual(asked["half"], core["halved_step_periods"])
+        self.assertEqual(asked["off"], core["periods_per_seed"])
+
     def test_an_interrupted_resubmission_does_not_return_the_old_result(self):
         work = self.work
         a, b = {"u": ("deck A", [])}, {"u": ("deck B", [])}
