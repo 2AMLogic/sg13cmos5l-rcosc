@@ -129,9 +129,14 @@ python3 -m harness.biasbench --work /path/to/scratch \
 ```
 
 The default command also saves receipts. If it stops partway through launch,
-rerun it with the same scratch directory: it reuses matching jobs and launches
-the missing ones. To replace an expired or failed job, move its receipt aside
-and rerun. For a fixed-bias check, pass `--checks-only RECORD` to both commands.
+rerun it with the same scratch directory: it reuses matching jobs, including
+one whose ID reached only the launch log, and launches the missing ones. If a
+launch was stopped before any ID was recorded, the job may be running: the run
+refuses to launch it again and names the `*-pending.json` file to delete once
+you have checked. A collection that fails leaves an earlier verified result in
+place. A result reused for a request other than the one it was collected under
+(or saved before results recorded the request) gets no new receipt. To replace
+an expired or failed job, move its receipt aside and rerun. For a fixed-bias check, pass `--checks-only RECORD` to both commands.
 An older fixed-bias job can be collected by ID with `--checks-only RECORD
 --attach JOB_ID`.
 

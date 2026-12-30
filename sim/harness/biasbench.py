@@ -583,7 +583,10 @@ def fleet_command(command: list[str], output: Path, log: Path, status: str) -> d
     report = read_json(output)
     if proc.returncode or not isinstance(report, dict) or report.get("status") != status:
         detail = (proc.stdout.strip() or proc.stderr.strip())[:2000]
-        raise BenchError(f"{output.stem}: klt sim exit {proc.returncode}, expected {status}: {detail}")
+        error = BenchError(
+            f"{output.stem}: klt sim exit {proc.returncode}, expected {status}: {detail}")
+        error.returncode = proc.returncode
+        raise error
     return report
 
 
@@ -600,11 +603,27 @@ def submit(plan: dict, work: Path, name: str, units: dict,
     # A small, portable receipt for the request AND the actual files it stages.
     fingerprint = hashlib.sha256(json.dumps([payload, now], sort_keys=True).encode()).hexdigest()
     receipt_path = work / f"{name}-job.json"
-    receipt = read_json(receipt_path)
+    # Present from just before a launch until its receipt is on disk.
+    pending_path = work / f"{name}-pending.json"
+    launch_path = work / f"{name}-launch.json"
+
+    def save_receipt(job: str) -> None:
+        publish(receipt_path, {"inputs_sha256": fingerprint, "job_id": job})
+        pending_path.unlink(missing_ok=True)
+
+    receipt, pending = read_json(receipt_path), read_json(pending_path)
+    saved = None
     if isinstance(receipt, dict) and receipt.get("inputs_sha256") == fingerprint:
         saved = receipt.get("job_id")
-        if isinstance(saved, str) and saved:
-            attach = attach or saved
+    interrupted = isinstance(pending, dict) and pending.get("inputs_sha256") == fingerprint
+    if interrupted and not saved:
+        launch = read_json(launch_path)
+        if isinstance(launch, dict) and launch.get("status") == "submitted":
+            saved = launch.get("job_id")
+            if isinstance(saved, str) and saved:
+                save_receipt(saved)
+    if isinstance(saved, str) and saved:
+        attach = attach or saved
     done = read_json(result)
     cached = done.get("report") if isinstance(done, dict) else None
     cached_id = job_id(cached) if isinstance(cached, dict) else None
@@ -612,38 +631,59 @@ def submit(plan: dict, work: Path, name: str, units: dict,
             and (attach is None or cached_id == attach)
             and not report_problems(work, name, cached, units)):
         report_path.write_text(json.dumps(cached))
-        publish(receipt_path, {"inputs_sha256": fingerprint, "job_id": cached_id})
+        # The waveforms match these files, but a receipt also vouches for the
+        # request: none for a result collected under another one, or before
+        # results recorded it.
+        if done.get("fingerprint") == fingerprint:
+            save_receipt(cached_id)
         print(f"{name}: {cached_id} (cached)", flush=True)
         return cached
     if attach is None and mode == "collect":
         raise BenchError(f"{name}: missing or mismatched job receipt in {receipt_path}")
-    result.unlink(missing_ok=True)
-    report_path.unlink(missing_ok=True)
     command = ["klt", "sim", str(path), "--backend", "batch",
                "-o", str(work / name), "--format", "json"]
     if attach is None:
-        launch = fleet_command([*command, "--wait-for-capacity", "600", "--submit-only"],
-                               work / f"{name}-launch.json", work / f"{name}-launch.log",
-                               "submitted")
+        if interrupted:
+            raise BenchError(
+                f"{name}: an earlier launch of this request recorded no job ID and may be "
+                f"running. Find it (`klt sim --list-jobs`, {work / name}) and pass "
+                f"--attach, or delete {pending_path} to launch again")
+        launch_path.unlink(missing_ok=True)  # an older launch is not this one
+        publish(pending_path, {"inputs_sha256": fingerprint})
+        try:
+            launch = fleet_command([*command, "--wait-for-capacity", "600", "--submit-only"],
+                                   launch_path, work / f"{name}-launch.log", "submitted")
+        except BenchError as exc:
+            if exc.returncode > 0:  # klt refused it; a killed klt may have launched
+                pending_path.unlink()
+            raise
         attach = launch.get("job_id")
         if not isinstance(attach, str) or not attach:
             raise BenchError(f"{name}: fleet did not return a job ID")
-        publish(receipt_path, {"inputs_sha256": fingerprint, "job_id": attach})
+        save_receipt(attach)
     print(f"{name}: {attach}", flush=True)
     if mode == "submit":
         return {"status": "submitted", "job_id": attach}
-    shutil.rmtree(work / name, ignore_errors=True)
-    report = fleet_command([*command, "--attach", attach], report_path,
+    # Collect beside the verified result, which is replaced only once this one passes.
+    candidate = f"{name}-candidate"
+    candidate_report = work / f"{candidate}-report.json"
+    shutil.rmtree(work / candidate, ignore_errors=True)
+    command[command.index("-o") + 1] = str(work / candidate)
+    report = fleet_command([*command, "--attach", attach], candidate_report,
                            work / f"{name}-stderr.log", "pass")
     collected = job_id(report)
     if collected != attach:
         raise BenchError(f"{name}: expected job {attach}, got {collected or 'no job ID'}")
-    problems = report_problems(work, name, report, units)
+    problems = report_problems(work, candidate, report, units)
     if problems:
         raise BenchError(f"{name}: report does not match the intended run: {problems}")
     # An explicit --attach may have collected a job from an older session.
-    publish(receipt_path, {"inputs_sha256": fingerprint, "job_id": collected})
-    publish(result, {"inputs": now, "report": report})
+    save_receipt(collected)
+    result.unlink(missing_ok=True)
+    shutil.rmtree(work / name, ignore_errors=True)
+    os.replace(work / candidate, work / name)
+    os.replace(candidate_report, report_path)
+    publish(result, {"inputs": now, "fingerprint": fingerprint, "report": report})
     return report
 
 
