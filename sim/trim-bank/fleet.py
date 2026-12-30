@@ -24,8 +24,8 @@ def identity(work: Path, job: bank.Job) -> dict:
             "inputs_sha256": {n: bank.harness_pdk.sha256_file(work / n) for n in sorted(names)}}
 
 
-def submit(work: Path, stage: str, jobs: list[bank.Job]) -> dict[str, dict]:
-    """Run ``jobs``; return {job id: {code: edge data}}. ``work`` must be staged."""
+def submit(work: Path, stage: str, jobs: list[bank.Job]) -> None:
+    """Run ``jobs`` from the staged directory ``work`` and save the fleet report."""
     decks = []
     for job in jobs:
         (work / f"{job.id}.spice").write_text(bank.compose(job))
@@ -59,11 +59,3 @@ def submit(work: Path, stage: str, jobs: list[bank.Job]) -> dict[str, dict]:
         time.sleep(30)
     if status != "pass":
         sys.exit(f"{stage}: klt sim status {status}: {proc.stdout[:3000]}")
-    results = {}
-    for job in jobs:
-        stdout = (work / stage / job.id / "stdout.bin").read_text()
-        results[job.id] = bank.parse(stdout)
-        missing = set(job.codes) - set(results[job.id])
-        if missing:
-            sys.exit(f"{stage}/{job.id}: no output for codes {sorted(missing)}")
-    return results
