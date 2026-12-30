@@ -308,10 +308,10 @@ def known_deck(plan: dict) -> tuple[str, set[str]]:
 
 
 def core_deck(plan: dict, classes: set[str], netlist_name: str, seed: int, step: float,
-              stop: float) -> str:
+              stop: float, en_ns: float = 20.0) -> str:
     vdd = plan["point"]["vdd_v"]
     circuit = [f"Vdd vdd 0 {vdd}",
-               f"Ven en 0 PWL(0 0 20n 0 21n {vdd})",
+               f"Ven en 0 PWL(0 0 {en_ns!r}n 0 {en_ns + 1!r}n {vdd})",
                *bn.table_models(classes),
                f".include {netlist_name}",
                "Xdut vdd 0 en out rcosc",
@@ -369,8 +369,11 @@ def jobs(plan: dict, work: Path, ohms: dict[str, float], vload: float) -> dict:
     step = core["max_step_s"]
 
     def unit(name, flicker_seed, seed, step_, stop):
+        # With the sources at zero, ngspice stops ("timestep too small") when the
+        # EN corner falls on a noise sample instant; those decks move it 7 ps.
         dut = f"dut-{name}-{flicker_seed}.spice"
-        return (core_deck(plan, used, dut, seed, step_, stop),
+        en_ns = 20.007 if name == "off" else 20.0
+        return (core_deck(plan, used, dut, seed, step_, stop, en_ns),
                 [dut, *bn.flicker_files(f"flicker-{flicker_seed}", mosfets), *files(used)])
 
     first = core["seeds"][0]
@@ -597,15 +600,14 @@ def analyse_core(plan: dict, work: Path) -> dict:
     core = plan["core"]
     n = core["periods_per_seed"]
     seeds = {str(s): core_periods(plan, work, "seeds", f"on-{s}", n) for s in core["seeds"]}
-    out = {
-        "seeds": seeds,
-        "noise_off": core_periods(plan, work, "extra", "off", n),
-        "noise_off_half_step": core_periods(plan, work, "extra", "off-half", n),
-        "half_step": core_periods(plan, work, "extra", "half", core["halved_step_periods"]),
-        "replay": core_periods(plan, work, "extra", "replay", n),
-    }
-    out["replay"]["waveform_identical"] = (
-        out["replay"]["waveform_sha256"] == seeds[str(core["replay_seed"])]["waveform_sha256"])
+    out = {"seeds": seeds}
+    for key, unit, periods in (("noise_off", "off", n), ("noise_off_half_step", "off-half", n),
+                               ("half_step", "half", core["halved_step_periods"]),
+                               ("replay", "replay", n)):
+        found = list((work / "extra").rglob(f"{unit}/out.raw"))
+        # the noise-off floor is required; the other three are reported if they ran
+        if found or key == "noise_off":
+            out[key] = core_periods(plan, work, "extra", unit, periods)
     for key in ("rms_period_jitter_s", "rms_cycle_to_cycle_s"):
         out[key] = noise.seed_interval([v[key] for v in seeds.values()], core["confidence"])
     return out
@@ -659,23 +661,18 @@ def markdown(r: dict) -> str:
         "| Run | Periods | Mean period (ns) | RMS period jitter (ps) | Cycle-to-cycle (ps) |",
         "|---|---:|---:|---:|---:|"]
     rows = [(f"noise on, seed {s}", v) for s, v in core["seeds"].items()]
-    rows += [("noise off (solver floor)", core["noise_off"]),
-             ("noise off, half step", core["noise_off_half_step"]),
-             ("noise on, half step and half sample spacing", core["half_step"]),
-             (f"replay of seed {plan['core']['replay_seed']}", core["replay"])]
+    extra = [("noise off (solver floor)", "noise_off"),
+             ("noise off, half step", "noise_off_half_step"),
+             ("noise on, half step and half sample spacing", "half_step"),
+             (f"replay of seed {plan['core']['replay_seed']}", "replay")]
+    rows += [(label, core[key]) for label, key in extra if key in core]
     for label, v in rows:
         lines.append(f"| {label} | {v['periods']} | {v['mean_period_s'] * 1e9:.4f} | "
                      f"{v['rms_period_jitter_s'] * ps:.3f} | "
                      f"{v['rms_cycle_to_cycle_s'] * ps:.3f} |")
     lines += [
         "",
-        "Replay from the same seed gave a "
-        f"{'byte-identical' if core['replay']['waveform_identical'] else 'DIFFERENT'} rawfile "
-        "(the rawfile header holds the run date, so a difference there is not by itself a "
-        "different waveform).",
-        "The half-step run draws a different noise realization and is one window of "
-        f"{plan['core']['halved_step_periods']} periods; it can show a gross step dependence, "
-        "not a small one.", "",
+        _extra_notes(plan, core, env), "",
         "### What the number leaves out", "",
         f"- Injected: drain noise (white and 1/f) of all {env['mosfets']} MOSFETs of the "
         f"netlist, and thermal noise of its {env['resistors']} `rppd` resistors (value from "
@@ -761,6 +758,24 @@ def markdown(r: dict) -> str:
     return "\n".join(lines)
 
 
+def _extra_notes(plan: dict, core: dict, env: dict) -> str:
+    notes = []
+    if "replay" in core:
+        same = core["replay"]["rms_period_jitter_s"] == core["seeds"][
+            str(plan["core"]["replay_seed"])]["rms_period_jitter_s"]
+        notes.append("Replay from the same seed gave "
+                     f"{'the same' if same else 'a DIFFERENT'} period jitter.")
+    if "half_step" in core:
+        notes.append("The half-step run draws a different noise realization and is one window "
+                     f"of {plan['core']['halved_step_periods']} periods; it can show a gross "
+                     "step dependence, not a small one.")
+    notes.append("The noise-off decks move the EN edge from 20 ns to 20.007 ns: with the "
+                 "sources at zero ngspice stops when that corner falls on a sample instant.")
+    if env.get("not_run"):
+        notes.append(env["not_run"])
+    return " ".join(notes)
+
+
 def _sinc(x: float) -> float:
     return math.sin(math.pi * x) / (math.pi * x)
 
@@ -773,6 +788,9 @@ def job_id(report: dict) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--work", type=Path, required=True, help="scratch directory, reusable")
+    parser.add_argument("--extra-refused", metavar="REASON",
+                        help="the fleet refused the floor/step/replay job: do not submit it; "
+                             "the noise-off unit run alone on this host is in DIR/extra/off/")
     args = parser.parse_args(argv)
     plan = json.loads((BENCH / "bias_plan.json").read_text())
     pdk = find_pdk(SIM_DIR)
@@ -803,6 +821,11 @@ def main(argv: list[str] | None = None) -> int:
     ohms = resistances(plan, work, netlist)
     vload = inverter_reference(plan, work)
     todo = jobs(plan, work, ohms, vload)
+    if args.extra_refused:
+        alone = work / "extra" / "off"
+        deck_text = todo.pop("extra")["off"][0]
+        if (alone / "off.spice").read_text() != deck_text:
+            raise BenchError("the local noise-off unit is not the deck of this plan")
     print("batch jobs:", {k: len(v) for k, v in todo.items()}, flush=True)
     with ThreadPoolExecutor(len(todo)) as pool:
         futures = {n: pool.submit(submit, plan, work, n, u) for n, u in todo.items()}
@@ -826,6 +849,10 @@ def main(argv: list[str] | None = None) -> int:
         "netlist_sha256": sha256_file(NETLIST),
         "mosfets": len(mos), "resistors": len(res),
         "jobs": {n: job_id(r) for n, r in reports.items()},
+        "not_run": args.extra_refused and (
+            "Noise-off half step, half-step noise-on and replay were NOT run: "
+            f"{args.extra_refused} The noise-off floor was run as a single unit on the "
+            "dispatch host."),
     }
     record = {
         "plan": plan, "environment": env, "resistor_ohm": ohms,
