@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "sim" / "rcosc-core"))
 sys.path.insert(0, str(ROOT / "design"))
 
 import analyze  # noqa: E402
+import cap_report  # noqa: E402
 import campaign  # noqa: E402
 import deck  # noqa: E402
 import gen_rcosc  # noqa: E402
@@ -242,6 +243,64 @@ class ProbeTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "exit 42"):
                     probe.main(["mos_tt", "27", "1.2"])
             self.assertNotEqual(used[0], used[1])
+
+
+class CapCampaignTests(unittest.TestCase):
+    def test_calibration_cross_and_signed_temperature_sweeps(self):
+        points = campaign.natural_points()
+        self.assertEqual(len({p.id for p in points}), len(points))
+        for solver in campaign.SOLVERS:
+            at_cal = {(p.mos, p.res, p.cap_factor) for p in points
+                      if p.temp == 25 and p.vdd == 1.2 and p.solver == solver}
+            self.assertEqual(at_cal, {(m, r, k) for m in campaign.MOS for r in campaign.RES_CORNERS
+                                      for k in (0.75, 1.0, 1.25)})
+            for m in campaign.MOS:
+                for t in (-40, 27, 125):
+                    for v in campaign.SUPPLIES:
+                        for tc in (-100, 100):
+                            p = deck.Point(mos=m, temp=t, vdd=v, solver=solver, cap_tc_ppm=tc)
+                            self.assertIn(p, points)
+            self.assertIn(deck.Point(solver=solver), points)
+
+    def test_held_bias_matches_tc_and_solver_at_nominal_supply(self):
+        refs = {p.id: {"v_nb": i / 1000, "v_sg_pb": 0.5}
+                for i, p in enumerate(campaign.natural_points()) if p.vdd == 1.2}
+        held = campaign.held_points(refs)
+        self.assertEqual(len(held), 36)
+        self.assertEqual(len({p.id for p in held}), len(held))
+        for p in held:
+            ref = deck.Point(mos=p.mos, temp=p.temp, solver=p.solver, cap_tc_ppm=p.cap_tc_ppm)
+            self.assertEqual(p.hold, (refs[ref.id]["v_nb"], 0.5))
+
+    def test_spread_applies_only_to_the_physical_timing_device(self):
+        text = deck.NETLIST.read_text()
+        size = gen_rcosc.SIZING
+        self.assertEqual([s for s in text.splitlines() if "cap_scale" in s], [
+            f"XCTIM CAP VSS cap_cmomi w={size['ctim_w']:g}u l={size['ctim_l']:g}u "
+            "mmin=1 mmax=4 feed=double "
+            "subblock=0 m='cap_scale' mm_ok=1"])
+        self.assertIn("CLAY_CAP CAP VSS 50f m=1", text)
+        d = deck.compose(deck.Point(temp=125, cap_factor=0.75, cap_tc_ppm=-100))
+        self.assertIn(".lib models/cornerCAP.lib cap_typ", d)
+        self.assertIn(".param cap_k=0.75 cap_tc_ppm=-100 temp_c=125", d)
+        self.assertIn("cap_scale='cap_k*(1+cap_tc_ppm*1e-6*(temp_c-25))'", d)
+
+    def test_missing_threshold_crossing_keeps_frequency_and_marks_split_undefined(self):
+        def metrics(mos, temp, vdd, solver, held=False):
+            return {"t_core_s": 62e-9, "t_delay_s": None if vdd == 1.32 else 6e-9,
+                    "t_ramp_s": 56e-9, "v_l": vdd / 3, "v_h": vdd * 2 / 3}
+
+        parts = report.split(SimpleNamespace(get=metrics), "mos_ff", 125, "base")
+        self.assertEqual(parts["total"], 0)
+        self.assertIsNone(parts["delay"])
+        self.assertIsNone(parts["residual"])
+
+    def test_trim_interpolates_period_and_refuses_extrapolation(self):
+        k = (0.75, 1.0, 1.25)
+        freqs = [1 / ((12.5 + 45 * x) * 1e-9) for x in k]
+        self.assertAlmostEqual(cap_report.trim_scale(k, freqs), 50 / 45)
+        self.assertIsNone(cap_report.trim_scale(k, [10e6, 9e6, 8e6]))
+        self.assertIsNone(cap_report.trim_scale(k, [18e6, 14e6, 17e6]))
 
 
 class SchematicTests(unittest.TestCase):

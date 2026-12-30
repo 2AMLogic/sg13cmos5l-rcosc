@@ -2,7 +2,7 @@
 """Generate the trim-bank schematics (issue #5).
 
 ``rcosc_trim.sch`` is the oscillator core of ``gen_rcosc.py`` with its
-placeholder timing capacitor replaced by a switched ``cap_cmomi`` bank and its
+fixed timing capacitor replaced by a switched ``cap_cmomi`` bank and its
 timing resistor shortened. ``trim_decode.sch`` turns the static 9-bit TRIM
 code into the bank's select lines. Why, and the budgets:
 spec/decision-records/0003-trim-bank.md.

@@ -1,4 +1,4 @@
-# Oscillator core: topology and sizes (issues #4, #18)
+# Oscillator core: topology and sizes (issues #4, #18, #19)
 
 Schematic stage. Simulated values are in `sim/rcosc-core/records/`; this note
 gives the sizes and the reasons. No spec row is ratified (issue #1).
@@ -40,21 +40,25 @@ From a rising `EN`, `CAP` starts below `VL` and the latch is set.
 | Latch, gates | | 0.13 L, W 1 to 3 | Minimum length. |
 | Ramp driver | 2/4 then 6/12 | 0.13 L | On-resistance small against `R_tim`. |
 | Output | 1/2 then 3/6 | 0.13 L | Drives 20 fF. |
-| Timing resistor | `RTIM` rppd 1/287.7 | | Gives the #4 frequency at typical (16.08 MHz untrimmed). |
+| Timing resistor | `RTIM` rppd 1/287.7 | | Retained from #18 to isolate the timing capacitor change. |
 
 ## Capacitors
 
-- **Timing capacitor, placeholder:** `CTIM` = 400 fF, an ideal capacitor.
-  [Decision record 0001](../spec/decision-records/0001-timing-capacitor.md)
-  (issue #3, **proposed**, merged while this design was being simulated) names
-  `cap_cmomi` with MINUS grounded and an assumed +/-25 % spread. The netlist and
-  records here do not use it yet; swapping it in, crossing the assumed spread
-  with the resistor and MOS corners, and re-recording is still to do.
+- **Timing capacitor.** `XCTIM` is one `cap_cmomi`, W = 15.13 µm, L = 24.36 µm,
+  with a double feed from Metal1 to Metal4. PLUS connects to CAP and MINUS to VSS.
+  The 29 × 17 tiles and feed term give 404.101 fF in the pinned nominal model.
+  The PDK PCell at these parameters draws a 26.16 × 15.77 µm bounding box.
+  The size aims to centre the undivided core at 16.000 MHz at typical, 27 °C,
+  1.20 V. The post-#18 400 fF ideal-capacitor baseline measured 16.079884 MHz
+  at that point. The new frequency awaits a batch transient measurement.
+- **Variation.** The core bench multiplies only the MoM instance by
+  `k × (1 + TC × (T − 25 °C))`, with k = 0.75, 1 or 1.25 and TC = ±100 ppm/K.
+  These are the assumptions in [decision record 0001](../spec/decision-records/0001-timing-capacitor.md).
+  The model includes series resistance and inductance. Grounding MINUS shorts
+  the modelled substrate branch. Coupling on CAP needs layout extraction.
 - **Layout capacitance allowance:** `CLAY_CAP` = 50 fF on `CAP`, and 5 fF on
   each comparator internal node (`HO`, `HD`, `LO`, `LD`). These are
   allowances, not extracted values. Post-layout extraction replaces them.
-
-The ideal capacitors have no corner, so no result here covers capacitor spread.
 
 ## Resistor choice
 
@@ -65,12 +69,15 @@ remove, and a wider corner spread. Figures: the `-resistor` record in
 
 ## Not covered
 
-Trim bank (#5: see [decision record 0003](../spec/decision-records/0003-trim-bank.md), a separate netlist this note's figures do not include; it is still built on the divide-by-two core, so it does not have the #18 improvement), the `cap_cmomi` device and its assumed spread, layout, mismatch, jitter, standby
-current, and passive corners on the oscillator itself (`res_bcs`, `res_wcs`).
+The trim bank is a separate, divided oscillator with its own resistor and
+switched MoM array. Its prior coverage applies to that circuit. [Decision
+record 0003](../spec/decision-records/0003-trim-bank.md) describes the bank.
+Issue #23 tracks migration to the undivided core. Layout extraction, mismatch,
+jitter and standby current remain open.
 
 ## Choice against supply sensitivity (issue #18)
 
-All figures `res_typ`, placeholder capacitor, schematic only. `df` is
+The historical #18 measurements used `res_typ` and an ideal 400 fF capacitor. `df` is
 `f(1.32 V) - f(1.08 V)` over `f(1.2 V)`; "worst" is over `mos_tt` 27 C and
 `mos_ss` -40 and 125 C. Area is drawn gate area plus resistor body area, not a
 layout area.
@@ -118,4 +125,4 @@ What got worse, or is not known:
   comparator offset, which mismatch will spread. Not simulated.
 - Supply sensitivity is reduced, not removed.
 
-At typical: 16.08 MHz untrimmed, 96 uA at 27 C, duty 49 %.
+The #18 baseline measured 16.08 MHz untrimmed, 96 µA and 49% duty at 27 °C.

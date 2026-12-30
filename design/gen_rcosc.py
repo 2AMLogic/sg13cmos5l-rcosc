@@ -89,7 +89,7 @@ class Sch:
 
 
 def build(s: dict, timing=None, ports=(), title=None) -> str:
-    """The core sheet. ``timing(sch)`` replaces the placeholder ``CTIM`` (the
+    """The core sheet. ``timing(sch)`` replaces the fixed timing capacitor (the
     trim bank uses it), ``ports`` are extra input ports."""
     sch = Sch()
     sch.inv("enb", "EN", "ENB")
@@ -168,7 +168,9 @@ def build(s: dict, timing=None, ports=(), title=None) -> str:
     sch.inv("d2", "DB", "DRV", wn=s["drv_wn"], wp=s["drv_wp"])
     sch.res("RTIM", 1.0, s["rtim_l"], "DRV", "CAP")
     if timing is None:
-        sch.cap("CTIM", s["ctim"], "CAP")
+        attrs = (f"model=cap_cmomi w={s['ctim_w']:g}u l={s['ctim_l']:g}u mmin=1 mmax=4 "
+                 "feed=double subblock=0 m='cap_scale' mm_ok=1 spiceprefix=X")
+        sch.place("mom", "CTIM", attrs, {"c0": "CAP", "c1": "VSS"})
     else:
         timing(sch)
     # layout capacitance allowance (design/sizing.md)
@@ -217,7 +219,7 @@ SIZING = {
     "pair_wn": 8.0, "load_wp": 6.0, "hi_wn": 1.0, "hi_wp": 2.0,
     "pair_wp": 16.0, "load_wn": 3.0, "li_wn": 2.0, "li_wp": 1.0,
     "drv_wn": 6.0, "drv_wp": 12.0,
-    "rtim_l": 287.7, "ctim": "400f", "clay_cap": "50f", "clay_node": "5f",
+    "rtim_l": 287.7, "ctim_w": 15.13, "ctim_l": 24.36, "clay_cap": "50f", "clay_node": "5f",
 }
 
 if __name__ == "__main__":

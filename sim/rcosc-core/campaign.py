@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import analyze
@@ -37,15 +38,33 @@ SUPPLIES = (1.08, 1.2, 1.32)
 SOLVERS = ("base", "tight")
 RES_CORNERS = ("res_typ", "res_bcs", "res_wcs")
 RES_TEMPS = (-40, 27, 125)
+MOS = ("mos_tt", "mos_ss", "mos_ff", "mos_sf", "mos_fs")
+CAP_FACTORS = (0.75, 1.0, 1.25)
+CAP_TC_PPM = (-100, 100)
 
 
 def natural_points() -> list[deck.Point]:
-    points = [deck.Point(mos=m, temp=t, vdd=v, solver=s)
-              for m, t, _ in SHARE_POINTS for v in SUPPLIES for s in SOLVERS]
-    points += [deck.Point(mos=m, temp=-40.0, vdd=1.08, solver=s)
-               for m in ("mos_tt", "mos_ff", "mos_sf", "mos_fs") for s in SOLVERS]
-    points += [deck.Point(temp=25.0, solver=s) for s in SOLVERS]
-    return points
+    # Trim calibration at 25 C, where both TC signs give exactly the same C.
+    points = [deck.Point(mos=m, res=r, cap_factor=k, temp=25.0)
+              for m in MOS for r in RES_CORNERS for k in CAP_FACTORS]
+    # Repeat the entire post-#18 V/T grid with each signed TC, nominal passives.
+    points += [deck.Point(mos=m, temp=t, vdd=v, cap_tc_ppm=tc)
+               for m in MOS for t in RES_TEMPS for v in SUPPLIES for tc in CAP_TC_PPM]
+    # Isolate the device change at the post-#18 reference point (scale exactly 1).
+    points.append(deck.Point())
+    return [replace(p, solver=s) for p in points for s in SOLVERS]
+
+
+def held_points(natural: dict) -> list[deck.Point]:
+    held = []
+    for m, t, _ in SHARE_POINTS:
+        for tc in CAP_TC_PPM:
+            for solver in SOLVERS:
+                p = deck.Point(mos=m, temp=t, cap_tc_ppm=tc, solver=solver)
+                ref = natural[p.id]
+                hold = (ref["v_nb"], ref["v_sg_pb"])
+                held.extend(replace(p, vdd=v, hold=hold) for v in SUPPLIES)
+    return held
 
 
 def resistor_deck(corner: str) -> str:
@@ -72,9 +91,9 @@ set numdgt=10
 """
 
 
-def submit(work: Path, stage: str, decks: dict[str, str],
-           netlists: tuple[str, ...] = ("dut.spice",)) -> dict:
-    """One deck-list batch job; returns the klt report and leaves unit dirs."""
+def write_request(work: Path, stage: str, decks: dict[str, str],
+                  netlists: tuple[str, ...] = ("dut.spice",)) -> Path:
+    """Stage one klt deck list, suitable for submission or a batch dry run."""
     for unit, text in decks.items():
         (work / f"{unit}.spice").write_text(text)
     inputs = list(netlists) + [f"{n}.osdi" for n in deck.OSDI]
@@ -89,11 +108,20 @@ def submit(work: Path, stage: str, decks: dict[str, str],
     }
     path = work / f"{stage}-request.json"
     path.write_text(json.dumps(request, indent=1) + "\n")
+    return path
+
+
+def submit(work: Path, stage: str, decks: dict[str, str],
+           netlists: tuple[str, ...] = ("dut.spice",)) -> dict:
+    """One deck-list batch job; returns the klt report and leaves unit dirs."""
+    path = write_request(work, stage, decks, netlists)
     proc = subprocess.run(
         ["klt", "sim", str(path), "--backend", "batch", "--wait-for-capacity", "600",
          "-o", str(work / stage), "--format", "json"],
         capture_output=True, text=True)
     sys.stderr.write(proc.stderr[-4000:])
+    if not proc.stdout.strip():
+        sys.exit(f"{stage}: klt sim returned no report (exit {proc.returncode})")
     report = json.loads(proc.stdout)
     (work / f"{stage}-report.json").write_text(proc.stdout)
     if report.get("status") != "pass":
@@ -142,7 +170,8 @@ def measure(work: Path, stage: str, points: list[deck.Point],
         wave = work / stage / p.id / "wave.txt"
         metrics = analyze.analyze(wave, p.vdd, p.t_en_ns, p.t_stop_ns, divide)
         metrics["point"] = {"mos": p.mos, "temp_c": p.temp, "vdd": p.vdd, "res": p.res,
-                            "solver": p.solver, "hold": p.hold}
+                            "solver": p.solver, "hold": p.hold, "cap_factor": p.cap_factor,
+                            "cap_tc_ppm": p.cap_tc_ppm}
         metrics["wave_sha256"] = hashlib.sha256(wave.read_bytes()).hexdigest()
         results[p.id] = metrics
         print(p.id, metrics.get("f_out_hz"), metrics.get("delay_share"), metrics.get("settled"))
@@ -159,30 +188,25 @@ def run(resume: str | None = None) -> None:
     run_id = resume or f"{datetime.datetime.now(datetime.timezone.utc):%Y%m%d-%H%M%S}-{sha}"
     work = deck.ROOT / ".cache" / "rcosc-runs" / run_id
     points = natural_points()
-    if resume:
-        # reuse the collected free-bias job only if it simulated today's decks
-        problems = reuse_problems(work, "natural", {p.id: deck.compose(p) for p in points})
-        if problems:
-            sys.exit("the free-bias job cannot be reused; start a new run:\n  "
-                     + "\n  ".join(problems[:10]))
-    else:
+    decks = {p.id: deck.compose(p) for p in points}
+    if not resume:
         work.mkdir(parents=True)
         deck.stage(work)
-        submit(work, "natural", {p.id: deck.compose(p) for p in points})
-    # before the free-bias results are reused and the second job is submitted
+        submit(work, "natural", decks)
     inputs = deck.verify_staged(work)
+    problems = reuse_problems(work, "natural", decks)
+    if problems:
+        sys.exit("the free-bias job does not match the requested inputs and outputs:\n  "
+                 + "\n  ".join(problems[:10]))
     results = measure(work, "natural", points)
-
-    held = []
-    for m, t, _ in SHARE_POINTS:
-        for s in SOLVERS:
-            ref = results[deck.Point(mos=m, temp=t, vdd=1.2, solver=s).id]
-            hold = (ref["v_nb"], ref["v_sg_pb"])
-            held += [deck.Point(mos=m, temp=t, vdd=v, solver=s, hold=hold) for v in SUPPLIES]
+    held = held_points(results)
     # the resistor DC decks ride in the same job, to need one launch, not two
     decks = {p.id: deck.compose(p) for p in held}
     decks.update({c: resistor_deck(c) for c in RES_CORNERS})
     submit(work, "held", decks)
+    problems = reuse_problems(work, "held", decks)
+    if problems:
+        sys.exit("held-bias job failed input/output verification:\n  " + "\n  ".join(problems[:10]))
     results.update(measure(work, "held", held))
 
     resistors = {}
@@ -199,15 +223,15 @@ def run(resume: str | None = None) -> None:
          "convergence_bound": CONVERGENCE_BOUND,
          "settle_limit": analyze.SETTLE_LIMIT, "grade_from_ns": analyze.GRADE_FROM_NS,
          "netlist_sha256": hashlib.sha256(deck.NETLIST.read_bytes()).hexdigest(),
-         "inputs": inputs, "points": results, "resistors": resistors}, indent=1) + "\n")
+         "inputs": inputs, "points": results, "resistors": resistors,
+         "cap_tc_ppm": CAP_TC_PPM, "cap_factors": CAP_FACTORS}, indent=1) + "\n")
     for stage in ("natural", "held"):
         shutil.copy2(work / f"{stage}-request.json", out / f"{stage}-request.json")
         shutil.copy2(work / f"{stage}-report.json", out / f"{stage}-report.json")
     shutil.copy2(work / deck.INPUTS, out / deck.INPUTS)
+    (out / "decks").mkdir()
     for spice in sorted(work.glob("*.spice")):
-        if spice.name != "dut.spice":
-            (out / "decks").mkdir(exist_ok=True)
-            shutil.copy2(spice, out / "decks" / spice.name)
+        shutil.copy2(spice, out / "decks" / spice.name)
     print(out)
 
 

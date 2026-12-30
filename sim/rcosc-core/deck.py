@@ -11,7 +11,7 @@ import hashlib
 import json
 import shutil
 import sys
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -43,10 +43,18 @@ class Point:
     #: (V(NB), VDD - V(PB)) to hold the bias at; None leaves the bias cell free.
     hold: tuple[float, float] | None = None
 
+    # Decision record 0001. k and the signed TC are independent assumptions.
+    cap_factor: float = 1.0
+    cap_tc_ppm: int = 0
+
     @property
     def id(self) -> str:
         temp = f"{self.temp:g}".replace("-", "m")
-        return f"{self.mos}_{self.res}_{temp}c_{self.vdd:.2f}v_{self.solver}{'_held' if self.hold else ''}".replace(".", "p")
+        scale = f"_k{self.cap_factor:g}" if self.cap_factor != 1 else ""
+        tc = f"_tc{self.cap_tc_ppm}" if self.cap_tc_ppm else ""
+        held = "_held" if self.hold else ""
+        return (f"{self.mos}_{self.res}{scale}{tc}_{temp}c_{self.vdd:.2f}v_{self.solver}{held}"
+                .replace(".", "p").replace("-", "m"))
 
 
 def checked_pdk() -> harness_pdk.Pdk:
@@ -124,6 +132,9 @@ def compose(p: Point) -> str:
 .param vdd_val={p.vdd}
 .lib models/cornerMOSlv.lib {p.mos}
 .lib models/cornerRES.lib {p.res}
+.lib models/cornerCAP.lib cap_typ
+.param cap_k={p.cap_factor} cap_tc_ppm={p.cap_tc_ppm} temp_c={p.temp}
+.param cap_scale='cap_k*(1+cap_tc_ppm*1e-6*(temp_c-25))'
 .temp {p.temp}
 .include dut.spice
 

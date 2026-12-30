@@ -37,11 +37,12 @@ simulations ([design/](design/README.md), [sim/rcosc-core/](sim/rcosc-core/READM
 No spec row is ratified, nothing is laid out, and nothing has been taped out or
 measured on silicon.
 
-**Not being built yet:**
+The undivided core uses a fixed Metal1–Metal4 `cap_cmomi` timing capacitor.
+The separate [trim-bank schematic](design/rcosc_trim.sch) uses a switched MoM
+array on the earlier divide-by-two core. Issue #23 tracks its migration.
 
-- **Trim bank, capacitor device and layout.** The core uses an ideal placeholder
-  capacitor (decision record 0001 proposes `cap_cmomi`) and has no trim bank
-  (issue #5).
+**Outside the oscillator block**
+
 - **On-chip storage of the trim word.** The trim word is an input. Where it is
   stored is the integrator's choice.
 - **Locking to an external clock.** This is a free-running oscillator. A

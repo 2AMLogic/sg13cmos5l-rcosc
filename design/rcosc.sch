@@ -316,9 +316,9 @@ C {devices/lab_pin.sym} 420 1200 0 1 {name=p63_B lab=VDD}
 C {sg13cmos5l_pr/rppd.sym} 600 1200 0 0 {name=RTIM w=1u l=287.7u model=rppd body=VSS spiceprefix=X b=0 m=1 mm_ok=1}
 C {devices/lab_pin.sym} 600 1170 0 1 {name=p64_P lab=DRV}
 C {devices/lab_pin.sym} 600 1230 0 1 {name=p64_M lab=CAP}
-C {devices/capa.sym} 800 1200 0 0 {name=CTIM m=1 value=400f}
-C {devices/lab_pin.sym} 800 1170 0 1 {name=p65_p lab=CAP}
-C {devices/lab_pin.sym} 800 1230 0 1 {name=p65_m lab=VSS}
+C {sg13cmos5l_pr/cap_cmomi.sym} 800 1200 0 0 {name=CTIM model=cap_cmomi w=15.13u l=24.36u mmin=1 mmax=4 feed=double subblock=0 m='cap_scale' mm_ok=1 spiceprefix=X}
+C {devices/lab_pin.sym} 800 1170 0 1 {name=p65_c0 lab=CAP}
+C {devices/lab_pin.sym} 800 1230 0 1 {name=p65_c1 lab=VSS}
 C {devices/capa.sym} 1000 1200 0 0 {name=CLAY_CAP m=1 value=50f}
 C {devices/lab_pin.sym} 1000 1170 0 1 {name=p66_p lab=CAP}
 C {devices/lab_pin.sym} 1000 1230 0 1 {name=p66_m lab=VSS}

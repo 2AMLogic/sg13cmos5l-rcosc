@@ -50,7 +50,7 @@ def netlist(work: Path, name: str, sizing: dict) -> str:
     """Write ``dut_<name>.spice`` in ``work`` with ``klt netlist``."""
     pdk = deck.checked_pdk()
     out = f"dut_{name}.spice"
-    (work / "rcosc.sch").write_text(gen_rcosc.build(sizing))
+    (work / "rcosc.sch").write_text(gen_rcosc.build(sizing, timing=lambda sch: sch.cap("CTIM", "400f", "CAP")))
     env = {**os.environ, "PDK_ROOT": str(pdk.path.parent), "PDK": pdk.path.name}
     subprocess.run(["klt", "netlist", "rcosc.sch", "-o", out, "--block", "--relative-paths",
                     "--backend", "local", "--rcfile",

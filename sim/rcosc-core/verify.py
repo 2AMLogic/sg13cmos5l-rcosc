@@ -119,8 +119,11 @@ def report(out: Path) -> None:
         f"- {len(d['points']) // 2} points, each at both solver settings. Largest base-to-tight period "
         f"change {change * 100:.4f} % (bound {campaign.CONVERGENCE_BOUND * 100:.2f} %)."
         + (f" Failed points: {', '.join(failed)}." if failed else ""), "",
-        "Schematic only, ideal placeholder capacitor (400 fF + 50 fF allowance) in both netlists, so "
-        "nothing here covers capacitor spread. No mismatch.", "",
+        ("Schematic only. Both netlists use the ideal 400 fF capacitor."
+         if "XCTIM " not in (out / "netlists/dut.spice").read_text()
+         else "The baseline uses the ideal 400 fF capacitor. The chosen core uses nominal "
+              "cap_cmomi (k=1, TC=0).") + " Both include the fixed 50 fF allowance. "
+              "This comparison holds passives nominal and excludes mismatch.", "",
         "## Supply: change from 1.08 V to 1.32 V, over f(1.2 V)", "",
         "| res | MOS | T (C) | baseline | chosen |", "|---|---|---|---|---|",
     ]

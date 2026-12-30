@@ -1,9 +1,21 @@
 # rcosc-core
 
-Measurements on the oscillator core (`design/rcosc.spice`), issues #4 and #18.
-`options.py` compares circuit options against supply sensitivity; `verify.py`
-runs the committed netlist beside the #4 baseline over supply, temperature and
-MOS corners. Records before `-verify` of #18 are of the divide-by-two core.
+The undivided core (`design/rcosc.spice`) uses a fixed `cap_cmomi`. The current
+campaign measures CLK_OUT with the #18 comparator and resistor sizes. At the
+calibration point (25 °C, 1.20 V) it crosses all five MOS corners, all three
+resistor sections and MoM factors 0.75, 1 and 1.25. At k=1 and res_typ it
+repeats the #18 matrix of five MOS corners, −40/27/125 °C and 1.08/1.20/1.32 V
+with each assumed TC (−100 and +100 ppm/K about 25 °C). A separate point at
+27 °C has exactly unit scale for comparison to the post-#18 ideal capacitor.
+The supply split holds the bias voltages from the matching 1.20 V run for each
+TC and solver. The resistor DC comparisons ride with the held-bias decks.
+
+`cap_report.py` reports the clock change against the **chosen** undivided
+netlist in `20261229-192612-814f9ad-verify`. It also brackets the continuous
+MoM trim requirement from measured periods at 25 °C. Bank codes and headroom
+on the undivided core require #23. The original #4 and #18 records use ideal
+timing capacitors. `options.py` reproduces the #18 comparison of divided
+circuit options, and `verify.py` compares the current core to the #4 baseline.
 
 It does not use `harness.cli`: the quantities come from waveform analysis, so
 it composes its own decks and sends them as a `klt sim` deck list.
@@ -23,3 +35,5 @@ reproduce them.
 
 Every deck sets `num_threads=1`: on a loaded host ngspice 47's default threading
 made this circuit hundreds of times slower.
+
+Use a worker with the `batch-runner-submit` profile and `KLT_BATCH_PROVISION_SCRIPT` configured. Run `python3 sim/setup_env.py` first. The campaign submits through `klt sim --backend batch --wait-for-capacity 600`. If the held-bias job is interrupted, `campaign.py run <id>` verifies the free-bias job before reusing it. The reports include per-sign startup, current, duty, delay and supply split, and a combined calibration and temperature record.
