@@ -40,6 +40,12 @@ RES_CORNERS = ("res_typ", "res_bcs", "res_wcs")
 RES_TEMPS = (-40, 27, 125)
 
 
+def converged(a: dict, b: dict, bound: float) -> bool:
+    """Grade a base/tight solver pair against the relative core-period bound."""
+    return bool(a.get("clock_ok") and b.get("clock_ok") and a["settled"] and b["settled"]
+                and abs(b["t_core_s"] / a["t_core_s"] - 1) <= bound)
+
+
 def natural_points() -> list[deck.Point]:
     points = [deck.Point(mos=m, temp=t, vdd=v, solver=s)
               for m, t, _ in SHARE_POINTS for v in SUPPLIES for s in SOLVERS]

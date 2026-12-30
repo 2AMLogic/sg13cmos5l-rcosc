@@ -155,7 +155,6 @@ def report(out: Path) -> None:
                "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     detail = ["| Option | Point | f at 1.08 / 1.20 / 1.32 V (MHz) | delay share at 1.08 / 1.20 / 1.32 V (%) | VH - VL at 1.08 / 1.20 / 1.32 V (V) |",
               "|---|---|---|---|---|"]
-    bound = campaign.CONVERGENCE_BOUND
     all_ok = True
     for n, o in d["options"].items():
         dfs, currents, bad, typical = [], [], 0, None
@@ -164,9 +163,7 @@ def report(out: Path) -> None:
             for v in campaign.SUPPLIES:
                 a, b = (d["points"][f"{n}_{deck.Point(mos=m, temp=t, vdd=v, solver=s).id}"]
                         for s in campaign.SOLVERS)
-                good = (a.get("clock_ok") and b.get("clock_ok") and a["settled"] and b["settled"]
-                        and abs(b["t_core_s"] / a["t_core_s"] - 1) <= bound)
-                bad += not good
+                bad += not campaign.converged(a, b, campaign.CONVERGENCE_BOUND)
                 r[v] = a
                 currents.append(a["i_vdd_a"])
             if (m, t) == ("mos_tt", 27.0):

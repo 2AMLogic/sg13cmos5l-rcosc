@@ -43,10 +43,10 @@ class Run:
         ok = True
         for mos, temp, vdd, held in keys:
             a, b = (self.get(mos, temp, vdd, s, held) for s in campaign.SOLVERS)
+            good = campaign.converged(a, b, bound)
             change = b["t_core_s"] / a["t_core_s"] - 1
             faults = a["clock_faults"] + b["clock_faults"]
             clock = a["clock_ok"] and b["clock_ok"]
-            good = abs(change) <= bound and a["settled"] and b["settled"] and clock
             ok &= good
             rows.append(
                 f"| {mos} {temp:g} C {vdd:.2f} V{' (bias held)' if held else ''} | "
