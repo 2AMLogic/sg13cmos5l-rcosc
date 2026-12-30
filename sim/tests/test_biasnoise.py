@@ -164,54 +164,110 @@ class ExitDecision(unittest.TestCase):
 class Reuse(unittest.TestCase):
     PLAN = {"batch": {"deck_timeout_s": 1, "job_timeout_s": 1, "max_workers": 1}}
 
-    def fake_klt(self, work, content):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.work = Path(tmp.name)
+        (self.work / "models").mkdir()
+        (self.work / "models" / "r.lib").write_text("1k")
+        for name in biasbench.OSDI:
+            (self.work / f"{name}.osdi").write_text("o")
+
+    def fake_klt(self, work, content, forged=None):
+        """``klt sim`` reporting the hashes of what is in ``work``; ``forged``
+        overrides entries of the unit's report."""
+        def digest(path):
+            return hashlib.sha256(path.read_bytes()).hexdigest()
+
         def run(cmd, **kwargs):
             out = work / "j" / "u"
             out.mkdir(parents=True)
             (out / "out.raw").write_bytes(content)
-            report = {"status": "pass", "units": [{"id": "u", "output_sha256": {
-                "out.raw": hashlib.sha256(content).hexdigest()}}]}
+            unit = {"id": "u", "deck_sha256": digest(work / "u.spice"),
+                    "input_sha256": {f"{n}.osdi": digest(work / f"{n}.osdi")
+                                     for n in biasbench.OSDI},
+                    "include_sha256": {"models/r.lib": digest(work / "models" / "r.lib")},
+                    "output_sha256": {"out.raw": hashlib.sha256(content).hexdigest()}}
+            unit.update(forged or {})
+            report = {"status": "pass", "units": [unit]}
             return subprocess.CompletedProcess(cmd, 0, json.dumps(report), "")
         return mock.patch.object(biasbench.subprocess, "run", side_effect=run)
 
+    def test_a_changed_binary_or_library_is_submitted_again(self):
+        work, units = self.work, {"u": (".lib models/r.lib typ", [])}
+        for i, path in enumerate([None, work / "psp103.osdi", work / "models" / "r.lib"]):
+            if path:
+                path.write_text("changed")
+            with self.fake_klt(work, b"%d" % i) as run:
+                biasbench.submit(self.PLAN, work, "j", units)
+                biasbench.submit(self.PLAN, work, "j", units)
+            self.assertEqual(run.call_count, 1, path)
+
+    def test_a_report_of_other_files_is_refused(self):
+        units = {"u": (".lib models/r.lib typ", [])}
+        for forged in ({"deck_sha256": "0"}, {"input_sha256": {}}, {"include_sha256": {}},
+                       {"include_sha256": {"models/r.lib": "0"}}):
+            with self.fake_klt(self.work, b"A", forged):
+                with self.assertRaisesRegex(biasbench.BenchError, "does not match"):
+                    biasbench.submit(self.PLAN, self.work, "j", units)
+
+    def test_leftover_units_are_neither_analysed_nor_kept(self):
+        work, plan = self.work, archived()["plan"]
+        for leftover in ("replay", "half", "off-half"):
+            (work / "extra" / leftover).mkdir(parents=True)
+            (work / "extra" / leftover / "out.raw").write_text("old")
+            (work / f"{leftover}.spice").write_text("old")
+        read = []
+
+        def fake(plan, work, job, unit, periods):
+            read.append((job, unit))
+            return {"rms_period_jitter_s": 1.0, "rms_cycle_to_cycle_s": 1.0}
+
+        with mock.patch.object(biasbench, "core_periods", side_effect=fake):
+            out = biasbench.analyse_core(plan, work, {"off": "floor"})
+        self.assertEqual([r for r in read if r[0] != "seeds"], [("floor", "off")])
+        self.assertNotIn("replay", out)
+        kept = biasbench.evidence_files(plan, work, {"seeds": {}}, {"off": "floor"})
+        self.assertFalse({"replay.spice", "half.spice", "off-half.spice",
+                          "extra-report.json"} & set(kept))
+        self.assertEqual(kept["off.spice"], work / "floor" / "off" / "off.spice")
+
     def test_an_interrupted_resubmission_does_not_return_the_old_result(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            work = Path(tmp)
-            a, b = {"u": ("deck A", [])}, {"u": ("deck B", [])}
-            with self.fake_klt(work, b"A"):
-                biasbench.submit(self.PLAN, work, "j", a)
-            with mock.patch.object(biasbench.subprocess, "run", side_effect=KeyboardInterrupt):
-                with self.assertRaises(KeyboardInterrupt):
-                    biasbench.submit(self.PLAN, work, "j", b)
-            with self.fake_klt(work, b"B") as run:
+        work = self.work
+        a, b = {"u": ("deck A", [])}, {"u": ("deck B", [])}
+        with self.fake_klt(work, b"A"):
+            biasbench.submit(self.PLAN, work, "j", a)
+        with mock.patch.object(biasbench.subprocess, "run", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
                 biasbench.submit(self.PLAN, work, "j", b)
-                biasbench.submit(self.PLAN, work, "j", b)
-            self.assertEqual(run.call_count, 1)
+        with self.fake_klt(work, b"B") as run:
+            biasbench.submit(self.PLAN, work, "j", b)
+            biasbench.submit(self.PLAN, work, "j", b)
+        self.assertEqual(run.call_count, 1)
 
     def test_local_unit_follows_its_inputs_and_raw_file(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            work = Path(tmp)
-            (work / "models").mkdir()
-            for name in biasbench.OSDI:
-                (work / f"{name}.osdi").write_text("o")
-            (work / "dut").write_text("400 fF")
-            calls = []
+        work = self.work
+        (work / "dut").write_text("400 fF")
+        calls = []
 
-            def fake(where, name, text):
-                calls.append(text)
-                (where / "out.raw").write_text((where / "dut").read_text())
+        def fake(where, name, text):
+            calls.append(text)
+            (where / "out.raw").write_text((where / "dut").read_text())
 
-            with mock.patch.object(biasbench, "local", side_effect=fake):
-                run = lambda: biasbench.local_unit(work, "extra", "off", "wrapper", ["dut"])
-                run()
-                run()
-                self.assertEqual(len(calls), 1)
-                (work / "dut").write_text("410 fF")
-                run()
-                self.assertEqual(len(calls), 2)
-                (work / "extra" / "off" / "out.raw").write_text("other")
-                run()
-                self.assertEqual(len(calls), 3)
+        with mock.patch.object(biasbench, "local", side_effect=fake):
+            run = lambda: biasbench.local_unit(work, "extra", "off", "wrapper", ["dut"])
+            run()
+            run()
+            self.assertEqual(len(calls), 1)
+            (work / "dut").write_text("410 fF")
+            run()
+            self.assertEqual(len(calls), 2)
+            (work / "extra" / "off" / "out.raw").write_text("other")
+            run()
+            self.assertEqual(len(calls), 3)
+            (work / "models" / "r.lib").write_text("3k")
+            run()
+            self.assertEqual(len(calls), 4)
 
     def test_tables_are_remade_when_an_input_changes(self):
         plan = archived()["plan"]

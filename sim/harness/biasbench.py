@@ -8,8 +8,8 @@
    points, the known-answer ramp and the core runs.
 3. Analysis and an append-only record under ``sim/noise-bench/records/``.
 
-A job whose report is already in DIR with the same deck hashes is not
-submitted again. The plan and the harness must be committed first.
+A job already in DIR is not submitted again while its decks, the files they
+read and load, and its raw outputs are unchanged. The plan and the harness must be committed first.
 """
 
 from __future__ import annotations
@@ -437,7 +437,12 @@ def request(plan: dict, units: dict) -> dict:
 
 
 def digests(work: Path, units: dict) -> dict:
-    return {u: {"deck": hashlib.sha256(text.encode()).hexdigest(),
+    """What each unit simulates: its deck, the files it reads, and the OSDI
+    binaries and model libraries it loads."""
+    loaded = {f"{n}.osdi": sha256_file(work / f"{n}.osdi") for n in OSDI}
+    loaded.update({p.relative_to(work).as_posix(): sha256_file(p)
+                   for p in sorted((work / "models").rglob("*")) if p.is_file()})
+    return {u: {"deck": hashlib.sha256(text.encode()).hexdigest(), **loaded,
                 **{n: sha256_file(work / n) for n in inputs}}
             for u, (text, inputs) in units.items()}
 
@@ -452,15 +457,30 @@ def passed_report(path: Path) -> dict | None:
     return report if report.get("status") == "pass" else None
 
 
-def outputs_match(work: Path, job: str, report: dict, units: dict) -> bool:
-    """Every unit's raw file on disk is the one ``report`` describes."""
+def report_problems(work: Path, job: str, report: dict, units: dict) -> list[str]:
+    """Why ``report`` is not a simulation of ``units`` with the files now in
+    ``work``; empty if its results may be used. The batch report's per-unit
+    hashes are what bind a waveform to a deck, its inputs and its libraries."""
     by_id = {u.get("id"): u for u in report.get("units", [])}
-    for unit in units:
+    now = digests(work, units)
+    problems = []
+    for unit, (text, inputs) in units.items():
+        u = by_id.get(unit, {})
+        sent, included = u.get("input_sha256") or {}, u.get("include_sha256") or {}
+        files = {**sent, **included}
+        # every input and OSDI binary was sent, every library of the deck was read
+        needed = {*inputs, *(f"{n}.osdi" for n in OSDI),
+                  *(ln.split()[1] for ln in text.splitlines() if ln.startswith(".lib "))}
+        bad = [] if u.get("deck_sha256") == now[unit]["deck"] else ["deck"]
+        bad += sorted(needed - set(files))
+        bad += sorted(n for n, h in files.items() if now[unit].get(n) != h)
         found = list((work / job).rglob(f"{unit}/out.raw"))
-        want = by_id.get(unit, {}).get("output_sha256", {}).get("out.raw")
+        want = (u.get("output_sha256") or {}).get("out.raw")
         if len(found) != 1 or sha256_file(found[0]) != want:
-            return False
-    return True
+            bad.append("out.raw")
+        if bad:
+            problems.append(f"{unit}: {', '.join(bad)}")
+    return problems
 
 
 def submit(plan: dict, work: Path, name: str, units: dict) -> dict:
@@ -468,7 +488,7 @@ def submit(plan: dict, work: Path, name: str, units: dict) -> dict:
     now = digests(work, units)
     done = read_json(result)
     if (done and done["inputs"] == now and done["report"].get("status") == "pass"
-            and outputs_match(work, name, done["report"], units)):
+            and not report_problems(work, name, done["report"], units)):
         report_path.write_text(json.dumps(done["report"]))
         return done["report"]
     result.unlink(missing_ok=True)
@@ -488,19 +508,19 @@ def submit(plan: dict, work: Path, name: str, units: dict) -> dict:
     report = json.loads(proc.stdout)
     if report.get("status") != "pass":
         raise BenchError(f"{name}: klt sim status {report.get('status')}: {proc.stdout[:2000]}")
-    if not outputs_match(work, name, report, units):
-        raise BenchError(f"{name}: collected raw files do not match the report")
+    problems = report_problems(work, name, report, units)
+    if problems:
+        raise BenchError(f"{name}: report does not match the intended run: {problems}")
     publish(result, {"inputs": now, "report": report})
     return report
 
 
 def local_unit(work: Path, job: str, unit: str, text: str, inputs: list[str]) -> None:
     """One batch-style unit run alone on this host, reused only while the deck,
-    every file it reads and the raw output are unchanged."""
+    every file it reads or loads and the raw output are unchanged."""
     where = work / job / unit
     result = where / "result.json"
     now = digests(work, {unit: (text, inputs)})[unit]
-    now["osdi"] = {n: sha256_file(work / f"{n}.osdi") for n in OSDI}
     raw = where / "out.raw"
     if raw.is_file() and read_json(result) == {"inputs": now, "raw": sha256_file(raw)}:
         return
@@ -698,7 +718,9 @@ def core_periods(plan: dict, work: Path, job: str, unit: str, periods: int) -> d
     return stats
 
 
-def analyse_core(plan: dict, work: Path) -> dict:
+def analyse_core(plan: dict, work: Path, extra: dict[str, str]) -> dict:
+    """``extra`` maps each floor/step/replay unit of this run to its job
+    directory; whatever else is in ``work`` is left over and not read."""
     core = plan["core"]
     n = core["periods_per_seed"]
     seeds = {str(s): core_periods(plan, work, "seeds", f"on-{s}", n) for s in core["seeds"]}
@@ -706,10 +728,9 @@ def analyse_core(plan: dict, work: Path) -> dict:
     for key, unit, periods in (("noise_off", "off", n), ("noise_off_half_step", "off-half", n),
                                ("half_step", "half", core["halved_step_periods"]),
                                ("replay", "replay", n)):
-        found = list((work / "extra").rglob(f"{unit}/out.raw"))
         # the noise-off floor is required; the other three are reported if they ran
-        if found or key == "noise_off":
-            out[key] = core_periods(plan, work, "extra", unit, periods)
+        if unit in extra or key == "noise_off":
+            out[key] = core_periods(plan, work, extra.get(unit, "extra"), unit, periods)
     for key in ("rms_period_jitter_s", "rms_cycle_to_cycle_s"):
         out[key] = noise.seed_interval([v[key] for v in seeds.values()], core["confidence"])
     return out
@@ -938,6 +959,25 @@ def checks_markdown(r: dict) -> str:
     return "\n".join(lines)
 
 
+def evidence_files(plan: dict, work: Path, todo: dict, extra: dict[str, str]) -> dict[str, Path]:
+    """Name in the record bundle -> source, for this run's jobs and units only."""
+    names = [f"dut-on-{plan['core']['seeds'][0]}.spice", "ref.spice", "ka-ref.spice",
+             "inv.noise.txt", "inv-bias.spice", "inv-noise.spice"]
+    for job, units in todo.items():
+        names += [f"{job}-request.json", f"{job}-report.json"]
+        # of the many density decks, keep those of one point
+        names += [f"{u}.spice" for u in units
+                  if not u.startswith("d-") or u.startswith("d-nmos-mid-")]
+    out = {n: work / n for n in names}
+    for n in [*work.glob("ref.*.txt"), *work.glob("ka-ref.*.txt")]:
+        out[n.name] = n
+    for unit, job in extra.items():
+        if job not in todo:  # run alone on this host, in its own directory
+            out.update({f"{unit}.{x}": work / job / unit / f"{unit}.{x}"
+                        for x in ("spice", "log")})
+    return out
+
+
 def job_id(report: dict) -> str:
     remote = report.get("environment", {}).get("remote", {})
     return str(remote.get("job_id") or remote.get("id") or "unknown")
@@ -986,7 +1026,10 @@ def main(argv: list[str] | None = None) -> int:
     vload = inverter_reference(plan, work)
     todo = jobs(plan, work, ohms, vload)
     if args.extra_refused:
-        local_unit(work, "extra", "off", *todo.pop("extra")["off"])
+        local_unit(work, "floor", "off", *todo.pop("extra")["off"])
+        extra = {"off": "floor"}
+    else:
+        extra = {u: "extra" for u in todo["extra"]}
     print("batch jobs:", {k: len(v) for k, v in todo.items()}, flush=True)
     with ThreadPoolExecutor(len(todo)) as pool:
         futures = {n: pool.submit(submit, plan, work, n, u) for n, u in todo.items()}
@@ -1019,7 +1062,7 @@ def main(argv: list[str] | None = None) -> int:
         "plan": plan, "environment": env, "resistor_ohm": ohms,
         "table_sha256": {f"{c}.{k}": sha256_file(work / f"{c}.{k}.table")
                          for c in sorted(classes) for k in "wf"},
-        "core": analyse_core(plan, work),
+        "core": analyse_core(plan, work, extra),
         "known_answer": analyse_known(plan, work, ka_ref),
         "inverter": analyse_inverter(plan, work, vload),
         "density": analyse_density(plan, work, refs),
@@ -1027,14 +1070,9 @@ def main(argv: list[str] | None = None) -> int:
     record_id, keep = reserve_record_id(SIM_DIR.parent, BENCH,
                                         git={"short": _git("rev-parse", "--short", "HEAD")})
     record = {"id": record_id, **record}
-    for pattern in ("*-request.json", "seeds-report.json", "extra-report.json",
-                    "checks-report.json", "others-report.json",
-                    f"dut-on-{plan['core']['seeds'][0]}.spice",
-                    "ref.spice", "ref.*.txt", "ka-ref.spice", "ka-ref.*.txt", "inv.noise.txt",
-                    "on-*.spice", "off*.spice", "half.spice", "replay.spice", "known.spice",
-                    "inv-*.spice", "d-nmos-mid-*.spice"):
-        for path in work.glob(pattern):
-            shutil.copy2(path, keep / path.name)
+    for name, path in evidence_files(plan, work, todo, extra).items():
+        if path.is_file():
+            shutil.copy2(path, keep / name)
     records = BENCH / "records"
     with open(records / f"{record_id}.json", "x") as f:
         f.write(json.dumps(record, indent=1, allow_nan=False) + "\n")
