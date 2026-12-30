@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import array
+import fcntl
 import hashlib
 import json
 import math
@@ -416,6 +417,26 @@ def core_deck(plan: dict, classes: set[str], netlist_name: str, seed: int, step:
     return deck(plan, f"core seed {seed}", circuit, control, plan["core"]["options"])
 
 
+def table_files(classes) -> list[str]:
+    return [f"{c}.{k}.table" for c in sorted(classes) for k in "wf"]
+
+
+def check_jobs(plan: dict, work: Path, rg: dict[str, float]) -> dict:
+    """The fixed-bias decks and their inputs, also used for a checks-only collection."""
+    for key, run in plan["density"]["runs"].items():
+        for name, text in bn.flicker_texts(f"flicker-d-{key}", 1, run_end(run),
+                                           run["flicker_dt_s"], run["seed"]).items():
+            (work / name).write_text(text)
+    checks = {}
+    for kind in plan["devices"]:
+        for label in plan["density"]["bias_points_v"]:
+            for key in plan["density"]["runs"]:
+                text, cls = density_deck(plan, kind, label, key, rg)
+                checks[f"d-{kind}-{label}-{key}"] = (text, [*table_files(cls),
+                                                           f"flicker-d-{key}-0.txt"])
+    return checks
+
+
 def jobs(plan: dict, work: Path, ohms: dict[str, float], rg: dict[str, float],
          vload: float) -> dict:
     """Job name -> {unit: (deck text, input files)}; writes the netlists."""
@@ -435,31 +456,18 @@ def jobs(plan: dict, work: Path, ohms: dict[str, float], rg: dict[str, float],
             if seed == core["seeds"][0] or name == "on":
                 (work / f"dut-{name}-{seed}.spice").write_text(bn.noisy_netlist(
                     netlist, ohms, rg, temp, nt, scale, f"flicker-{seed}"))
-    for key, run in plan["density"]["runs"].items():
-        for name, text in bn.flicker_texts(f"flicker-d-{key}", 1, run_end(run),
-                                           run["flicker_dt_s"], run["seed"]).items():
-            (work / name).write_text(text)
     for key, run in old["validation"]["runs"].items():
         for name, text in bn.flicker_texts(
                 f"flicker-inv-{key}", 2, run_end(run),
                 plan["density"]["inverter_flicker_dt_s"][key], run["seed"]).items():
             (work / name).write_text(text)
 
-    def files(classes) -> list[str]:
-        return [f"{c}.{k}.table" for c in sorted(classes) for k in "wf"]
-
-    checks = {}
-    for kind in plan["devices"]:
-        for label in plan["density"]["bias_points_v"]:
-            for key in plan["density"]["runs"]:
-                text, cls = density_deck(plan, kind, label, key, rg)
-                checks[f"d-{kind}-{label}-{key}"] = (text, [*files(cls), f"flicker-d-{key}-0.txt"])
     others = {}
     for key in old["validation"]["runs"]:
         text, cls = inverter_deck(plan, old, key, vload, rg)
-        others[f"inv-{key}"] = (text, [*files(cls), f"flicker-inv-{key}-0.txt"])
+        others[f"inv-{key}"] = (text, [*table_files(cls), f"flicker-inv-{key}-0.txt"])
     text, cls = known_deck(plan)
-    others["known"] = (text, files(cls))
+    others["known"] = (text, table_files(cls))
 
     used = {m.cls for m in bn.parse(netlist)[0]}
     step = core["max_step_s"]
@@ -470,7 +478,7 @@ def jobs(plan: dict, work: Path, ohms: dict[str, float], rg: dict[str, float],
         dut = f"dut-{name}-{flicker_seed}.spice"
         en_ns = 20.007 if name == "off" else 20.0
         return (core_deck(plan, used, dut, seed, step_, stop, en_ns),
-                [dut, *bn.flicker_files(f"flicker-{flicker_seed}", mosfets), *files(used)])
+                [dut, *bn.flicker_files(f"flicker-{flicker_seed}", mosfets), *table_files(used)])
 
     first = core["seeds"][0]
     seeds = {f"on-{s}": unit("on", s, s, step, core["stop_s"]) for s in core["seeds"]}
@@ -480,7 +488,7 @@ def jobs(plan: dict, work: Path, ohms: dict[str, float], rg: dict[str, float],
         "half": unit("half", first, first, step / 2, core["halved_step_stop_s"]),
         "replay": unit("on", core["replay_seed"], core["replay_seed"], step, core["stop_s"]),
     }
-    return {"checks": checks, "others": others, "seeds": seeds, "extra": extra}
+    return {"checks": check_jobs(plan, work, rg), "others": others, "seeds": seeds, "extra": extra}
 
 
 def request(plan: dict, units: dict) -> dict:
@@ -568,44 +576,71 @@ def report_problems(work: Path, job: str, report: dict, units: dict) -> list[str
     return problems
 
 
+def fleet_command(command: list[str], output: Path, log: Path, status: str) -> dict:
+    proc = subprocess.run(command, capture_output=True, text=True)
+    output.write_text(proc.stdout)
+    log.write_text(proc.stderr)
+    report = read_json(output)
+    if proc.returncode or not isinstance(report, dict) or report.get("status") != status:
+        detail = (proc.stdout.strip() or proc.stderr.strip())[:2000]
+        raise BenchError(f"{output.stem}: klt sim exit {proc.returncode}, expected {status}: {detail}")
+    return report
+
+
 def submit(plan: dict, work: Path, name: str, units: dict,
-           attach: str | None = None) -> dict:
+           attach: str | None = None, mode: str = "run") -> dict:
     report_path, result = work / f"{name}-report.json", work / f"{name}-result.json"
     now = digests(work, units)
     # written before any reuse, so an edited or deleted copy is never published
     for unit, (text, _) in units.items():
         (work / f"{unit}.spice").write_text(text)
     path = work / f"{name}-request.json"
-    path.write_text(json.dumps(request(plan, units), indent=1) + "\n")
+    payload = request(plan, units)
+    path.write_text(json.dumps(payload, indent=1) + "\n")
+    # A small, portable receipt for the request AND the actual files it stages.
+    fingerprint = hashlib.sha256(json.dumps([payload, now], sort_keys=True).encode()).hexdigest()
+    receipt_path = work / f"{name}-job.json"
+    receipt = read_json(receipt_path)
+    if isinstance(receipt, dict) and receipt.get("inputs_sha256") == fingerprint:
+        saved = receipt.get("job_id")
+        if isinstance(saved, str) and saved:
+            attach = attach or saved
     done = read_json(result)
     if (done and done["inputs"] == now and done["report"].get("status") == "pass"
+            and job_id(done["report"])
             and (attach is None or job_id(done["report"]) == attach)
             and not report_problems(work, name, done["report"], units)):
         report_path.write_text(json.dumps(done["report"]))
+        publish(receipt_path, {"inputs_sha256": fingerprint, "job_id": job_id(done["report"])})
         return done["report"]
-    result.unlink(missing_ok=True)
-    report_path.unlink(missing_ok=True)
-    shutil.rmtree(work / name, ignore_errors=True)
     command = ["klt", "sim", str(path), "--backend", "batch",
                "-o", str(work / name), "--format", "json"]
     if attach is None:
-        command.extend(["--wait-for-capacity", "600"])
-    else:
-        command.extend(["--attach", attach])
-    proc = subprocess.run(command, capture_output=True, text=True)
-    (work / f"{name}-stderr.log").write_text(proc.stderr)
-    report_path.write_text(proc.stdout)
-    if not proc.stdout.strip():
-        raise BenchError(f"{name}: klt sim exit {proc.returncode}: {proc.stderr[-1500:]}")
-    report = json.loads(proc.stdout)
-    if report.get("status") != "pass":
-        raise BenchError(f"{name}: klt sim status {report.get('status')}: {proc.stdout[:2000]}")
+        if mode == "collect":
+            raise BenchError(f"{name}: missing or mismatched job receipt in {receipt_path}")
+        launch = fleet_command([*command, "--wait-for-capacity", "600", "--submit-only"],
+                               work / f"{name}-launch.json", work / f"{name}-launch.log",
+                               "submitted")
+        attach = launch.get("job_id")
+        if not isinstance(attach, str) or not attach:
+            raise BenchError(f"{name}: fleet did not return a job ID")
+        publish(receipt_path, {"inputs_sha256": fingerprint, "job_id": attach})
+    print(f"{name}: {attach}", flush=True)
+    if mode == "submit":
+        return {"status": "submitted", "job_id": attach}
+    result.unlink(missing_ok=True)
+    report_path.unlink(missing_ok=True)
+    shutil.rmtree(work / name, ignore_errors=True)
+    report = fleet_command([*command, "--attach", attach], report_path,
+                           work / f"{name}-stderr.log", "pass")
     collected = job_id(report)
-    if attach is not None and collected != attach:
+    if collected != attach:
         raise BenchError(f"{name}: expected job {attach}, got {collected or 'no job ID'}")
     problems = report_problems(work, name, report, units)
     if problems:
         raise BenchError(f"{name}: report does not match the intended run: {problems}")
+    # An explicit --attach may have collected a job from an older session.
+    publish(receipt_path, {"inputs_sha256": fingerprint, "job_id": collected})
     publish(result, {"inputs": now, "report": report})
     return report
 
@@ -1114,9 +1149,29 @@ def main(argv: list[str] | None = None) -> int:
                         help="run and record only the fixed-bias check, superseding parts of RECORD")
     parser.add_argument("--attach", metavar="JOB_ID",
                         help="with --checks-only: collect that already submitted job")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--submit-only", action="store_const", const="submit", dest="mode",
+                       help="launch the fleet jobs, save their IDs in --work, and exit")
+    modes.add_argument("--collect-only", action="store_const", const="collect", dest="mode",
+                       help="collect using saved job receipts, without launching any jobs")
+    parser.set_defaults(mode="run")
     args = parser.parse_args(argv)
     if args.attach and not args.checks_only:
         parser.error("--attach needs --checks-only")
+    if args.attach and args.mode == "submit":
+        parser.error("--attach and --submit-only are incompatible")
+    work = args.work.resolve()
+    work.mkdir(parents=True, exist_ok=True)
+    with (work / ".biasbench.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print(f"another biasbench run is using {work}", file=sys.stderr)
+            return 2
+        return run_bench(args, work)
+
+
+def run_bench(args, work: Path) -> int:
     plan = json.loads((BENCH / "bias_plan.json").read_text())
     pdk = find_pdk(SIM_DIR)
     version = ngspice_version()
@@ -1128,8 +1183,6 @@ def main(argv: list[str] | None = None) -> int:
     if _git("status", "--porcelain", "--", "noise-bench/bias_plan.json", "harness"):
         print("commit bias_plan.json and the harness before a recorded run", file=sys.stderr)
         return 3
-    work = args.work.resolve()
-    work.mkdir(parents=True, exist_ok=True)
     for path in pdk.osdi_paths:
         shutil.copy2(path, work / path.name)
     models = pdk.path / "libs.tech" / "ngspice" / "models"
@@ -1145,21 +1198,23 @@ def main(argv: list[str] | None = None) -> int:
     rg = gate_resistances(plan, work, classes)
     if args.checks_only:
         return checks_only(plan, work, pdk, version, refs, args.checks_only,
-                           jobs(plan, work, resistances(plan, work, netlist), rg,
-                                inverter_reference(plan, work))["checks"], rg,
-                           args.attach)
+                           check_jobs(plan, work, rg), rg,
+                           args.attach, args.mode)
     ka_ref = known_reference(plan, work)
     ohms = resistances(plan, work, netlist)
     vload = inverter_reference(plan, work)
     todo = jobs(plan, work, ohms, rg, vload)
     if args.extra_refused:
-        local_unit(work, "floor", "off", *todo.pop("extra")["off"])
+        floor = todo.pop("extra")["off"]
+        if args.mode != "submit":
+            local_unit(work, "floor", "off", *floor)
         extra = {"off": "floor"}
     else:
         extra = {u: "extra" for u in todo["extra"]}
     print("batch jobs:", {k: len(v) for k, v in todo.items()}, flush=True)
     with ThreadPoolExecutor(len(todo)) as pool:
-        futures = {n: pool.submit(submit, plan, work, n, u) for n, u in todo.items()}
+        futures = {n: pool.submit(submit, plan, work, n, u, mode=args.mode)
+                   for n, u in todo.items()}
         reports, failed = {}, []
         for name, future in futures.items():
             try:
@@ -1170,6 +1225,8 @@ def main(argv: list[str] | None = None) -> int:
     if failed:
         print(*failed, sep="\n", file=sys.stderr)
         return 2
+    if args.mode == "submit":
+        return 0
 
     print("analysis", flush=True)
     env = {
@@ -1210,12 +1267,15 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def checks_only(plan: dict, work: Path, pdk, version: str, refs: dict, supersedes: str,
-                units: dict, rg: dict[str, float], attach: str | None = None) -> int:
+                units: dict, rg: dict[str, float], attach: str | None = None,
+                mode: str = "run") -> int:
     try:
-        report = submit(plan, work, "checks", units, attach)
+        report = submit(plan, work, "checks", units, attach, mode)
     except (BenchError, ValueError) as exc:
         print(f"checks: {exc}", file=sys.stderr)
         return 2
+    if mode == "submit":
+        return 0
     record = {
         "supersedes": supersedes, "plan": plan, "gate_resistance_ohm": rg,
         "environment": {

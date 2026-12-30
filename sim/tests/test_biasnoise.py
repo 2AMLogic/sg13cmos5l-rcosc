@@ -4,6 +4,7 @@ import array
 import hashlib
 import json
 import math
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -202,6 +203,9 @@ class Reuse(unittest.TestCase):
             return hashlib.sha256(path.read_bytes()).hexdigest()
 
         def run(cmd, **kwargs):
+            if "--submit-only" in cmd:
+                launch = {"status": "submitted", "job_id": job_id}
+                return subprocess.CompletedProcess(cmd, 0, json.dumps(launch), "")
             out = work / "j" / "u"
             out.mkdir(parents=True)
             (out / "out.raw").write_bytes(content)
@@ -224,7 +228,50 @@ class Reuse(unittest.TestCase):
             with self.fake_klt(work, b"%d" % i) as run:
                 biasbench.submit(self.PLAN, work, "j", units)
                 biasbench.submit(self.PLAN, work, "j", units)
-            self.assertEqual(run.call_count, 1, path)
+            self.assertEqual(run.call_count, 2, path)  # one launch and one collection
+
+    def test_collect_after_interruption_or_on_another_host(self):
+        units = {"u": (".lib models/r.lib typ", [])}
+        with self.fake_klt(self.work, b"A") as run:
+            biasbench.submit(self.PLAN, self.work, "j", units, mode="submit")
+        self.assertEqual(run.call_count, 1)
+        self.assertIn("--submit-only", run.call_args.args[0])
+        self.assertFalse((self.work / "j-result.json").exists())
+
+        # Only the small job receipt survives, next to the regenerated inputs.
+        with tempfile.TemporaryDirectory() as tmp:
+            fresh = Path(tmp)
+            shutil.copytree(self.work / "models", fresh / "models")
+            for path in [*self.work.glob("*.osdi"), self.work / "j-job.json"]:
+                shutil.copy2(path, fresh)
+            with self.fake_klt(fresh, b"A") as run:
+                report = biasbench.submit(self.PLAN, fresh, "j", units, mode="collect")
+            self.assertEqual(run.call_count, 1)
+            self.assertEqual(run.call_args.args[0][-2:], ["--attach", "klt-sim-a"])
+            self.assertEqual(biasbench.job_id(report), "klt-sim-a")
+
+    def test_collect_refuses_missing_or_stale_receipt_without_submitting(self):
+        units = {"u": (".lib models/r.lib typ", [])}
+        with self.fake_klt(self.work, b"A") as run:
+            with self.assertRaises(biasbench.BenchError):
+                biasbench.submit(self.PLAN, self.work, "j", units, mode="collect")
+            run.assert_not_called()
+            biasbench.submit(self.PLAN, self.work, "j", units, mode="submit")
+            (self.work / "models" / "r.lib").write_text("2k")
+            with self.assertRaises(biasbench.BenchError):
+                biasbench.submit(self.PLAN, self.work, "j", units, mode="collect")
+            self.assertEqual(run.call_count, 1)
+
+    def test_collection_error_preserves_receipt_for_retry(self):
+        units = {"u": (".lib models/r.lib typ", [])}
+        with self.fake_klt(self.work, b"A", {"deck_sha256": "bad"}) as run:
+            with self.assertRaisesRegex(biasbench.BenchError, "does not match"):
+                biasbench.submit(self.PLAN, self.work, "j", units)
+            self.assertEqual(run.call_count, 2)
+        with self.fake_klt(self.work, b"A") as run:
+            biasbench.submit(self.PLAN, self.work, "j", units)
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_args.args[0][-2:], ["--attach", "klt-sim-a"])
 
     def test_attach_collects_the_named_job_and_still_checks_its_hashes(self):
         units = {"u": (".lib models/r.lib typ", [])}
@@ -240,10 +287,11 @@ class Reuse(unittest.TestCase):
         with self.fake_klt(work, b"A") as run:
             biasbench.submit(self.PLAN, work, "j", units)
             biasbench.submit(self.PLAN, work, "j", units, attach="klt-sim-a")
-        self.assertEqual(run.call_count, 1)
-        self.assertEqual(run.call_args.args[0], [
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_args_list[0].args[0], [
             "klt", "sim", str(work / "j-request.json"), "--backend", "batch",
-            "-o", str(work / "j"), "--format", "json", "--wait-for-capacity", "600"])
+            "-o", str(work / "j"), "--format", "json", "--wait-for-capacity", "600",
+            "--submit-only"])
         with self.fake_klt(work, b"B", job_id="klt-sim-b") as run:
             report = biasbench.submit(self.PLAN, work, "j", units, attach="klt-sim-b")
         self.assertEqual(run.call_count, 1)
@@ -345,7 +393,7 @@ class Reuse(unittest.TestCase):
         with self.fake_klt(work, b"B") as run:
             biasbench.submit(self.PLAN, work, "j", b)
             biasbench.submit(self.PLAN, work, "j", b)
-        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_count, 2)
 
     def test_local_unit_follows_its_inputs_and_raw_file(self):
         work = self.work
