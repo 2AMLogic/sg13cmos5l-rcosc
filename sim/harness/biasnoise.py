@@ -15,7 +15,12 @@ instantaneous bias. ``w`` comes from ngspice ``trrandom`` (held samples,
 seeded by ``setseed``); ``p`` from a seeded sample file read by ``filesource``.
 ``trnoise`` is not used: ``setseed`` does not reproduce it. The two parts are modulated separately, so the change
 of spectral shape with bias is carried. What is not carried: any memory in the
-flicker process (the usual quasi-static form), and induced gate noise.
+flicker process (the usual quasi-static form).
+
+``sid`` does not include the thermal noise of the gate resistance, which PSP
+reports separately and which reaches the drain through gm and the gate
+capacitances. It is a white voltage source 4kT*Rg in series with each gate,
+with Rg read from ``.noise`` for each geometry.
 """
 
 from __future__ import annotations
@@ -208,6 +213,13 @@ def resistor_source(r: Resistor, tag: str, ohm: float, temp_c: float, nt: float,
     return [white_source(f"nr{tag}", nt), f"Br{tag} {r.a} {r.b} i={gain!r}*v(nr{tag})"]
 
 
+def gate_source(inner: str, outer: str, tag: str, ohm: float, temp_c: float, nt: float,
+                scale: float = 1.0) -> list[str]:
+    """Thermal noise 4kT*Rg of one gate, in series between ``outer`` and ``inner``."""
+    gain = scale * math.sqrt(4 * BOLTZMANN * (temp_c + 273.15) * ohm) * white_gain(nt)
+    return [white_source(f"eg{tag}", nt), f"Bg{tag} {inner} {outer} v={gain!r}*v(eg{tag})"]
+
+
 #: Nodes carrying the extremes of every MOSFET's bias, inside the subcircuit.
 EXCURSION_NODES = tuple((f"{a}{f}", a, f) for a in "xyz" for f in ("min", "max"))
 
@@ -224,19 +236,27 @@ def excursion_sources(tags: list[str]) -> list[str]:
             for node, a, func in EXCURSION_NODES]
 
 
-def noisy_netlist(netlist: str, ohms: dict[str, float], temp_c: float, nt: float,
-                  scale: float, flicker_stem: str) -> str:
+def noisy_netlist(netlist: str, ohms: dict[str, float], rg: dict[str, float], temp_c: float,
+                  nt: float, scale: float, flicker_stem: str) -> str:
     """``netlist`` with every MOSFET's and resistor's noise source added inside
     its ``.subckt``."""
     mos, res, _ = parse(netlist)
     extra = [f"* injected noise: {len(mos)} MOSFETs, {len(res)} resistors, scale {scale!r}"]
     for i, m in enumerate(mos):
         extra += mos_source(m, f"m{i}", nt, scale)
+        extra += gate_source(f"gnm{i}", m.g, f"m{i}", rg[m.cls], temp_c, nt, scale)
     extra += excursion_sources([f"m{i}" for i in range(len(mos))])
     extra += flicker_source([f"nfm{i}" for i in range(len(mos))], flicker_stem)
     for i, r in enumerate(res):
         extra += resistor_source(r, f"r{i}", ohms[r.name], temp_c, nt, scale)
     lines = netlist.splitlines()
+    # each device's gate moves to the node behind its series source
+    inner = {m.name: f"gnm{i}" for i, m in enumerate(mos)}
+    for j, line in enumerate(lines):
+        words = line.split()
+        if words and words[0] in inner:
+            words[2] = inner[words[0]]
+            lines[j] = " ".join(words)
     ends = [i for i, ln in enumerate(lines) if ln.strip().lower().startswith(".ends")]
     if len(ends) != 1:
         raise ValueError("expected exactly one .subckt")

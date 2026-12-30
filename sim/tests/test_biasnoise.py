@@ -24,10 +24,16 @@ class Netlist(unittest.TestCase):
         mos, res, caps = bn.parse(NETLIST)
         elements = [ln for ln in NETLIST.splitlines() if ln[:1] in ("X", "C")]
         self.assertEqual(len(mos) + len(res) + len(caps), len(elements))
-        noisy = bn.noisy_netlist(NETLIST, {r.name: 1e4 for r in res}, 27.0, 2e-11, 1.0, "f")
+        rg = {m.cls: 10.0 for m in mos}
+        noisy = bn.noisy_netlist(NETLIST, {r.name: 1e4 for r in res}, rg, 27.0, 2e-11, 1.0, "f")
         self.assertEqual(sum(ln.startswith("Bim") for ln in noisy.splitlines()), len(mos))
         self.assertEqual(sum(ln.startswith("Brr") for ln in noisy.splitlines()), len(res))
-        self.assertEqual(noisy.count("trrandom"), len(mos) + len(res))
+        self.assertEqual(noisy.count("trrandom"), 2 * len(mos) + len(res))
+        # every device's gate sits behind its own series source
+        gates = {ln.split()[0]: ln.split()[2] for ln in noisy.splitlines() if ln[:1] == "X"}
+        for i, m in enumerate(mos):
+            self.assertEqual(gates[m.name], f"gnm{i}")
+            self.assertIn(f"\nBgm{i} gnm{i} {m.g} v=", noisy)
         self.assertTrue(noisy.rstrip().endswith(".ends"))
 
     def test_an_element_with_no_noise_decision_is_refused(self):

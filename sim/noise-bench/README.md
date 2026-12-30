@@ -75,9 +75,12 @@ cd sim && python3 -m harness.biasbench --work /path/to/scratch   # local units +
 - **Checks**: fixed bias points against `.noise`, mis-scaled and
   held-at-0.6 V controls, the 0.6 V inverter check of the old bench, and a
   ramp whose jitter is derived from `.noise` alone.
-- **Not modelled**: induced gate noise, gate and junction noise, and whatever
-  `.noise` shows beyond `sid + sfl/f` (large in relative terms when a device
-  is off, at high frequency; the source is outside the tolerance there).
+- **Gate resistance**: `sid` excludes it, so each gate also gets a white
+  4kT·Rg series voltage, Rg per geometry from `.noise`. At a fixed bias its
+  drain current is what a device behind that source draws beyond a quiet twin.
+  The known-answer ramp has no device, so its reference excludes this part.
+- **Not modelled**: induced gate noise as a separate gate-drain correlated
+  source, and gate and junction noise.
 - **Resolution**: a 1000× copy of the nominal current shows what the solver
   resolves, band by band; there is no assumed floor.
 - **Table range**: the core run saves the extremes of Vgs, Vds and Vsb over

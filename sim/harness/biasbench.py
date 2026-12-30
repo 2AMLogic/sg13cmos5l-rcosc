@@ -167,8 +167,10 @@ def make_tables(plan: dict, work: Path, classes: dict[str, bn.Mos]) -> None:
     publish(stamp, {"inputs": inputs, "tables": {n: sha256_file(work / n) for n in names}})
 
 
-def device_noise_deck(plan: dict, work: Path, name: str, points: list[tuple]) -> dict:
-    """``.noise`` drain-current density of each ``(kind, vgs, vds, vsb)``."""
+def device_noise_deck(plan: dict, work: Path, name: str, points: list[tuple],
+                      gate: bool = False) -> dict:
+    """``.noise`` drain-current density of each ``(kind, vgs, vds, vsb)``; with
+    ``gate``, rows also carry the gate-resistance part of it."""
     circuit, control = [], []
     for i, (kind, vgs, vds, vsb, sweep) in enumerate(points):
         dev = plan["devices"][kind]
@@ -177,8 +179,9 @@ def device_noise_deck(plan: dict, work: Path, name: str, points: list[tuple]) ->
                     f"Vb{i} b{i} 0 {-p * vsb!r}",
                     f"X{i} d{i} g{i} 0 b{i} {dev['model']} {dev['geometry']} mm_ok=0",
                     f"H{i} n{i} 0 Vd{i} 1"]
-        control += [f"noise v(n{i}) Vg{i} {sweep}", "setplot previous",
-                    f"wrdata {name}.{i}.txt onoise_spectrum", "destroy all"]
+        part = f" onoise_n.x{i}.n{dev['model']}_rgate" if gate else ""
+        control += [f"noise v(n{i}) Vg{i} {sweep}{' 1' if gate else ''}", "setplot previous",
+                    f"wrdata {name}.{i}.txt onoise_spectrum{part}", "destroy all"]
     local(work, name, deck(plan, name, circuit, control))
     return {i: table_rows(work / f"{name}.{i}.txt") for i in range(len(points))}
 
@@ -193,13 +196,36 @@ def references(plan: dict, work: Path) -> dict:
     return {k: ([r[0] for r in rows[i]], [r[1] for r in rows[i]]) for i, k in enumerate(keys)}
 
 
+def gate_resistances(plan: dict, work: Path, classes: dict[str, bn.Mos]) -> dict[str, float]:
+    """Rg of each device geometry: the ``rgate`` part of ``.noise``, referred to
+    the gate with the same run's gain and divided by 4kT."""
+    circuit, control = [], []
+    ordered = sorted(classes.items())
+    for i, (_, m) in enumerate(ordered):
+        p = bn.MOS_MODELS[m.model]
+        circuit += [f"Vd{i} d{i} 0 {p * 0.6!r}", f"Vg{i} g{i} 0 dc {p * 0.6!r} ac 1",
+                    f"X{i} d{i} g{i} 0 0 {m.model} {m.geometry} mm_ok=0",
+                    f"H{i} n{i} 0 Vd{i} 1"]
+        control += [f"noise v(n{i}) Vg{i} lin 2 1e8 2e8 1", "setplot previous",
+                    f"wrdata rg.{i}.txt onoise_spectrum inoise_spectrum "
+                    f"onoise_n.x{i}.n{m.model}_rgate", "destroy all"]
+    local(work, "rg", deck(plan, "gate resistances", circuit, control))
+    kt4 = 4 * bn.BOLTZMANN * (plan["point"]["temp_c"] + 273.15)
+    out = {}
+    for i, (cls, _) in enumerate(ordered):
+        _, onoise, inoise, part = table_rows(work / f"rg.{i}.txt")[0]
+        out[cls] = (part * inoise / onoise) ** 2 / kt4
+    return out
+
+
 def known_reference(plan: dict, work: Path) -> dict:
     """RMS crossing-time deviation of the noisy ramp, from ``.noise`` alone.
 
     The capacitor integrates a white current of one-sided density W(t), so the
     charge variance at the crossing time Tc is the integral of W/2, and the
     time deviation is its root over the charging current. W at each gate
-    voltage is separated from 1/f as 2*S(2 GHz) - S(1 GHz).
+    voltage is separated from 1/f as 2*S(2 GHz) - S(1 GHz), after removing the
+    gate-resistance part: the ramp deck has no device to carry it.
     """
     ka = plan["known_answer"]
     tc = ka["capacitance_f"] * ka["threshold_v"] / ka["current_a"]
@@ -208,8 +234,9 @@ def known_reference(plan: dict, work: Path) -> dict:
     times = [tc * i / (count - 1) for i in range(count)]
     vgs = [lo + (hi - lo) * t / ka["ramp_s"] for t in times]
     points = [(ka["device"], v, ka["vds_v"], 0.0, "lin 2 1e9 2e9") for v in vgs]
-    rows = device_noise_deck(plan, work, "ka-ref", points)
-    white = [2 * rows[i][1][1] ** 2 - rows[i][0][1] ** 2 for i in range(count)]
+    rows = device_noise_deck(plan, work, "ka-ref", points, gate=True)
+    power = [[r[1] ** 2 - r[2] ** 2 for r in rows[i]] for i in range(count)]
+    white = [2 * p[1] - p[0] for p in power]
     integral = math.fsum((white[i] + white[i - 1]) / 2 * (times[i] - times[i - 1])
                          for i in range(1, count))
     # the same integral with the source held at the stationary control's bias
@@ -252,8 +279,13 @@ def run_end(run: dict) -> float:
     return (2 ** run["log2_samples"] + run["wrap_samples"]) * run["dt_s"]
 
 
-def density_deck(plan: dict, kind: str, label: str, key: str) -> tuple[str, set[str]]:
-    """One device at one DC bias; each variant drives its own noiseless RC load."""
+def density_deck(plan: dict, kind: str, label: str, key: str,
+                 rg: dict[str, float]) -> tuple[str, set[str]]:
+    """One device at one DC bias; each variant drives its own noiseless RC load.
+
+    The gate-resistance part is what a real device behind the variant's gate
+    source draws beyond a twin with a quiet gate. A second quiet pair
+    (``onull``) shows what that subtraction leaves when there is nothing to find."""
     d, run = plan["density"], plan["density"]["runs"][key]
     dev = plan["devices"][kind]
     p = bn.MOS_MODELS[dev["model"]]
@@ -261,9 +293,20 @@ def density_deck(plan: dict, kind: str, label: str, key: str) -> tuple[str, set[
     m = bn.Mos("m", "d", "g", "0", "b", dev["model"], dev["geometry"])
     circuit = [f"Vd d 0 {p * vds!r}", f"Vg g 0 {p * vgs!r}", f"Vb b 0 {-p * vsb!r}"]
     outputs = []
+
+    def device(tag: str, gate: str) -> str:
+        circuit.extend([f"Vs{tag} d d{tag} 0",
+                        f"X{tag} d{tag} {gate} 0 b {m.model} {m.geometry} mm_ok=0"])
+        return f"i(Vs{tag})"
+
+    twin = device("t", "g")
     for i, (name, v) in enumerate(variants(plan).items()):
+        circuit += bn.gate_source(f"gn{i}", "g", str(i), rg[m.cls], plan["point"]["temp_c"],
+                                  run["dt_s"], v["scale"])
+        extra = f"({device(str(i), f'gn{i}')}-{twin})"
         circuit += bn.mos_source(m, str(i), run["dt_s"], v["scale"], v.get("frozen"),
                                  ports=(f"o{i}", "0"), flicker="nf")
+        circuit[-1] += f"+{extra}"
         circuit += load(plan, f"o{i}")
         outputs.append(f"v(o{i})")
         if name == "nominal":
@@ -272,6 +315,8 @@ def density_deck(plan: dict, kind: str, label: str, key: str) -> tuple[str, set[
             expr = source.split(" i=", 1)[1]
             circuit += [f"Bires ores 0 i={d['resolution_scale']!r}*({expr})", *load(plan, "ores")]
             outputs.append("v(ores)")
+    circuit += [f"Bnull onull 0 i={device('n', 'g')}-{twin}", *load(plan, "onull")]
+    outputs.append("v(onull)")
     circuit += bn.flicker_source(["nf"], f"flicker-d-{key}")
     circuit += bn.table_models([m.cls])
     end = run_end(run)
@@ -281,7 +326,8 @@ def density_deck(plan: dict, kind: str, label: str, key: str) -> tuple[str, set[
     return deck(plan, f"density {kind} {label} {key}", circuit, control), {m.cls}
 
 
-def inverter_deck(plan: dict, old: dict, key: str, vload: float) -> tuple[str, set[str]]:
+def inverter_deck(plan: dict, old: dict, key: str, vload: float,
+                  rg: dict[str, float]) -> tuple[str, set[str]]:
     """The circuit, bands, step and length of the stationary bench's check, with
     the bias-following sources; one independent copy per amplitude."""
     run, val, bias = old["validation"]["runs"][key], old["validation"], old["bias_v"]
@@ -293,11 +339,13 @@ def inverter_deck(plan: dict, old: dict, key: str, vload: float) -> tuple[str, s
                     f"Cl{i} o{i} 0 {val['load_c_f']}"]
         for kind, source in (("nmos", "0"), ("pmos", "vdd")):
             dev = plan["devices"][kind]
-            circuit.append(f"X{kind}{i} o{i} in {source} {source} {dev['model']} "
+            circuit.append(f"X{kind}{i} o{i} gn{kind}{i} {source} {source} {dev['model']} "
                            f"{dev['geometry']} mm_ok=0")
             m = bn.Mos(kind, f"o{i}", "in", source, source, dev["model"], dev["geometry"])
             circuit += bn.mos_source(m, f"{kind}{i}", run["dt_s"], scale,
                                      flicker=f"nf{kind}")
+            circuit += bn.gate_source(f"gn{kind}{i}", "in", f"{kind}{i}", rg[m.cls],
+                                      plan["point"]["temp_c"], run["dt_s"], scale)
             classes.add(m.cls)
         outputs.append(f"v(o{i})")
     circuit += bn.flicker_source(["nfnmos", "nfpmos"], f"flicker-inv-{key}")
@@ -357,7 +405,8 @@ def core_deck(plan: dict, classes: set[str], netlist_name: str, seed: int, step:
     return deck(plan, f"core seed {seed}", circuit, control, plan["core"]["options"])
 
 
-def jobs(plan: dict, work: Path, ohms: dict[str, float], vload: float) -> dict:
+def jobs(plan: dict, work: Path, ohms: dict[str, float], rg: dict[str, float],
+         vload: float) -> dict:
     """Job name -> {unit: (deck text, input files)}; writes the netlists."""
     old = json.loads(OLD_PLAN.read_text())
     netlist = NETLIST.read_text()
@@ -374,7 +423,7 @@ def jobs(plan: dict, work: Path, ohms: dict[str, float], vload: float) -> dict:
                                 ("half", core["noise_dt_s"] / 2, 1.0)):
             if seed == core["seeds"][0] or name == "on":
                 (work / f"dut-{name}-{seed}.spice").write_text(bn.noisy_netlist(
-                    netlist, ohms, temp, nt, scale, f"flicker-{seed}"))
+                    netlist, ohms, rg, temp, nt, scale, f"flicker-{seed}"))
     for key, run in plan["density"]["runs"].items():
         for name, text in bn.flicker_texts(f"flicker-d-{key}", 1, run_end(run),
                                            run["flicker_dt_s"], run["seed"]).items():
@@ -392,11 +441,11 @@ def jobs(plan: dict, work: Path, ohms: dict[str, float], vload: float) -> dict:
     for kind in plan["devices"]:
         for label in plan["density"]["bias_points_v"]:
             for key in plan["density"]["runs"]:
-                text, cls = density_deck(plan, kind, label, key)
+                text, cls = density_deck(plan, kind, label, key, rg)
                 checks[f"d-{kind}-{label}-{key}"] = (text, [*files(cls), f"flicker-d-{key}-0.txt"])
     others = {}
     for key in old["validation"]["runs"]:
-        text, cls = inverter_deck(plan, old, key, vload)
+        text, cls = inverter_deck(plan, old, key, vload, rg)
         others[f"inv-{key}"] = (text, [*files(cls), f"flicker-inv-{key}-0.txt"])
     text, cls = known_deck(plan)
     others["known"] = (text, files(cls))
@@ -611,8 +660,11 @@ def analyse_density(plan: dict, work: Path, refs: dict) -> dict:
                 raw = read_raw(raw_of(work, "checks", f"d-{kind}-{label}-{key}"))
                 traces = {name: window(raw[f"v(o{i})"], run)
                           for i, name in enumerate(variants(plan))}
-                residual = resolution_rms(window(raw["v(ores)"], run), traces["nominal"],
-                                          d["resolution_scale"])
+                null = window(raw["v(onull)"], run)
+                residual = math.hypot(
+                    resolution_rms(window(raw["v(ores)"], run), traces["nominal"],
+                                   d["resolution_scale"]),
+                    math.sqrt(math.fsum(x * x for x in null) / len(null)))
                 for band in run["bands_hz"]:
                     level = band_rms(freqs, expected, band)
                     resolved = residual <= d["resolution_max_fraction"] * level
@@ -870,6 +922,8 @@ def markdown(r: dict) -> str:
         f"- Injected: drain noise (white and 1/f) of all {env['mosfets']} MOSFETs of the "
         f"netlist, and thermal noise of its {env['resistors']} `rppd` resistors (value from "
         "the model at 0.1 V, stationary). No device was selected out.",
+        *(["- Injected: thermal noise of each gate resistance, a series voltage source."]
+          if "gate_resistance_ohm" in r else []),
         "- Not injected: induced gate noise and its correlation with drain noise, gate "
         "leakage and junction shot noise, resistor flicker noise, noise of the capacitors, "
         "supply, ground, substrate and EN noise, layout parasitics beyond those in the "
@@ -974,9 +1028,9 @@ def checks_markdown(r: dict) -> str:
         f"- Nominal source passes at {len(dens) - len(failing)} of {len(dens)} points"
         + ("; does not pass at " + ", ".join(f"`{k}` ({dens[k]['nominal']['grade']})"
                                             for k in failing) if failing else ""),
-        "- Where the error is far below zero, `.noise` holds noise beyond `sid + sfl/f` that the "
-        "injected source does not carry. It is not modelled; how much it matters to core jitter "
-        "has not been established.", "",
+        "- The source is `sid` and `sfl/f` at the drain plus 4kT·Rg in series with the gate, "
+        "Rg per geometry from `.noise`: " + ", ".join(
+            f"{k} {v:.2f} Ω" for k, v in r["gate_resistance_ohm"].items()) + ".", "",
         *density_markdown(plan, dens), "",
         "## Environment", "",
         f"- ngspice (local): {env['ngspice']}",
@@ -992,7 +1046,7 @@ def checks_markdown(r: dict) -> str:
 
 def evidence_files(plan: dict, work: Path, todo: dict, extra: dict[str, str]) -> dict[str, Path]:
     """Name in the record bundle -> source, for this run's jobs and units only."""
-    names = [f"dut-on-{plan['core']['seeds'][0]}.spice", "ref.spice", "ka-ref.spice",
+    names = [f"dut-on-{plan['core']['seeds'][0]}.spice", "ref.spice", "rg.spice", "ka-ref.spice",
              "inv.noise.txt", "inv-bias.spice", "inv-noise.spice"]
     for job, units in todo.items():
         names += [f"{job}-request.json", f"{job}-report.json"]
@@ -1057,14 +1111,15 @@ def main(argv: list[str] | None = None) -> int:
     make_tables(plan, work, classes)
     print("references", flush=True)
     refs = references(plan, work)
+    rg = gate_resistances(plan, work, classes)
     if args.checks_only:
         return checks_only(plan, work, pdk, version, refs, args.checks_only,
-                           jobs(plan, work, resistances(plan, work, netlist),
-                                inverter_reference(plan, work))["checks"])
+                           jobs(plan, work, resistances(plan, work, netlist), rg,
+                                inverter_reference(plan, work))["checks"], rg)
     ka_ref = known_reference(plan, work)
     ohms = resistances(plan, work, netlist)
     vload = inverter_reference(plan, work)
-    todo = jobs(plan, work, ohms, vload)
+    todo = jobs(plan, work, ohms, rg, vload)
     if args.extra_refused:
         local_unit(work, "floor", "off", *todo.pop("extra")["off"])
         extra = {"off": "floor"}
@@ -1100,6 +1155,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     record = {
         "plan": plan, "environment": env, "resistor_ohm": ohms,
+        "gate_resistance_ohm": rg,
         "table_sha256": {f"{c}.{k}": sha256_file(work / f"{c}.{k}.table")
                          for c in sorted(classes) for k in "wf"},
         "core": analyse_core(plan, work, extra),
@@ -1122,14 +1178,14 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def checks_only(plan: dict, work: Path, pdk, version: str, refs: dict, supersedes: str,
-                units: dict) -> int:
+                units: dict, rg: dict[str, float]) -> int:
     try:
         report = submit(plan, work, "checks", units)
     except (BenchError, ValueError) as exc:
         print(f"checks: {exc}", file=sys.stderr)
         return 2
     record = {
-        "supersedes": supersedes, "plan": plan,
+        "supersedes": supersedes, "plan": plan, "gate_resistance_ohm": rg,
         "environment": {
             "ngspice": version, "pdk": pdk.provenance(),
             "git": f"{_git('rev-parse', '--short', 'HEAD')} on "
@@ -1141,7 +1197,7 @@ def checks_only(plan: dict, work: Path, pdk, version: str, refs: dict, supersede
     record_id, keep = reserve_record_id(SIM_DIR.parent, BENCH,
                                         git={"short": _git("rev-parse", "--short", "HEAD")})
     record = {"id": record_id, **record}
-    names = ["checks-request.json", "checks-report.json", "ref.spice",
+    names = ["checks-request.json", "checks-report.json", "ref.spice", "rg.spice",
              *[f"{u}.spice" for u in units if u.startswith(("d-nmos-off-", "d-nmos-mid-"))]]
     names += [p.name for p in work.glob("ref.*.txt")]
     copy_evidence({n: work / n for n in names}, keep)
