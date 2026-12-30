@@ -568,7 +568,8 @@ def report_problems(work: Path, job: str, report: dict, units: dict) -> list[str
     return problems
 
 
-def submit(plan: dict, work: Path, name: str, units: dict) -> dict:
+def submit(plan: dict, work: Path, name: str, units: dict,
+           attach: str | None = None) -> dict:
     report_path, result = work / f"{name}-report.json", work / f"{name}-result.json"
     now = digests(work, units)
     # written before any reuse, so an edited or deleted copy is never published
@@ -586,7 +587,8 @@ def submit(plan: dict, work: Path, name: str, units: dict) -> dict:
     shutil.rmtree(work / name, ignore_errors=True)
     proc = subprocess.run(
         ["klt", "sim", str(path), "--backend", "batch", "--wait-for-capacity", "600",
-         "-o", str(work / name), "--format", "json"], capture_output=True, text=True)
+         "-o", str(work / name), "--format", "json",
+         *(["--attach", attach] if attach else [])], capture_output=True, text=True)
     (work / f"{name}-stderr.log").write_text(proc.stderr)
     report_path.write_text(proc.stdout)
     if not proc.stdout.strip():
@@ -1096,7 +1098,11 @@ def main(argv: list[str] | None = None) -> int:
                              "run only its noise-off unit, alone on this host")
     parser.add_argument("--checks-only", metavar="RECORD",
                         help="run and record only the fixed-bias check, superseding parts of RECORD")
+    parser.add_argument("--attach", metavar="JOB_ID",
+                        help="with --checks-only: collect that already submitted job")
     args = parser.parse_args(argv)
+    if args.attach and not args.checks_only:
+        parser.error("--attach needs --checks-only")
     plan = json.loads((BENCH / "bias_plan.json").read_text())
     pdk = find_pdk(SIM_DIR)
     version = ngspice_version()
@@ -1126,7 +1132,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.checks_only:
         return checks_only(plan, work, pdk, version, refs, args.checks_only,
                            jobs(plan, work, resistances(plan, work, netlist), rg,
-                                inverter_reference(plan, work))["checks"], rg)
+                                inverter_reference(plan, work))["checks"], rg,
+                           args.attach)
     ka_ref = known_reference(plan, work)
     ohms = resistances(plan, work, netlist)
     vload = inverter_reference(plan, work)
@@ -1189,9 +1196,9 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def checks_only(plan: dict, work: Path, pdk, version: str, refs: dict, supersedes: str,
-                units: dict, rg: dict[str, float]) -> int:
+                units: dict, rg: dict[str, float], attach: str | None = None) -> int:
     try:
-        report = submit(plan, work, "checks", units)
+        report = submit(plan, work, "checks", units, attach)
     except (BenchError, ValueError) as exc:
         print(f"checks: {exc}", file=sys.stderr)
         return 2

@@ -225,6 +225,13 @@ class Reuse(unittest.TestCase):
                 biasbench.submit(self.PLAN, work, "j", units)
             self.assertEqual(run.call_count, 1, path)
 
+    def test_attach_collects_the_named_job_and_still_checks_its_hashes(self):
+        units = {"u": (".lib models/r.lib typ", [])}
+        with self.fake_klt(self.work, b"A", {"deck_sha256": "0"}) as run:
+            with self.assertRaisesRegex(biasbench.BenchError, "does not match"):
+                biasbench.submit(self.PLAN, self.work, "j", units, "klt-sim-x")
+        self.assertEqual(run.call_args[0][0][-2:], ["--attach", "klt-sim-x"])
+
     def test_a_report_of_other_files_is_refused(self):
         units = {"u": (".lib models/r.lib typ", [])}
         for forged in ({"deck_sha256": "0"}, {"input_sha256": {}}, {"include_sha256": {}},

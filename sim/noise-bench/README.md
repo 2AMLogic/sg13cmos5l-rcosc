@@ -79,6 +79,16 @@ cd sim && python3 -m harness.biasbench --work /path/to/scratch   # local units +
   4kT·Rg series voltage, Rg per geometry from `.noise`. At a fixed bias its
   drain current is what a device behind that source draws beyond a quiet twin.
   The known-answer ramp has no device, so its reference excludes this part.
+  That subtraction is of powers, which assumes the two parts are uncorrelated.
+  The table lookup reads Vgs at the outer gate node, without the injected noise.
+  A missing or non-positive contribution stops the run.
+- **Why PMOS Rg is so much smaller**: the model cards used (`rfmode=0`) set
+  neither `rshg` nor `rgo`, only `rint`, a contact term that falls as 1/(W·L):
+  1.3025e-11 Ω·m² (NMOS), 1e-12 Ω·m² (PMOS). A local `.noise` probe at
+  `mos_tt`, 27 °C, W = 1/2/4 µm and L = 0.13/0.26/1 µm gave exactly
+  `rint/(W·L)` for NMOS (100.19 Ω at 1/0.13). PMOS scales as 1/W but is 0.646,
+  0.756 and 0.914 times `rint/(W·L)` at those lengths (2.48 Ω at 2/0.13). That
+  length factor is not explained here.
 - **Not modelled**: induced gate noise as a separate gate-drain correlated
   source, and gate and junction noise.
 - **Resolution**: a 1000× copy of the nominal current shows what the solver
@@ -87,6 +97,10 @@ cd sim && python3 -m harness.biasbench --work /path/to/scratch   # local units +
   all devices and fails if they leave the tables, which `table3d` would clamp.
 
 `bias_plan.json` holds every number; commit it before a run.
+
+If the session ends while the `--checks-only` job is still on the fleet, rerun
+the same command with `--attach JOB_ID` to collect it. The collected report is
+accepted only if its deck, input, model and output hashes match.
 
 ## Records
 
