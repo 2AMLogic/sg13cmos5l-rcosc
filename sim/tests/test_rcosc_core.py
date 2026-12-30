@@ -1,3 +1,4 @@
+import csv
 import hashlib
 import json
 import shutil
@@ -84,6 +85,21 @@ class ClockTests(unittest.TestCase):
                     analyze.IncompleteWaveform, "before the 1200.0 ns stop time"):
                 self.grade(t_stop=t_stop)
 
+    def test_every_required_column_is_checked_before_grading(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wave = Path(tmp) / "wave.txt"
+            write_wave(wave, t_stop=1)
+            names = wave.read_text().splitlines()[0].split()
+            for missing in names:
+                with self.subTest(missing=missing):
+                    # Whole header and whole rows through t_stop, but one missing vector.
+                    header = [n for n in names if n != missing]
+                    wave.write_text(" ".join(header) + "\n" + " ".join(
+                        "1.2e-6" if n == "time" else "0" for n in header) + "\n")
+                    with self.assertRaises(analyze.IncompleteWaveform) as error:
+                        analyze.analyze(wave, 1.2, 20.0, 1200.0)
+                    self.assertIn(f"missing columns: {missing}", str(error.exception))
+
     def test_stopped_output_and_missed_toggle_fail(self):
         for kw in ({"out_stop": 800}, {"skip_toggle": 25}):
             with self.subTest(**kw):
@@ -166,7 +182,7 @@ class ReuseTests(unittest.TestCase):
         for name in [*names, "s/u/wave.txt"]:
             (self.work / name).write_text(name)
         sha = lambda name: deck.harness_pdk.sha256_file(self.work / name)
-        unit = {"id": "u", "deck_sha256": hashlib.sha256(b"deck").hexdigest(),
+        unit = {"id": "u", "status": "pass", "deck_sha256": hashlib.sha256(b"deck").hexdigest(),
                 "input_sha256": {n: sha(n) for n in names if n != "models/a.lib"},
                 "include_sha256": {"models/a.lib": sha("models/a.lib")},
                 "output_sha256": {"wave.txt": sha("s/u/wave.txt")}}
@@ -245,6 +261,58 @@ class InputTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "unverified"):
                     deck.stage(self.work)
 
+    def test_mismatch_batch_keeps_good_draws_and_diagnoses_bad_ones_in_csv(self):
+        work, out = self.tmp / "batch", self.tmp / "out"
+        point = deck.Point(mos="mos_ff_mismatch")
+        draws = [(point, seed) for seed in (101, 102, 103)]
+
+        def klt(command, **kwargs):
+            self.assertEqual(command, ["klt", "sim", str(work / "grid-request.json"),
+                                       "--backend", "batch", "--wait-for-capacity", "600",
+                                       "-o", str(work / "grid"), "--format", "json"])
+            request = json.loads((work / "grid-request.json").read_text())
+            self.assertEqual(request["batch"]["job_ceiling_check"], "split")
+            self.assertEqual(request["batch"]["max_units_per_job"], mismatch.MAX_UNITS_PER_JOB)
+            units = []
+            for (_, seed), spec in zip(draws, request["decks"], strict=True):
+                unit = spec["id"]
+                self.assertEqual(spec["outputs"], ["wave.txt"])
+                path = work / spec["deck"]
+                self.assertIn(f".option seed={seed}\n", path.read_text())
+                if seed == 102:
+                    units.append({"id": unit, "status": "timeout",
+                                  "diagnostics": [{"message": "engine timed out"}]})
+                    continue
+                directory = work / "grid" / unit
+                directory.mkdir(parents=True)
+                (directory / "stdout.bin").write_text(
+                    "".join(f"{v} = 0.002\n" for v in mismatch.PROBES.values()))
+                (directory / "stderr.bin").write_bytes(b"")
+                wave = directory / "wave.txt"
+                write_undivided(wave)
+                if seed == 101:
+                    wave.write_text("time v(out)\n0 0\n1.2e-6 0\n")
+                sha = deck.harness_pdk.sha256_file
+                units.append({"id": unit, "status": "pass", "deck_sha256": sha(path),
+                              "input_sha256": {n: sha(work / n) for n in spec["inputs"]},
+                              "output_sha256": {"wave.txt": sha(wave)}})
+            report = {"status": "error", "units": list(reversed(units)),
+                      "environment": {"engine_version": "47"}}
+            return SimpleNamespace(returncode=4, stdout=json.dumps(report), stderr="")
+
+        with mock.patch.object(mismatch, "jobs", return_value=draws), \
+                mock.patch.object(campaign.subprocess, "run", side_effect=klt), \
+                mock.patch("builtins.print"), self.assertRaisesRegex(ValueError, "2 simulations failed"):
+            mismatch.run(work, out, "commit")
+        with (out / "draws.csv").open() as f:
+            bad, timeout, good = csv.DictReader(f)
+        self.assertEqual([r["seed"] for r in (bad, timeout, good)], ["101", "102", "103"])
+        self.assertEqual([r["status"] for r in (bad, timeout, good)], ["failed", "failed", "settled"])
+        self.assertIn("missing columns", bad["detail"])
+        self.assertIn("engine timed out", timeout["detail"])
+        self.assertEqual(good["mhil_delvto_v"], "0.002")
+        self.assertEqual(json.loads((out / "inputs.json").read_text())["ngspice"], "47")
+
 
 class ProbeTests(unittest.TestCase):
     def test_failed_simulation_never_reads_an_earlier_waveform(self):
@@ -283,16 +351,11 @@ class MismatchTests(unittest.TestCase):
 
 class TruncatedDrawTests(unittest.TestCase):
     def draw(self, cut):
-        """mismatch.simulate on a successful ngspice whose wave.txt is ``cut`` short."""
-        def ngspice(*args, cwd, **kw):
-            write_undivided(cwd / "wave.txt")
-            (cwd / "wave.txt").write_text(cut((cwd / "wave.txt").read_text()))
-            log = "".join(f"{v} = 0\n" for v in mismatch.PROBES.values())
-            return SimpleNamespace(returncode=0, stdout=log, stderr="")
-
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(mismatch.subprocess, "run", ngspice):
-            return mismatch.simulate(Path(tmp), "ngspice", (deck.Point(), None))
+        with tempfile.TemporaryDirectory() as tmp:
+            wave = Path(tmp) / "wave.txt"
+            write_undivided(wave)
+            wave.write_text(cut(wave.read_text()))
+            return mismatch.measure(wave, deck.Point())
 
     def test_partial_waveform_is_a_failed_measurement_not_a_circuit_result(self):
         row_end = lambda text, ns: text.index("\n", text.index(f"\n{ns}e-9 ") + 1)
@@ -304,10 +367,8 @@ class TruncatedDrawTests(unittest.TestCase):
             "empty file": (lambda s: "", "no complete header"),
         }
         for name, (cut, detail) in cuts.items():
-            with self.subTest(name):
-                row = self.draw(cut)
-                self.assertEqual(row["status"], "failed")
-                self.assertIn(detail, row["detail"])
+            with self.subTest(name), self.assertRaisesRegex(analyze.IncompleteWaveform, detail):
+                self.draw(cut)
         self.assertEqual(self.draw(lambda s: s)["status"], "settled")
 
 

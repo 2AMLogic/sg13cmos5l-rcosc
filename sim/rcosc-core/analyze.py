@@ -1,8 +1,7 @@
 """Turn a wave.txt from deck.py into the recorded quantities (issue #4).
 
-A waveform with a partial row, or one ending before the requested stop time,
-is a failed measurement: ``analyze`` raises ``IncompleteWaveform`` rather than
-grading the circuit on it.
+Missing vectors, partial rows and traces ending before the requested stop
+time raise ``IncompleteWaveform`` before the circuit is graded.
 
 Definitions (all from the simulated waveform, core = before the divider):
 
@@ -40,12 +39,19 @@ class IncompleteWaveform(ValueError):
 
 
 def read(path: Path) -> dict[str, list[float]]:
-    """Columns by name. Every line, header included, must be whole."""
+    """Read the required vectors by name. Every line, header included, must be whole."""
     with path.open() as handle:
         header = handle.readline()
         if not header.endswith("\n"):
             raise IncompleteWaveform(f"{path.name}: no complete header line")
         names = header.split()
+        required = {"time", "v(out)", "v(xdut.cap)", "v(xdut.drv)", "v(xdut.vh)",
+                    "v(xdut.vl)", "v(xdut.nb)", "v(xdut.pb)", "v(xdut.st)", "i(vdd)"}
+        missing = required.difference(names)
+        if missing:
+            raise IncompleteWaveform(f"{path.name}: missing columns: {', '.join(sorted(missing))}")
+        if len(names) != len(set(names)):
+            raise IncompleteWaveform(f"{path.name}: duplicate column names")
         columns: list[list[float]] = [[] for _ in names]
         for number, line in enumerate(handle, 2):
             values = line.split()
