@@ -457,6 +457,32 @@ def passed_report(path: Path) -> dict | None:
     return report if report.get("status") == "pass" else None
 
 
+def model_files(work: Path, text: str) -> set[str]:
+    """Every model library the deck's ``.lib`` lines can load, following nested
+    ``.include`` and ``.lib`` references. All sections of a file are followed, as
+    the batch report's ``include_sha256`` does."""
+    todo = [ln.split()[1] for ln in text.splitlines() if ln.lower().startswith(".lib ")]
+    found: set[str] = set()
+    while todo:
+        name = todo.pop()
+        if name in found:
+            continue
+        found.add(name)
+        path = work / name
+        if not path.is_file():
+            continue  # stays required, and cannot match a digest
+        for line in path.read_text(errors="replace").splitlines():
+            words = line.split()
+            if not words:
+                continue
+            key = words[0].lower()
+            # ".lib name" opens a section; ".lib file section" loads another file
+            if key in (".include", ".inc") and len(words) > 1 or key == ".lib" and len(words) > 2:
+                child = os.path.join(os.path.dirname(name), words[1].strip("\"'"))
+                todo.append(Path(os.path.normpath(child)).as_posix())
+    return found
+
+
 def report_problems(work: Path, job: str, report: dict, units: dict) -> list[str]:
     """Why ``report`` is not a simulation of ``units`` with the files now in
     ``work``; empty if its results may be used. The batch report's per-unit
@@ -469,8 +495,7 @@ def report_problems(work: Path, job: str, report: dict, units: dict) -> list[str
         sent, included = u.get("input_sha256") or {}, u.get("include_sha256") or {}
         files = {**sent, **included}
         # every input and OSDI binary was sent, every library of the deck was read
-        needed = {*inputs, *(f"{n}.osdi" for n in OSDI),
-                  *(ln.split()[1] for ln in text.splitlines() if ln.startswith(".lib "))}
+        needed = {*inputs, *(f"{n}.osdi" for n in OSDI), *model_files(work, text)}
         bad = [] if u.get("deck_sha256") == now[unit]["deck"] else ["deck"]
         bad += sorted(needed - set(files))
         bad += sorted(n for n, h in files.items() if now[unit].get(n) != h)
@@ -486,6 +511,11 @@ def report_problems(work: Path, job: str, report: dict, units: dict) -> list[str
 def submit(plan: dict, work: Path, name: str, units: dict) -> dict:
     report_path, result = work / f"{name}-report.json", work / f"{name}-result.json"
     now = digests(work, units)
+    # written before any reuse, so an edited or deleted copy is never published
+    for unit, (text, _) in units.items():
+        (work / f"{unit}.spice").write_text(text)
+    path = work / f"{name}-request.json"
+    path.write_text(json.dumps(request(plan, units), indent=1) + "\n")
     done = read_json(result)
     if (done and done["inputs"] == now and done["report"].get("status") == "pass"
             and not report_problems(work, name, done["report"], units)):
@@ -494,10 +524,6 @@ def submit(plan: dict, work: Path, name: str, units: dict) -> dict:
     result.unlink(missing_ok=True)
     report_path.unlink(missing_ok=True)
     shutil.rmtree(work / name, ignore_errors=True)
-    for unit, (text, _) in units.items():
-        (work / f"{unit}.spice").write_text(text)
-    path = work / f"{name}-request.json"
-    path.write_text(json.dumps(request(plan, units), indent=1) + "\n")
     proc = subprocess.run(
         ["klt", "sim", str(path), "--backend", "batch", "--wait-for-capacity", "600",
          "-o", str(work / name), "--format", "json"], capture_output=True, text=True)
@@ -521,8 +547,13 @@ def local_unit(work: Path, job: str, unit: str, text: str, inputs: list[str]) ->
     where = work / job / unit
     result = where / "result.json"
     now = digests(work, {unit: (text, inputs)})[unit]
-    raw = where / "out.raw"
-    if raw.is_file() and read_json(result) == {"inputs": now, "raw": sha256_file(raw)}:
+    raw, log = where / "out.raw", where / f"{unit}.log"
+
+    def outputs() -> dict:
+        return {"inputs": now, "raw": sha256_file(raw), "log": sha256_file(log)}
+
+    if raw.is_file() and log.is_file() and read_json(result) == outputs():
+        (where / f"{unit}.spice").write_text(text)
         return
     shutil.rmtree(where, ignore_errors=True)
     where.mkdir(parents=True)
@@ -530,7 +561,7 @@ def local_unit(work: Path, job: str, unit: str, text: str, inputs: list[str]) ->
         shutil.copy2(work / n, where / n)
     shutil.copytree(work / "models", where / "models")
     local(where, unit, text)
-    publish(result, {"inputs": now, "raw": sha256_file(raw)})
+    publish(result, outputs())
 
 
 def raw_of(work: Path, job: str, unit: str) -> Path:
@@ -978,6 +1009,15 @@ def evidence_files(plan: dict, work: Path, todo: dict, extra: dict[str, str]) ->
     return out
 
 
+def copy_evidence(files: dict[str, Path], keep: Path) -> None:
+    """Copy the whole bundle; a missing file fails the run."""
+    missing = sorted(name for name, path in files.items() if not path.is_file())
+    if missing:
+        raise BenchError("evidence files missing: " + ", ".join(missing))
+    for name, path in files.items():
+        shutil.copy2(path, keep / name)
+
+
 def job_id(report: dict) -> str:
     remote = report.get("environment", {}).get("remote", {})
     return str(remote.get("job_id") or remote.get("id") or "unknown")
@@ -1070,9 +1110,7 @@ def main(argv: list[str] | None = None) -> int:
     record_id, keep = reserve_record_id(SIM_DIR.parent, BENCH,
                                         git={"short": _git("rev-parse", "--short", "HEAD")})
     record = {"id": record_id, **record}
-    for name, path in evidence_files(plan, work, todo, extra).items():
-        if path.is_file():
-            shutil.copy2(path, keep / name)
+    copy_evidence(evidence_files(plan, work, todo, extra), keep)
     records = BENCH / "records"
     with open(records / f"{record_id}.json", "x") as f:
         f.write(json.dumps(record, indent=1, allow_nan=False) + "\n")
@@ -1103,10 +1141,10 @@ def checks_only(plan: dict, work: Path, pdk, version: str, refs: dict, supersede
     record_id, keep = reserve_record_id(SIM_DIR.parent, BENCH,
                                         git={"short": _git("rev-parse", "--short", "HEAD")})
     record = {"id": record_id, **record}
-    for pattern in ("checks-request.json", "checks-report.json", "ref.spice", "ref.*.txt",
-                    "d-nmos-off-*.spice", "d-nmos-mid-*.spice"):
-        for path in work.glob(pattern):
-            shutil.copy2(path, keep / path.name)
+    names = ["checks-request.json", "checks-report.json", "ref.spice",
+             *[f"{u}.spice" for u in units if u.startswith(("d-nmos-off-", "d-nmos-mid-"))]]
+    names += [p.name for p in work.glob("ref.*.txt")]
+    copy_evidence({n: work / n for n in names}, keep)
     records = BENCH / "records"
     with open(records / f"{record_id}.json", "x") as f:
         f.write(json.dumps(record, indent=1, allow_nan=False) + "\n")

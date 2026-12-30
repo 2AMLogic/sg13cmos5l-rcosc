@@ -211,6 +211,53 @@ class Reuse(unittest.TestCase):
                 with self.assertRaisesRegex(biasbench.BenchError, "does not match"):
                     biasbench.submit(self.PLAN, self.work, "j", units)
 
+    def test_a_nested_library_missing_from_the_report_is_refused(self):
+        models = self.work / "models"
+        (models / "r.lib").write_text(".LIB typ\n .include nested.lib\n.ENDL\n")
+        (models / "nested.lib").write_text("1k")
+        units = {"u": (".lib models/r.lib typ", [])}
+        self.assertEqual(biasbench.model_files(self.work, units["u"][0]),
+                         {"models/r.lib", "models/nested.lib"})
+        # the stand-in report carries the top library only
+        with self.fake_klt(self.work, b"A"):
+            with self.assertRaisesRegex(biasbench.BenchError, "nested.lib"):
+                biasbench.submit(self.PLAN, self.work, "j", units)
+
+    def test_archived_report_lists_every_library_the_walk_requires(self):
+        bundle = biasbench.BENCH / "corners" / "20261230-004951-dbe951f"
+        report = json.loads((bundle / "seeds-report.json").read_text())
+        listed = {n for n in report["units"][0]["include_sha256"] if n.startswith("models/")}
+        try:
+            models = biasbench.find_pdk(SIM).path / "libs.tech" / "ngspice" / "models"
+        except Exception as exc:  # no PDK on this machine
+            self.skipTest(str(exc))
+        (self.work / "pdk").mkdir()
+        (self.work / "pdk" / "models").symlink_to(models)
+        deck = (bundle / "on-7201.spice").read_text()
+        self.assertEqual(biasbench.model_files(self.work / "pdk", deck), listed)
+
+    def test_a_cache_hit_restores_the_deck_and_request(self):
+        work, units = self.work, {"u": ("deck A", [])}
+        with self.fake_klt(work, b"A"):
+            biasbench.submit(self.PLAN, work, "j", units)
+        request = (work / "j-request.json").read_text()
+        (work / "u.spice").write_text("edited")
+        (work / "j-request.json").unlink()
+        with self.fake_klt(work, b"B") as run:
+            biasbench.submit(self.PLAN, work, "j", units)
+        self.assertEqual(run.call_count, 0)
+        self.assertEqual((work / "u.spice").read_text(), "deck A")
+        self.assertEqual((work / "j-request.json").read_text(), request)
+
+    def test_an_incomplete_bundle_is_not_copied(self):
+        (self.work / "here").write_text("x")
+        keep = self.work / "keep"
+        keep.mkdir()
+        with self.assertRaisesRegex(biasbench.BenchError, "gone"):
+            biasbench.copy_evidence({"here": self.work / "here",
+                                     "gone": self.work / "gone"}, keep)
+        self.assertEqual(list(keep.iterdir()), [])
+
     def test_leftover_units_are_neither_analysed_nor_kept(self):
         work, plan = self.work, archived()["plan"]
         for leftover in ("replay", "half", "off-half"):
@@ -253,12 +300,15 @@ class Reuse(unittest.TestCase):
         def fake(where, name, text):
             calls.append(text)
             (where / "out.raw").write_text((where / "dut").read_text())
+            (where / f"{name}.log").write_text("log")
 
         with mock.patch.object(biasbench, "local", side_effect=fake):
             run = lambda: biasbench.local_unit(work, "extra", "off", "wrapper", ["dut"])
             run()
+            (work / "extra" / "off" / "off.spice").write_text("edited")
             run()
             self.assertEqual(len(calls), 1)
+            self.assertEqual((work / "extra" / "off" / "off.spice").read_text(), "wrapper")
             (work / "dut").write_text("410 fF")
             run()
             self.assertEqual(len(calls), 2)
