@@ -1,7 +1,7 @@
 # trim-bank
 
 Sweeps of the trim bank (`design/rcosc_trim.spice`, decoder
-`design/trim_decode.spice`), issue #5. Design and budgets:
+`design/trim_decode.spice`), issues #5 and #23. Design and budgets:
 [decision record 0003](../../spec/decision-records/0003-trim-bank.md).
 
 ```
@@ -29,7 +29,25 @@ stored beside them.
 The sweeps drive the bank's select lines from ideal sources (`bank.selects`);
 the decoder is checked against that mapping separately.
 
-## Completed data and records
+## Undivided core (#23)
+
+The current campaign uses the #18 latch output directly. Frequency screening at
+25 °C checks one driver rise per output cycle and retains the #5 short windows.
+It sweeps every code at `mos_tt` for typical, fast and slow R·C. The other four
+MOS corners use endpoints and a 17-code window around the predicted crossing
+at both R·C extremes. The coverage record checks the signed ±0.5% calibration
+error and an unused code at each end.
+
+The `duty` stage sweeps all 384 codes at `mos_ff`, 125 °C, 1.32 V and 20 fF.
+It uses typical passives, nominal capacitor scale and zero temperature
+coefficient for comparison with the #18 bare-core point. EN crosses 0.66 V
+at 20.5 ns. The trace ends at 10020.5 ns, and the final 5000 ns supply the
+complete cycles for the §1.2 duty screen. The duty record reports extrema,
+out-of-range codes and unsettled points. Per-code cycle counts and extrema
+are in `results.json`. Run the batch and report commands above to generate
+these records.
+
+## Divided-core data and records (#5)
 
 Run `20261229-051920-0226398` is complete
 ([`results.json`](runs/20261229-051920-0226398/results.json),

@@ -340,7 +340,7 @@ C {devices/lab_pin.sym} 420 1230 0 1 {name=p63_D lab=DRV}
 C {devices/lab_pin.sym} 380 1200 0 1 {name=p63_G lab=DB}
 C {devices/lab_pin.sym} 420 1170 0 1 {name=p63_S lab=VDD}
 C {devices/lab_pin.sym} 420 1200 0 1 {name=p63_B lab=VDD}
-C {sg13cmos5l_pr/rppd.sym} 600 1200 0 0 {name=RTIM w=1u l=39u model=rppd body=VSS spiceprefix=X b=0 m=1 mm_ok=1}
+C {sg13cmos5l_pr/rppd.sym} 600 1200 0 0 {name=RTIM w=1u l=84u model=rppd body=VSS spiceprefix=X b=0 m=1 mm_ok=1}
 C {devices/lab_pin.sym} 600 1170 0 1 {name=p64_P lab=DRV}
 C {devices/lab_pin.sym} 600 1230 0 1 {name=p64_M lab=CAP}
 C {devices/capa.sym} 800 1200 0 0 {name=CLAY_BANK m=1 value=150f}
@@ -658,123 +658,23 @@ C {devices/lab_pin.sym} 1800 2830 0 1 {name=p150_m lab=VSS}
 C {devices/capa.sym} 0 3000 0 0 {name=CLAY_LD m=1 value=5f}
 C {devices/lab_pin.sym} 0 2970 0 1 {name=p151_p lab=LD}
 C {devices/lab_pin.sym} 0 3030 0 1 {name=p151_m lab=VSS}
-C {sg13cmos5l_pr/sg13_lv_nmos.sym} 200 3000 0 0 {name=Mfm1n l=0.13u w=1u ng=1 m=1 mm_ok=1 model=sg13_lv_nmos spiceprefix=X}
-C {devices/lab_pin.sym} 220 2970 0 1 {name=p152_D lab=FG}
-C {devices/lab_pin.sym} 180 3000 0 1 {name=p152_G lab=CHGB}
-C {devices/lab_pin.sym} 220 3030 0 1 {name=p152_S lab=FM}
+C {sg13cmos5l_pr/sg13_lv_nmos.sym} 200 3000 0 0 {name=Mo1n l=0.13u w=1u ng=1 m=1 mm_ok=1 model=sg13_lv_nmos spiceprefix=X}
+C {devices/lab_pin.sym} 220 2970 0 1 {name=p152_D lab=OB}
+C {devices/lab_pin.sym} 180 3000 0 1 {name=p152_G lab=CHG}
+C {devices/lab_pin.sym} 220 3030 0 1 {name=p152_S lab=VSS}
 C {devices/lab_pin.sym} 220 3000 0 1 {name=p152_B lab=VSS}
-C {sg13cmos5l_pr/sg13_lv_pmos.sym} 400 3000 0 0 {name=Mfm1p l=0.13u w=2u ng=1 m=1 mm_ok=1 model=sg13_lv_pmos spiceprefix=X}
-C {devices/lab_pin.sym} 420 3030 0 1 {name=p153_D lab=FG}
+C {sg13cmos5l_pr/sg13_lv_pmos.sym} 400 3000 0 0 {name=Mo1p l=0.13u w=2u ng=1 m=1 mm_ok=1 model=sg13_lv_pmos spiceprefix=X}
+C {devices/lab_pin.sym} 420 3030 0 1 {name=p153_D lab=OB}
 C {devices/lab_pin.sym} 380 3000 0 1 {name=p153_G lab=CHG}
-C {devices/lab_pin.sym} 420 2970 0 1 {name=p153_S lab=FM}
+C {devices/lab_pin.sym} 420 2970 0 1 {name=p153_S lab=VDD}
 C {devices/lab_pin.sym} 420 3000 0 1 {name=p153_B lab=VDD}
-C {sg13cmos5l_pr/sg13_lv_pmos.sym} 600 3000 0 0 {name=Mfmnpa l=0.13u w=1u ng=1 m=1 mm_ok=1 model=sg13_lv_pmos spiceprefix=X}
-C {devices/lab_pin.sym} 620 3030 0 1 {name=p154_D lab=FMB}
-C {devices/lab_pin.sym} 580 3000 0 1 {name=p154_G lab=FM}
-C {devices/lab_pin.sym} 620 2970 0 1 {name=p154_S lab=VDD}
-C {devices/lab_pin.sym} 620 3000 0 1 {name=p154_B lab=VDD}
-C {sg13cmos5l_pr/sg13_lv_pmos.sym} 800 3000 0 0 {name=Mfmnpb l=0.13u w=1u ng=1 m=1 mm_ok=1 model=sg13_lv_pmos spiceprefix=X}
-C {devices/lab_pin.sym} 820 3030 0 1 {name=p155_D lab=FMB}
-C {devices/lab_pin.sym} 780 3000 0 1 {name=p155_G lab=EN}
+C {sg13cmos5l_pr/sg13_lv_nmos.sym} 600 3000 0 0 {name=Mo2n l=0.13u w=3u ng=1 m=1 mm_ok=1 model=sg13_lv_nmos spiceprefix=X}
+C {devices/lab_pin.sym} 620 2970 0 1 {name=p154_D lab=CLK_OUT}
+C {devices/lab_pin.sym} 580 3000 0 1 {name=p154_G lab=OB}
+C {devices/lab_pin.sym} 620 3030 0 1 {name=p154_S lab=VSS}
+C {devices/lab_pin.sym} 620 3000 0 1 {name=p154_B lab=VSS}
+C {sg13cmos5l_pr/sg13_lv_pmos.sym} 800 3000 0 0 {name=Mo2p l=0.13u w=6u ng=1 m=1 mm_ok=1 model=sg13_lv_pmos spiceprefix=X}
+C {devices/lab_pin.sym} 820 3030 0 1 {name=p155_D lab=CLK_OUT}
+C {devices/lab_pin.sym} 780 3000 0 1 {name=p155_G lab=OB}
 C {devices/lab_pin.sym} 820 2970 0 1 {name=p155_S lab=VDD}
 C {devices/lab_pin.sym} 820 3000 0 1 {name=p155_B lab=VDD}
-C {sg13cmos5l_pr/sg13_lv_nmos.sym} 1000 3000 0 0 {name=Mfmnna l=0.13u w=1u ng=1 m=1 mm_ok=1 model=sg13_lv_nmos spiceprefix=X}
-C {devices/lab_pin.sym} 1020 2970 0 1 {name=p156_D lab=FMB}
-C {devices/lab_pin.sym} 980 3000 0 1 {name=p156_G lab=FM}
-C {devices/lab_pin.sym} 1020 3030 0 1 {name=p156_S lab=fmn_mid}
-C {devices/lab_pin.sym} 1020 3000 0 1 {name=p156_B lab=VSS}
-C {sg13cmos5l_pr/sg13_lv_nmos.sym} 1200 3000 0 0 {name=Mfmnnb l=0.13u w=1u ng=1 m=1 mm_ok=1 model=sg13_lv_nmos spiceprefix=X}
-C {devices/lab_pin.sym} 1220 2970 0 1 {name=p157_D lab=fmn_mid}
-C {devices/lab_pin.sym} 1180 3000 0 1 {name=p157_G lab=EN}
-C {devices/lab_pin.sym} 1220 3030 0 1 {name=p157_S lab=VSS}
-C {devices/lab_pin.sym} 1220 3000 0 1 {name=p157_B lab=VSS}
-C {sg13cmos5l_pr/sg13_lv_nmos.sym} 1400 3000 0 0 {name=Mfm2in l=0.13u w=1u ng=1 m=1 mm_ok=1 model=sg13_lv_nmos spiceprefix=X}
-C {devices/lab_pin.sym} 1420 2970 0 1 {name=p158_D lab=FM2}
-C {devices/lab_pin.sym} 1380 3000 0 1 {name=p158_G lab=FMB}
-C {devices/lab_pin.sym} 1420 3030 0 1 {name=p158_S lab=VSS}
-C {devices/lab_pin.sym} 1420 3000 0 1 {name=p158_B lab=VSS}
-C {sg13cmos5l_pr/sg13_lv_pmos.sym} 1600 3000 0 0 {name=Mfm2ip l=0.13u w=2u ng=1 m=1 mm_ok=1 model=sg13_lv_pmos spiceprefix=X}
-C {devices/lab_pin.sym} 1620 3030 0 1 {name=p159_D lab=FM2}
-C {devices/lab_pin.sym} 1580 3000 0 1 {name=p159_G lab=FMB}
-C {devices/lab_pin.sym} 1620 2970 0 1 {name=p159_S lab=VDD}
-C {devices/lab_pin.sym} 1620 3000 0 1 {name=p159_B lab=VDD}
-C {sg13cmos5l_pr/sg13_lv_nmos.sym} 1800 3000 0 0 {name=Mfm2n l=0.13u w=1u ng=1 m=1 mm_ok=1 model=sg13_lv_nmos spiceprefix=X}
-C {devices/lab_pin.sym} 1820 2970 0 1 {name=p160_D lab=FM2}
-C {devices/lab_pin.sym} 1780 3000 0 1 {name=p160_G lab=CHG}
-C {devices/lab_pin.sym} 1820 3030 0 1 {name=p160_S lab=FM}
-C {devices/lab_pin.sym} 1820 3000 0 1 {name=p160_B lab=VSS}
-C {sg13cmos5l_pr/sg13_lv_pmos.sym} 0 3200 0 0 {name=Mfm2p l=0.13u w=2u ng=1 m=1 mm_ok=1 model=sg13_lv_pmos spiceprefix=X}
-C {devices/lab_pin.sym} 20 3230 0 1 {name=p161_D lab=FM2}
-C {devices/lab_pin.sym} -20 3200 0 1 {name=p161_G lab=CHGB}
-C {devices/lab_pin.sym} 20 3170 0 1 {name=p161_S lab=FM}
-C {devices/lab_pin.sym} 20 3200 0 1 {name=p161_B lab=VDD}
-C {sg13cmos5l_pr/sg13_lv_nmos.sym} 200 3200 0 0 {name=Mfs1n l=0.13u w=1u ng=1 m=1 mm_ok=1 model=sg13_lv_nmos spiceprefix=X}
-C {devices/lab_pin.sym} 220 3170 0 1 {name=p162_D lab=FM2}
-C {devices/lab_pin.sym} 180 3200 0 1 {name=p162_G lab=CHG}
-C {devices/lab_pin.sym} 220 3230 0 1 {name=p162_S lab=FS}
-C {devices/lab_pin.sym} 220 3200 0 1 {name=p162_B lab=VSS}
-C {sg13cmos5l_pr/sg13_lv_pmos.sym} 400 3200 0 0 {name=Mfs1p l=0.13u w=2u ng=1 m=1 mm_ok=1 model=sg13_lv_pmos spiceprefix=X}
-C {devices/lab_pin.sym} 420 3230 0 1 {name=p163_D lab=FM2}
-C {devices/lab_pin.sym} 380 3200 0 1 {name=p163_G lab=CHGB}
-C {devices/lab_pin.sym} 420 3170 0 1 {name=p163_S lab=FS}
-C {devices/lab_pin.sym} 420 3200 0 1 {name=p163_B lab=VDD}
-C {sg13cmos5l_pr/sg13_lv_pmos.sym} 600 3200 0 0 {name=Mfsnpa l=0.13u w=1u ng=1 m=1 mm_ok=1 model=sg13_lv_pmos spiceprefix=X}
-C {devices/lab_pin.sym} 620 3230 0 1 {name=p164_D lab=FG}
-C {devices/lab_pin.sym} 580 3200 0 1 {name=p164_G lab=FS}
-C {devices/lab_pin.sym} 620 3170 0 1 {name=p164_S lab=VDD}
-C {devices/lab_pin.sym} 620 3200 0 1 {name=p164_B lab=VDD}
-C {sg13cmos5l_pr/sg13_lv_pmos.sym} 800 3200 0 0 {name=Mfsnpb l=0.13u w=1u ng=1 m=1 mm_ok=1 model=sg13_lv_pmos spiceprefix=X}
-C {devices/lab_pin.sym} 820 3230 0 1 {name=p165_D lab=FG}
-C {devices/lab_pin.sym} 780 3200 0 1 {name=p165_G lab=EN}
-C {devices/lab_pin.sym} 820 3170 0 1 {name=p165_S lab=VDD}
-C {devices/lab_pin.sym} 820 3200 0 1 {name=p165_B lab=VDD}
-C {sg13cmos5l_pr/sg13_lv_nmos.sym} 1000 3200 0 0 {name=Mfsnna l=0.13u w=1u ng=1 m=1 mm_ok=1 model=sg13_lv_nmos spiceprefix=X}
-C {devices/lab_pin.sym} 1020 3170 0 1 {name=p166_D lab=FG}
-C {devices/lab_pin.sym} 980 3200 0 1 {name=p166_G lab=FS}
-C {devices/lab_pin.sym} 1020 3230 0 1 {name=p166_S lab=fsn_mid}
-C {devices/lab_pin.sym} 1020 3200 0 1 {name=p166_B lab=VSS}
-C {sg13cmos5l_pr/sg13_lv_nmos.sym} 1200 3200 0 0 {name=Mfsnnb l=0.13u w=1u ng=1 m=1 mm_ok=1 model=sg13_lv_nmos spiceprefix=X}
-C {devices/lab_pin.sym} 1220 3170 0 1 {name=p167_D lab=fsn_mid}
-C {devices/lab_pin.sym} 1180 3200 0 1 {name=p167_G lab=EN}
-C {devices/lab_pin.sym} 1220 3230 0 1 {name=p167_S lab=VSS}
-C {devices/lab_pin.sym} 1220 3200 0 1 {name=p167_B lab=VSS}
-C {sg13cmos5l_pr/sg13_lv_nmos.sym} 1400 3200 0 0 {name=Mfsin l=0.13u w=1u ng=1 m=1 mm_ok=1 model=sg13_lv_nmos spiceprefix=X}
-C {devices/lab_pin.sym} 1420 3170 0 1 {name=p168_D lab=FQ}
-C {devices/lab_pin.sym} 1380 3200 0 1 {name=p168_G lab=FG}
-C {devices/lab_pin.sym} 1420 3230 0 1 {name=p168_S lab=VSS}
-C {devices/lab_pin.sym} 1420 3200 0 1 {name=p168_B lab=VSS}
-C {sg13cmos5l_pr/sg13_lv_pmos.sym} 1600 3200 0 0 {name=Mfsip l=0.13u w=2u ng=1 m=1 mm_ok=1 model=sg13_lv_pmos spiceprefix=X}
-C {devices/lab_pin.sym} 1620 3230 0 1 {name=p169_D lab=FQ}
-C {devices/lab_pin.sym} 1580 3200 0 1 {name=p169_G lab=FG}
-C {devices/lab_pin.sym} 1620 3170 0 1 {name=p169_S lab=VDD}
-C {devices/lab_pin.sym} 1620 3200 0 1 {name=p169_B lab=VDD}
-C {sg13cmos5l_pr/sg13_lv_nmos.sym} 1800 3200 0 0 {name=Mfs2n l=0.13u w=1u ng=1 m=1 mm_ok=1 model=sg13_lv_nmos spiceprefix=X}
-C {devices/lab_pin.sym} 1820 3170 0 1 {name=p170_D lab=FQ}
-C {devices/lab_pin.sym} 1780 3200 0 1 {name=p170_G lab=CHGB}
-C {devices/lab_pin.sym} 1820 3230 0 1 {name=p170_S lab=FS}
-C {devices/lab_pin.sym} 1820 3200 0 1 {name=p170_B lab=VSS}
-C {sg13cmos5l_pr/sg13_lv_pmos.sym} 0 3400 0 0 {name=Mfs2p l=0.13u w=2u ng=1 m=1 mm_ok=1 model=sg13_lv_pmos spiceprefix=X}
-C {devices/lab_pin.sym} 20 3430 0 1 {name=p171_D lab=FQ}
-C {devices/lab_pin.sym} -20 3400 0 1 {name=p171_G lab=CHG}
-C {devices/lab_pin.sym} 20 3370 0 1 {name=p171_S lab=FS}
-C {devices/lab_pin.sym} 20 3400 0 1 {name=p171_B lab=VDD}
-C {sg13cmos5l_pr/sg13_lv_nmos.sym} 200 3400 0 0 {name=Mo1n l=0.13u w=1u ng=1 m=1 mm_ok=1 model=sg13_lv_nmos spiceprefix=X}
-C {devices/lab_pin.sym} 220 3370 0 1 {name=p172_D lab=OB}
-C {devices/lab_pin.sym} 180 3400 0 1 {name=p172_G lab=FQ}
-C {devices/lab_pin.sym} 220 3430 0 1 {name=p172_S lab=VSS}
-C {devices/lab_pin.sym} 220 3400 0 1 {name=p172_B lab=VSS}
-C {sg13cmos5l_pr/sg13_lv_pmos.sym} 400 3400 0 0 {name=Mo1p l=0.13u w=2u ng=1 m=1 mm_ok=1 model=sg13_lv_pmos spiceprefix=X}
-C {devices/lab_pin.sym} 420 3430 0 1 {name=p173_D lab=OB}
-C {devices/lab_pin.sym} 380 3400 0 1 {name=p173_G lab=FQ}
-C {devices/lab_pin.sym} 420 3370 0 1 {name=p173_S lab=VDD}
-C {devices/lab_pin.sym} 420 3400 0 1 {name=p173_B lab=VDD}
-C {sg13cmos5l_pr/sg13_lv_nmos.sym} 600 3400 0 0 {name=Mo2n l=0.13u w=3u ng=1 m=1 mm_ok=1 model=sg13_lv_nmos spiceprefix=X}
-C {devices/lab_pin.sym} 620 3370 0 1 {name=p174_D lab=CLK_OUT}
-C {devices/lab_pin.sym} 580 3400 0 1 {name=p174_G lab=OB}
-C {devices/lab_pin.sym} 620 3430 0 1 {name=p174_S lab=VSS}
-C {devices/lab_pin.sym} 620 3400 0 1 {name=p174_B lab=VSS}
-C {sg13cmos5l_pr/sg13_lv_pmos.sym} 800 3400 0 0 {name=Mo2p l=0.13u w=6u ng=1 m=1 mm_ok=1 model=sg13_lv_pmos spiceprefix=X}
-C {devices/lab_pin.sym} 820 3430 0 1 {name=p175_D lab=CLK_OUT}
-C {devices/lab_pin.sym} 780 3400 0 1 {name=p175_G lab=OB}
-C {devices/lab_pin.sym} 820 3370 0 1 {name=p175_S lab=VDD}
-C {devices/lab_pin.sym} 820 3400 0 1 {name=p175_B lab=VDD}

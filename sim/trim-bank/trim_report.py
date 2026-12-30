@@ -42,12 +42,13 @@ class Run:
         stem, rev, previous = f"{self.id}-{name}", 1, None
         while (path := folder / f"{stem if rev == 1 else f'{stem}-r{rev}'}.md").exists():
             previous, rev = path, rev + 1
+        resume_note = RESUMED if self.id == "20261229-051920-0226398" else ""
         head = [f"# {title}", "",
                 f"- Record: `{path.stem}`",
                 f"- Verdict: **{'pass' if ok else 'FAIL'}** (against the check stated below; "
                 "no spec row is ratified)",
                 f"- Spec revision: {SPEC}",
-                f"- Commit `{self.d['git_commit']}`{RESUMED}, `design/rcosc_trim.spice` sha256 "
+                f"- Commit `{self.d['git_commit']}`{resume_note}, `design/rcosc_trim.spice` sha256 "
                 f"`{self.d['netlist_sha256'][:16]}`, PDK `{self.d['inputs']['pdk_commit'][:12]}`",
                 f"- Data: `../runs/{self.id}/results.json` (per code; deck and log hashes)", ""]
         text = "\n".join(head + body) + "\n"
@@ -94,9 +95,11 @@ def window(rc: str) -> str:
 
 
 def settling(b: dict) -> str:
+    # Issue #5 records predate the explicit divide ratio.
+    rises = "one ramp-driver edge" if b.get("divide", 2) == 1 else "two ramp-driver edges"
     return (f"Settled means at least {b['min_periods']} graded periods, (max - min)/mean <= "
             f"{b['spread']:.1%}, second-half mean within {b['drift']:.2%} of the first-half mean, "
-            "two ramp-driver edges in every output period and no missing edge. A code that "
+            f"{rises} in every output period and no missing edge. A code that "
             "fails has no frequency.")
 
 
@@ -164,8 +167,11 @@ def sweep_record(run: Run, rc: str) -> bool:
             f"to {max(currents, default=0):.1f} uA |",
             f"| Supply current at code {sel['code'] if sel else 'none'} | "
             f"{ua(codes[sel['code']]) if sel else 'none'} uA |"]
+    missing = sorted(set(range(TOP + 1)) - set(valid))
+    if missing:
+        body += ["", f"Codes without a frequency: {missing}."]
     if r["failures"]:
-        body += ["", "## Failures", ""] + [f"- {f}" for f in r["failures"][:40]]
+        body += ["", "## Failures", ""] + [f"- {f}" for f in r["failures"]]
     return run.record(f"sweep-{rc}", f"Full code sweep, {rc} (mos_tt)", ok, body)
 
 
@@ -186,6 +192,7 @@ def coverage_record(run: Run) -> bool:
             inside = sel is not None and min(freqs) < sel["code"] < max(freqs)
             ok = (None not in freqs.values() and lo is not None and hi is not None
                   and lo > F > hi and inside and crosses(freqs) and not step["failures"]
+                  and abs(sel["residual"]) <= run.d["bounds"].get("residual", 0.005)
                   and sel["unused_below"] >= 1 and sel["unused_above"] >= 1)
             all_ok &= ok
             chosen = ("none | none | none | none | none" if sel is None else
@@ -200,7 +207,9 @@ def coverage_record(run: Run) -> bool:
                         f"{ua(codes[sel['code']]) if sel else 'none'} | {'pass' if ok else 'FAIL'} |")
     body = ["## Check", "",
             f"At each joint R*C extreme and MOS corner: f(0) > 16 MHz > f({TOP}), and the selected "
-            "code leaves at least one unused code on each side.", "",
+            "code leaves at least one unused code on each side." +
+            (f" Its signed error must be within ±{run.d['bounds']['residual']:.1%}."
+             if "residual" in run.d["bounds"] else ""), "",
             "**Selection rule:** the simulated code closest to 16 MHz, ties to the lower code. "
             "At `mos_tt` every code is simulated. At the other corners a window of consecutive "
             "codes is simulated around the code predicted by taking the period as linear in the "
@@ -219,6 +228,39 @@ def coverage_record(run: Run) -> bool:
             "above | worst step in run | I(VDD) uA | |", "|" + "---|" * 13, *rows]
     return run.record("coverage", "Trim coverage at the joint R*C extremes and five MOS corners",
                       all_ok, body)
+
+
+def duty_record(run: Run) -> bool:
+    codes = run.codes("duty_")
+    settled = {c: g for c, g in codes.items() if g["f_hz"] is not None}
+    missing = sorted(set(range(TOP + 1)) - codes.keys())
+    unsettled = sorted(codes.keys() - settled.keys())
+    affected = sorted(c for c, g in settled.items() if g["cycles_outside"])
+    low, high = run.d["bounds"]["duty"]
+    body = ["## Conditions", "", setup("mos_ff", "typ", 125, 1.32) + ".",
+            "Typical R and capacitor scale ×1, zero capacitor temperature coefficient, no mismatch. "
+            "Each static code starts from the disabled DC operating point.",
+            f"EN crosses half VDD at {bank.T_EN_NS + 0.5:g} ns. The final 5 µs of the 10 µs "
+            f"enabled trace are graded ({bank.DUTY_STOP_NS - bank.DUTY_WINDOW_NS:g} to "
+            f"{bank.DUTY_STOP_NS:g} ns). Spec §1.2 requires at least "
+            f"{run.d['bounds']['duty_min_periods']} complete cycles with no rise-to-rise gap "
+            "or final quiet tail longer than 1.5 mean periods. Each complete cycle must have "
+            f"{run.d['bounds']['divide']} driver rise(s) and one output fall.",
+            "", "## Result", "",
+            f"Every complete cycle is checked at half VDD, high time divided by its own period. "
+            f"The inclusive proposed range is {low:.0%}–{high:.0%}.",
+            f"Settled codes: {len(settled)} of {TOP + 1}. "
+            f"Complete cycles graded: {sum(g['periods'] for g in settled.values())}."]
+    if settled:
+        for key, label, select in (("duty_min", "Minimum", min), ("duty_max", "Maximum", max)):
+            c = select(settled, key=lambda c: settled[c][key])
+            body.append(f"{label} cycle duty: {settled[c][key]:.5%} at code {c}.")
+    body += ["", f"Codes with any cycle outside the range ({len(affected)}): {affected or 'none'}.",
+             f"Unsettled codes ({len(unsettled)}): {unsettled or 'none'}.",
+             f"Missing codes ({len(missing)}): {missing or 'none'}."]
+    body.extend(f"- Code {c}: {', '.join(codes[c]['faults'])}." for c in unsettled)
+    return run.record("duty", "Hot-fast duty over all legal trim codes",
+                      not (missing or unsettled or affected), body)
 
 
 def fault_records(run: Run) -> bool:
@@ -379,6 +421,8 @@ def main(path: str) -> int:
     run = Run(Path(path))
     results = {f"sweep-{rc}": sweep_record(run, rc) for rc in bank.RC}
     results["coverage"] = coverage_record(run)
+    if "duty" in run.d["bounds"]:
+        results["duty"] = duty_record(run)
     results["negative-control"] = fault_records(run)
     results["checks"] = checks_record(run)
     results["switch"] = switch_record(run)

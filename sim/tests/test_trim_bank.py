@@ -1,5 +1,6 @@
 """Trim-bank mapping, checker and grading. Needs no PDK and no simulator."""
 
+import re
 import shutil
 import subprocess
 import sys
@@ -26,6 +27,12 @@ class MappingTests(unittest.TestCase):
         for code in (-1, gen_trim.CODES):
             with self.assertRaises(ValueError):
                 bank.selects(code)
+
+    def test_trim_output_buffer_is_driven_directly_from_the_latch(self):
+        netlist = bank.NETLIST.read_text()
+        self.assertRegex(netlist, r"(?m)^XMo1n OB CHG VSS VSS ")
+        self.assertNotRegex(netlist, r"\b(?:FQ|FM2?|FG|FMB|FS)\b")
+        self.assertEqual(bank.Job("j", (0,)).divide, 1)
 
     def test_netlist_weights_match_the_mapping(self):
         netlist = bank.NETLIST.read_text()
@@ -63,9 +70,9 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual((r["code"], r["unused_below"]), (3, 3))
 
 
-def edges(period, n=20, stop_after=None):
+def edges(period, n=20, divide=1):
     out = [530e-9 + i * period for i in range(n)]
-    drv = [t + k * period / 2 for t in out for k in (0, 1)]
+    drv = [t + k * period / divide for t in out for k in range(divide)]
     return {"out": out, "drv": drv, "idd": -1e-4, "tlast": 1700e-9, "nodes": {}}
 
 
@@ -78,12 +85,74 @@ class GradeTests(unittest.TestCase):
         drifting["out"] = [t + 2e-11 * i * i for i, t in enumerate(drifting["out"])]
         self.assertIsNone(bank.grade(drifting, job)["f_hz"])
 
+    def test_driver_count_uses_the_deck_divide_ratio(self):
+        for divide in (1, 2):
+            with self.subTest(divide=divide):
+                job = bank.Job("j", (0,), divide=divide)
+                deck = bank.compose(job)
+                self.assertEqual(len(re.findall(r"meas tran d\d+ ", deck)),
+                                 divide * job.max_out_edges)
+                for change in ("none", "missing", "extra"):
+                    trace = edges(58e-9, divide=divide)
+                    if change == "missing":
+                        trace["drv"].pop(4 * divide)
+                    elif change == "extra":
+                        trace["drv"].append(trace["out"][4] + 8e-9)
+                    result = bank.grade(trace, job)
+                    self.assertEqual(result["faults"] == [], change == "none")
+                    self.assertEqual(result["f_hz"] is not None, change == "none")
+
     def test_printed_edges_are_read_back(self):
-        text = "CODE 7\n  o1   =  5.3e-07\n  d1 = 5.2e-07\n  idd = -1e-04\n" \
+        text = "CODE 7\n  o1   =  5.3e-07\n  d1 = 5.2e-07\n  f1 = 5.6e-07\n  idd = -1e-04\n" \
                "  min_f0 = -1e-03\n  max_f0 = 2e-03\nEND 7\n"
         got = bank.parse(text)[7]
         self.assertEqual((got["out"], got["drv"], got["idd"]), ([5.3e-7], [5.2e-7], -1e-4))
+        self.assertEqual(got["fall"], [5.6e-7])
         self.assertEqual(got["nodes"], {"f0": {"min": -1e-3, "max": 2e-3}})
+
+
+class DutyTests(unittest.TestCase):
+    def setUp(self):
+        self.job = bank.Job("hot", (0,), from_ns=bank.DUTY_STOP_NS - bank.DUTY_WINDOW_NS,
+                            t_stop_ns=bank.DUTY_STOP_NS, measure_duty=True, max_out_edges=100)
+        period = 62.5e-9
+        rises = [self.job.from_ns * 1e-9 + 10e-9 + i * period for i in range(80)]
+        self.trace = {"out": rises, "drv": [r + 1e-9 for r in rises],
+                      "fall": [r + period / 2 for r in rises], "idd": None,
+                      "tlast": self.job.t_stop_ns * 1e-9}
+
+    def test_each_complete_cycle_has_its_own_duty(self):
+        # A single short high phase fails the per-cycle bound; the mean would pass.
+        self.trace["fall"][25] -= 2e-9
+        result = bank.grade(self.trace, self.job)
+        self.assertEqual(result["faults"], [])
+        self.assertEqual((result["periods"], result["cycles_outside"]), (79, 1))
+        self.assertAlmostEqual(result["duty_min"], 0.468)
+        self.assertAlmostEqual(result["duty_max"], 0.5)
+
+    def test_incomplete_cycles_and_gaps_fail(self):
+        for defect in ("short trace", "missing cycle", "quiet tail", "late start", "too few", "missing fall",
+                       "extra fall"):
+            with self.subTest(defect=defect):
+                trace = {k: v.copy() if isinstance(v, list) else v for k, v in self.trace.items()}
+                if defect == "short trace":
+                    trace["tlast"] -= 1e-7
+                if defect == "missing cycle":
+                    for key in ("out", "drv", "fall"):
+                        trace[key].pop(22)
+                if defect == "quiet tail":
+                    trace["out"].pop()
+                if defect == "late start":
+                    trace["out"] = trace["out"][2:]
+                if defect == "too few":
+                    trace["out"] = trace["out"][-16:]
+                if defect == "missing fall":
+                    trace["fall"].pop(3)
+                if defect == "extra fall":
+                    trace["fall"].append(trace["out"][3] + 12e-9)
+                result = bank.grade(trace, self.job)
+                self.assertIsNone(result["f_hz"])
+                self.assertNotIn("duty_min", result)
 
 
 class VariantTests(unittest.TestCase):

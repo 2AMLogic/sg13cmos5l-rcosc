@@ -68,6 +68,13 @@ def sweep_jobs() -> list[bank.Job]:
             for rc in bank.RC for c in chunks(range(TOP + 1))]
 
 
+def duty_jobs() -> list[bank.Job]:
+    return [job(f"duty_{c[0]:03d}", c, mos="mos_ff", temp=125.0, vdd=1.32,
+                t_stop_ns=bank.DUTY_STOP_NS, from_ns=bank.DUTY_STOP_NS - bank.DUTY_WINDOW_NS,
+                measure_duty=True, max_out_edges=160)
+            for c in chunks(range(TOP + 1), 2)]
+
+
 def side_jobs() -> list[bank.Job]:
     """Everything that does not depend on a sweep result."""
     jobs = [job(f"end_{m}_{rc}", (0, TOP), rc, mos=m)
@@ -297,10 +304,11 @@ def run(resume: str | None = None) -> None:
                     vdd=SW["vdd"], dut=dut)
                 for tag, dut in (("ronbase", "dut.spice"), ("ronadd", name))
                 for c in chunks(END_CODES, 2)]
-    # the three remaining stages are independent of each other
-    with ThreadPoolExecutor(3) as pool:
+    # the remaining stages are independent of each other
+    with ThreadPoolExecutor(4) as pool:
         stages = [pool.submit(collect, work, stage, jobs) for stage, jobs in
-                  (("sweep", sweep_jobs()), ("window", window_jobs(side)), ("ron", ron_jobs))]
+                  (("sweep", sweep_jobs()), ("duty", duty_jobs()),
+                   ("window", window_jobs(side)), ("ron", ron_jobs))]
         points = dict(side)
         for stage in stages:
             points.update(stage.result())
@@ -311,6 +319,9 @@ def run(resume: str | None = None) -> None:
         "run_id": run_id, "git_commit": sha,
         "netlist_sha256": bank.harness_pdk.sha256_file(bank.NETLIST),
         "bounds": {"step": bank.STEP_LIMIT, "sign": bank.SIGN, "spread": bank.SPREAD_LIMIT,
+                   "divide": bank.gen_rcosc.SIZING["divide"], "residual": bank.CALIBRATION_LIMIT,
+                   "duty": [bank.DUTY_MIN, bank.DUTY_MAX],
+                   "duty_min_periods": bank.DUTY_MIN_PERIODS,
                    "drift": bank.DRIFT_LIMIT, "min_periods": bank.MIN_PERIODS,
                    "convergence": CONVERGENCE_BOUND, "long": LONG_BOUND},
         "cap_scale": bank.CAP_SCALE, "rc": bank.RC, "fault": FAULT,

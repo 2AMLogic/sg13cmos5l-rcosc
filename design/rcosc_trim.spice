@@ -96,7 +96,7 @@ XMd1n DB CHG VSS VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
 XMd1p DB CHG VDD VDD sg13_lv_pmos w=4u l=0.13u ng=1 m=1 mm_ok=1
 XMd2n DRV DB VSS VSS sg13_lv_nmos w=6u l=0.13u ng=1 m=1 mm_ok=1
 XMd2p DRV DB VDD VDD sg13_lv_pmos w=12u l=0.13u ng=1 m=1 mm_ok=1
-XRTIM DRV CAP VSS rppd w=1u l=39u m=1 b=0 mm_ok=1
+XRTIM DRV CAP VSS rppd w=1u l=84u m=1 b=0 mm_ok=1
 CLAY_BANK CAP VSS 150f m=1
 XCF0 CAP NF0 cap_cmomi w=2u l=3.4u mmin=1 mmax=4 feed=double subblock=0 m='1*cap_scale' mm_ok=1
 XMF0 NF0 FINE0 VSS VSS sg13_lv_nmos w=0.4u l=0.13u ng=1 m=1 mm_ok=1
@@ -184,28 +184,8 @@ CLAY_HO HO VSS 5f m=1
 CLAY_HD HD VSS 5f m=1
 CLAY_LO LO VSS 5f m=1
 CLAY_LD LD VSS 5f m=1
-XMfm1n FG CHGB FM VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
-XMfm1p FG CHG FM VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
-XMfmnpa FMB FM VDD VDD sg13_lv_pmos w=1u l=0.13u ng=1 m=1 mm_ok=1
-XMfmnpb FMB EN VDD VDD sg13_lv_pmos w=1u l=0.13u ng=1 m=1 mm_ok=1
-XMfmnna FMB FM fmn_mid VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
-XMfmnnb fmn_mid EN VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
-XMfm2in FM2 FMB VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
-XMfm2ip FM2 FMB VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
-XMfm2n FM2 CHG FM VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
-XMfm2p FM2 CHGB FM VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
-XMfs1n FM2 CHG FS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
-XMfs1p FM2 CHGB FS VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
-XMfsnpa FG FS VDD VDD sg13_lv_pmos w=1u l=0.13u ng=1 m=1 mm_ok=1
-XMfsnpb FG EN VDD VDD sg13_lv_pmos w=1u l=0.13u ng=1 m=1 mm_ok=1
-XMfsnna FG FS fsn_mid VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
-XMfsnnb fsn_mid EN VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
-XMfsin FQ FG VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
-XMfsip FQ FG VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
-XMfs2n FQ CHGB FS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
-XMfs2p FQ CHG FS VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
-XMo1n OB FQ VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
-XMo1p OB FQ VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMo1n OB CHG VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMo1p OB CHG VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
 XMo2n CLK_OUT OB VSS VSS sg13_lv_nmos w=3u l=0.13u ng=1 m=1 mm_ok=1
 XMo2p CLK_OUT OB VDD VDD sg13_lv_pmos w=6u l=0.13u ng=1 m=1 mm_ok=1
 .ends

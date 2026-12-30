@@ -89,6 +89,36 @@ class RecordTests(unittest.TestCase):
                 self.assertEqual(trim_report.main("x"), status)
 
 
+class DutyScreenTests(unittest.TestCase):
+    def test_every_legal_code_uses_the_spec_window_at_hot_fast(self):
+        jobs = trim_campaign.duty_jobs()
+        self.assertEqual([code for job in jobs for code in job.codes], list(range(384)))
+        for job in jobs:
+            self.assertEqual((job.mos, job.temp, job.vdd, job.rc), ("mos_ff", 125, 1.32, "typ"))
+            self.assertEqual((job.from_ns, job.t_stop_ns), (5020.5, 10020.5))
+            self.assertTrue(job.measure_duty)
+        self.assertIn("Cload out 0 20f", bank.compose(jobs[0]))
+        self.assertIn("when v(out)=0.66 td=5020.5n fall=1", bank.compose(jobs[0]))
+
+    def test_report_includes_extrema_and_all_failure_kinds(self):
+        run = mock.Mock()
+        run.d = {"bounds": {"duty": [0.48, 0.52], "divide": 1, "duty_min_periods": 16}}
+        good = {"f_hz": 16e6, "periods": 80, "duty_min": 0.49,
+                "duty_max": 0.51, "cycles_outside": 0}
+        codes = dict.fromkeys(range(384), good)
+        run.codes.return_value = codes
+        run.record.side_effect = lambda name, title, ok, body: (ok, "\n".join(body))
+        self.assertTrue(trim_report.duty_record(run)[0])
+        codes[42] = {**good, "duty_min": 0.475, "cycles_outside": 1}
+        codes[68] = {"f_hz": None, "faults": ["gap between output rises"]}
+        del codes[85]
+        ok, body = trim_report.duty_record(run)
+        self.assertFalse(ok)
+        for expected in ("47.50000% at code 42", "range (1): [42]", "Unsettled codes (1): [68]",
+                         "Missing codes (1): [85]", "Code 68: gap between output rises"):
+            self.assertIn(expected, body)
+
+
 class ChecksTests(unittest.TestCase):
     def record(self, f25: float, f125: float) -> tuple[bool, str]:
         freqs = {"long_25c_": {0: f25}, "long_125c_": {0: f125},

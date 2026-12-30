@@ -65,7 +65,9 @@ remove, and a wider corner spread. Figures: the `-resistor` record in
 
 ## Not covered
 
-Trim bank (#5: see [decision record 0003](../spec/decision-records/0003-trim-bank.md), a separate netlist this note's figures do not include; it is still built on the divide-by-two core, so it does not have the #18 improvement), the `cap_cmomi` device and its assumed spread, layout, mismatch, jitter, standby
+The trim bank uses this undivided core with its own timing resistor and switched
+capacitors. Its sizing and screens are in [decision record 0003](../spec/decision-records/0003-trim-bank.md).
+The bare-core figures below exclude the bank, capacitor spread, layout, mismatch, jitter, standby
 current, and passive corners on the oscillator itself (`res_bcs`, `res_wcs`).
 
 ## Choice against supply sensitivity (issue #18)

@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT / "sim" / "rcosc-core"))
 sys.path.insert(0, str(ROOT / "design"))
 
 import deck as core  # noqa: E402  (also puts sim/ on the path)
+import gen_rcosc  # noqa: E402
 import gen_trim  # noqa: E402
 from harness import pdk as harness_pdk  # noqa: E402
 
@@ -46,6 +47,13 @@ DRIFT_LIMIT = 0.0005          # second half mean / first half mean - 1
 MIN_PERIODS = 8
 TAIL_PERIODS = 1.5            # longest quiet tail, in mean output periods
 MAX_OUT_EDGES = 55
+CALIBRATION_LIMIT = 0.005
+
+# Spec 1.2: EN crosses half supply halfway through its 1 ns ramp.
+DUTY_STOP_NS = T_EN_NS + 0.5 + 10000.0
+DUTY_WINDOW_NS = 5000.0
+DUTY_MIN_PERIODS = 16
+DUTY_MIN, DUTY_MAX = 0.48, 0.52
 
 
 @dataclass(frozen=True)
@@ -66,6 +74,8 @@ class Job:
     #: Bank segments whose switch-node voltage range is measured.
     nodes: tuple[str, ...] = ()
     max_out_edges: int = MAX_OUT_EDGES
+    divide: int = gen_rcosc.SIZING["divide"]
+    measure_duty: bool = False
 
 
 def selects(code: int) -> dict[str, bool]:
@@ -95,7 +105,10 @@ def compose(job: Job) -> str:
         meas = [f"  meas tran o{k} when v(out)={job.vdd / 2:g} {td} rise={k}"
                 for k in range(1, job.max_out_edges + 1)]
         meas += [f"  meas tran d{k} when v(xdut.drv)={job.vdd / 2:g} {td} rise={k}"
-                 for k in range(1, 2 * job.max_out_edges + 1)]
+                 for k in range(1, job.divide * job.max_out_edges + 1)]
+        if job.measure_duty:
+            meas += [f"  meas tran f{k} when v(out)={job.vdd / 2:g} {td} fall={k}"
+                     for k in range(1, job.max_out_edges + 1)]
         meas += [f"  meas tran {kind}_{n.lower()} {kind} v(xdut.n{n.lower()}) "
                  f"from={job.from_ns}n to={job.t_stop_ns}n"
                  for n in job.nodes for kind in ("min", "max")]
@@ -130,6 +143,7 @@ Cload out 0 20f
 .control
 set num_threads=1
 set numdgt=10
+set measureprec=12
 set noaskquit
 {osdi}
   save v(out) v(xdut.drv) i(vdd){saved}
@@ -192,15 +206,16 @@ def parse(stdout: str) -> dict[int, dict]:
         words = line.split()
         if len(words) == 2 and words[0] == "CODE":
             code = int(words[1])
-            current = {"o": {}, "d": {}, "idd": None, "tlast": None, "nodes": {}}
+            current = {"o": {}, "d": {}, "f": {}, "idd": None, "tlast": None, "nodes": {}}
         elif len(words) == 2 and words[0] == "END" and code == int(words[1]):
             out[code] = {"out": [v for _, v in sorted(current["o"].items())],
                          "drv": [v for _, v in sorted(current["d"].items())],
+                         "fall": [v for _, v in sorted(current["f"].items())],
                          "idd": current["idd"], "tlast": current["tlast"],
                          "nodes": current["nodes"]}
             code = None
         elif code is not None:
-            m = re.match(r"\s*(o|d)(\d+)\s*=\s*([-+\d.eE]+)", line)
+            m = re.match(r"\s*([odf])(\d+)\s*=\s*([-+\d.eE]+)", line)
             if m:
                 current[m[1]][int(m[2])] = float(m[3])
                 continue
@@ -218,11 +233,12 @@ def grade(edges: dict, job: Job) -> dict:
     """Frequency of one code, or why it has none. ``f_hz`` is None on any fault."""
     start = job.from_ns * 1e-9
     stop = job.t_stop_ns * 1e-9
-    up = [t for t in edges["out"] if t >= start]
+    up = [t for t in edges["out"] if start <= t <= stop]
     faults = []
     if edges["tlast"] is None or edges["tlast"] < stop - 1e-12:
         faults.append("transient ended early")
-    if len(up) - 1 < MIN_PERIODS:
+    min_periods = DUTY_MIN_PERIODS if job.measure_duty else MIN_PERIODS
+    if len(up) - 1 < min_periods:
         return {"f_hz": None, "faults": faults + [f"{len(up)} graded output edges"]}
     periods = [b - a for a, b in zip(up, up[1:])]
     mean = sum(periods) / len(periods)
@@ -236,13 +252,31 @@ def grade(edges: dict, job: Job) -> dict:
         faults.append(f"{why} at {up[-1] * 1e9:.1f} ns")
     for a, b in zip(up, up[1:]):
         n = sum(a <= t < b for t in edges["drv"])
-        if n != 2:
+        if n != job.divide:
             faults.append(f"{n} driver edges in the output period at {a * 1e9:.1f} ns")
             break
-    if spread > SPREAD_LIMIT or abs(drift) > DRIFT_LIMIT:
+    duty = {}
+    if job.measure_duty:
+        if up[0] - start > TAIL_PERIODS * mean:
+            faults.append("missing output rise at start of window")
+        if max(periods) > TAIL_PERIODS * mean:
+            faults.append("gap between output rises")
+        if len(up) >= job.max_out_edges:
+            faults.append("output rise list full")
+        high_fractions = []
+        for a, b in zip(up, up[1:]):
+            falls = [t for t in edges["fall"] if a < t < b]
+            if len(falls) != 1:
+                faults.append(f"{len(falls)} falling edges in the period at {a * 1e9:.1f} ns")
+                break
+            high_fractions.append((falls[0] - a) / (b - a))
+        if not faults:
+            duty = {"duty_min": min(high_fractions), "duty_max": max(high_fractions),
+                    "cycles_outside": sum(not DUTY_MIN <= d <= DUTY_MAX for d in high_fractions)}
+    elif spread > SPREAD_LIMIT or abs(drift) > DRIFT_LIMIT:
         faults.append(f"not settled: spread {spread:.2e}, drift {drift:+.2e}")
     return {"f_hz": None if faults else 1 / mean, "faults": faults, "periods": len(periods),
-            "spread": spread, "drift": drift,
+            "spread": spread, "drift": drift, **duty,
             "i_vdd_a": None if edges["idd"] is None else -edges["idd"]}
 
 
