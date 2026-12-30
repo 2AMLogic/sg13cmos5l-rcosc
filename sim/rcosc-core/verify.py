@@ -93,9 +93,7 @@ def report(out: Path) -> None:
     for name in NETS:
         for k in keys():
             a, b = (d["points"][f"{name}_{point(k, s).id}"] for s in campaign.SOLVERS)
-            good = (a.get("clock_ok") and b.get("clock_ok") and a["settled"] and b["settled"]
-                    and abs(b["t_core_s"] / a["t_core_s"] - 1) <= campaign.CONVERGENCE_BOUND)
-            if not good:
+            if not campaign.converged(a, b, campaign.CONVERGENCE_BOUND):
                 failed.append(f"{name} {point(k, 'base').id}")
             r[name, k] = a
     change = max(abs(d["points"][u[:-len("base")] + "tight"]["t_core_s"] / a["t_core_s"] - 1)
