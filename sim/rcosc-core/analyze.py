@@ -1,5 +1,8 @@
 """Turn a wave.txt from deck.py into the recorded quantities (issue #4).
 
+Missing vectors, partial rows and traces ending before the requested stop
+time raise ``IncompleteWaveform`` before the circuit is graded.
+
 Definitions (all from the simulated waveform, core = before the divider):
 
 * core period ``t_core``: mean spacing of rising edges of the ramp driver DRV.
@@ -31,12 +34,32 @@ STARTUP_BAND = 0.05       # README draft row: within +/-5 %
 DIVIDE_TOL = 0.005        # each graded output period against two core periods
 
 
+class IncompleteWaveform(ValueError):
+    """The simulator's output is partial, so it says nothing about the circuit."""
+
+
 def read(path: Path) -> dict[str, list[float]]:
+    """Read the required vectors by name. Every line, header included, must be whole."""
     with path.open() as handle:
-        names = handle.readline().split()
+        header = handle.readline()
+        if not header.endswith("\n"):
+            raise IncompleteWaveform(f"{path.name}: no complete header line")
+        names = header.split()
+        required = {"time", "v(out)", "v(xdut.cap)", "v(xdut.drv)", "v(xdut.vh)",
+                    "v(xdut.vl)", "v(xdut.nb)", "v(xdut.pb)", "v(xdut.st)", "i(vdd)"}
+        missing = required.difference(names)
+        if missing:
+            raise IncompleteWaveform(f"{path.name}: missing columns: {', '.join(sorted(missing))}")
+        if len(names) != len(set(names)):
+            raise IncompleteWaveform(f"{path.name}: duplicate column names")
         columns: list[list[float]] = [[] for _ in names]
-        for line in handle:
-            for column, value in zip(columns, line.split()):
+        for number, line in enumerate(handle, 2):
+            values = line.split()
+            # a cut inside the last number leaves a full count of fields
+            if len(values) != len(names) or not line.endswith("\n"):
+                raise IncompleteWaveform(f"{path.name}: line {number} is cut short "
+                                         f"({len(values)} of {len(names)} fields)")
+            for column, value in zip(columns, values):
                 column.append(float(value))
     return dict(zip(names, columns))
 
@@ -60,11 +83,9 @@ def first_after(times, t0):
     return next((t for t in times if t > t0), None)
 
 
-def clock_faults(t_end, t_stop, t_core, drv_up, out_up, out_dn, start, divide=2) -> list[str]:
+def clock_faults(t_stop, t_core, drv_up, out_up, out_dn, start, divide=2) -> list[str]:
     """Why the output pin is not the core clock over ``divide`` up to ``t_stop``."""
     faults = []
-    if t_end < t_stop - 1e-12:
-        faults.append(f"trace ends at {t_end * 1e9:.1f} ns, before the {t_stop * 1e9:.1f} ns stop time")
     # A running clock repeats each kind of edge every period, so a tail longer
     # than one period (plus tolerance) means an edge is missing.
     for name, edges, cores in (("driver rising", drv_up, 1), ("output rising", out_up, divide),
@@ -87,6 +108,9 @@ def analyze(wave: Path, vdd: float, t_en_ns: float, t_stop_ns: float,
     """``divide``: core periods per output period (2 for the #4 netlist)."""
     d = read(wave)
     t = d["time"]
+    if not t or t[-1] < t_stop_ns * 1e-9 - 1e-12:
+        end = f"at {t[-1] * 1e9:.1f} ns" if t else "with no samples"
+        raise IncompleteWaveform(f"trace ends {end}, before the {t_stop_ns:.1f} ns stop time")
     cap, drv, out = d["v(xdut.cap)"], d["v(xdut.drv)"], d["v(out)"]
     vh, vl, idd = d["v(xdut.vh)"], d["v(xdut.vl)"], d["i(vdd)"]
     t_en = t_en_ns * 1e-9
@@ -127,7 +151,7 @@ def analyze(wave: Path, vdd: float, t_en_ns: float, t_stop_ns: float,
 
     t_core = mean(periods)
     f_out = 1 / mean([b - a for a, b in zip(graded_up, graded_up[1:])])
-    faults = clock_faults(t[-1], t_stop_ns * 1e-9, t_core, drv_up, out_up, out_dn, start, divide)
+    faults = clock_faults(t_stop_ns * 1e-9, t_core, drv_up, out_up, out_dn, start, divide)
     # startup: first output period from which every later one is in the band
     out_periods = [b - a for a, b in zip(out_up, out_up[1:])]
     startup = None
@@ -163,11 +187,14 @@ def analyze(wave: Path, vdd: float, t_en_ns: float, t_stop_ns: float,
         "settled": spread <= SETTLE_LIMIT,
         "startup_s": startup,
         "first_edge_s": out_up[0] - t_en,
+        "duty_mean": mean(duties),
         "duty_min": min(duties),
         "duty_max": max(duties),
         "i_vdd_a": -average(idd),
         "v_h": average(vh),
         "v_l": average(vl),
+        "cap_minus_vh_max_v": max(cap[i] - vh[i] for i in window),
+        "cap_minus_vl_min_v": min(cap[i] - vl[i] for i in window),
         "cap_max_v": max(cap[i] for i in window),
         "cap_min_v": min(cap[i] for i in window),
         "v_nb": average(d["v(xdut.nb)"]),
