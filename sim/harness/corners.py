@@ -110,16 +110,18 @@ CAP_SOURCE = (
 CAP_SCALES = {"cap_lo": 1.0 - CAP_SPREAD, "cap_hi": 1.0 + CAP_SPREAD}
 
 # The assumed capacitor extremes crossed with each MOS corner.
+_mos_cap: list[str] = []
 for _mos in CORNER_SETS["mos"]:
+    _mos_cap.append(_mos)
     for _suffix, _scale in CAP_SCALES.items():
-        CORNERS[f"{_mos}_{_suffix}"] = Corner(
-            f"{_mos}_{_suffix}", CORNERS[_mos].sections,
+        _name = f"{_mos}_{_suffix}"
+        CORNERS[_name] = Corner(
+            _name, CORNERS[_mos].sections,
             f"{CORNERS[_mos].description}; capacitor x{_scale:g}",
             cap_scale=_scale, cap_source=CAP_SOURCE,
         )
-CORNER_SETS["mos_cap"] = tuple(
-    f"{mos}{suffix}" for mos in CORNER_SETS["mos"] for suffix in ("", "_cap_lo", "_cap_hi")
-)
+        _mos_cap.append(_name)
+CORNER_SETS["mos_cap"] = tuple(_mos_cap)
 # The PDK's own capacitor sections: a control that they change nothing.
 for _section in ("cap_bcs", "cap_wcs"):
     CORNERS[f"tt_{_section}"] = Corner(
