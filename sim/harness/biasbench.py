@@ -196,6 +196,15 @@ def references(plan: dict, work: Path) -> dict:
     return {k: ([r[0] for r in rows[i]], [r[1] for r in rows[i]]) for i, k in enumerate(keys)}
 
 
+def gate_resistance(cls: str, row: list[float], temp_c: float) -> float:
+    """Rg from one ``(freq, onoise, inoise, rgate part)`` row. A missing or
+    non-positive contribution is an error: it would inject no gate noise."""
+    if len(row) != 4 or not all(math.isfinite(x) and x > 0 for x in row[1:]):
+        raise BenchError(f"{cls}: no usable gate-resistance noise in .noise: {row}")
+    _, onoise, inoise, part = row
+    return (part * inoise / onoise) ** 2 / (4 * bn.BOLTZMANN * (temp_c + 273.15))
+
+
 def gate_resistances(plan: dict, work: Path, classes: dict[str, bn.Mos]) -> dict[str, float]:
     """Rg of each device geometry: the ``rgate`` part of ``.noise``, referred to
     the gate with the same run's gain and divided by 4kT."""
@@ -209,12 +218,14 @@ def gate_resistances(plan: dict, work: Path, classes: dict[str, bn.Mos]) -> dict
         control += [f"noise v(n{i}) Vg{i} lin 2 1e8 2e8 1", "setplot previous",
                     f"wrdata rg.{i}.txt onoise_spectrum inoise_spectrum "
                     f"onoise_n.x{i}.n{m.model}_rgate", "destroy all"]
+    for i in range(len(ordered)):  # a reused work directory must not answer
+        (work / f"rg.{i}.txt").unlink(missing_ok=True)
     local(work, "rg", deck(plan, "gate resistances", circuit, control))
-    kt4 = 4 * bn.BOLTZMANN * (plan["point"]["temp_c"] + 273.15)
     out = {}
     for i, (cls, _) in enumerate(ordered):
-        _, onoise, inoise, part = table_rows(work / f"rg.{i}.txt")[0]
-        out[cls] = (part * inoise / onoise) ** 2 / kt4
+        path = work / f"rg.{i}.txt"
+        rows = table_rows(path) if path.is_file() else []
+        out[cls] = gate_resistance(cls, rows[0] if rows else [], plan["point"]["temp_c"])
     return out
 
 
@@ -1054,7 +1065,7 @@ def evidence_files(plan: dict, work: Path, todo: dict, extra: dict[str, str]) ->
         names += [f"{u}.spice" for u in units
                   if not u.startswith("d-") or u.startswith("d-nmos-mid-")]
     out = {n: work / n for n in names}
-    for n in [*work.glob("ref.*.txt"), *work.glob("ka-ref.*.txt")]:
+    for n in [*work.glob("ref.*.txt"), *work.glob("ka-ref.*.txt"), *work.glob("rg.*.txt")]:
         out[n.name] = n
     for unit, job in extra.items():
         if job not in todo:  # run alone on this host, in its own directory
@@ -1198,6 +1209,7 @@ def checks_only(plan: dict, work: Path, pdk, version: str, refs: dict, supersede
                                         git={"short": _git("rev-parse", "--short", "HEAD")})
     record = {"id": record_id, **record}
     names = ["checks-request.json", "checks-report.json", "ref.spice", "rg.spice",
+             *[p.name for p in work.glob("rg.*.txt")],
              *[f"{u}.spice" for u in units if u.startswith(("d-nmos-off-", "d-nmos-mid-"))]]
     names += [p.name for p in work.glob("ref.*.txt")]
     copy_evidence({n: work / n for n in names}, keep)

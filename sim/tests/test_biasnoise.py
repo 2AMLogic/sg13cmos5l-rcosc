@@ -80,6 +80,22 @@ class Sources(unittest.TestCase):
         self.assertEqual(body, [0, 100, 10, 110, 1, 101, 11, 111])
 
 
+class GateResistance(unittest.TestCase):
+    def test_refers_the_part_to_the_gate(self):
+        kt4 = 4 * bn.BOLTZMANN * 300.15
+        gain, rg = 1e-3, 100.0
+        part = gain * math.sqrt(kt4 * rg)
+        got = biasbench.gate_resistance("nmos", [1e8, 2 * gain, 2.0, part], 27.0)
+        self.assertAlmostEqual(got, rg)
+
+    def test_missing_or_non_positive_contribution_fails(self):
+        for row in ([], [1e8, 1e-9, 1e-6], [1e8, 1e-9, 1e-6, 0.0],
+                    [1e8, 1e-9, 1e-6, -1e-12], [1e8, 0.0, 1e-6, 1e-12],
+                    [1e8, 1e-9, 1e-6, math.nan]):
+            with self.subTest(row=row), self.assertRaises(biasbench.BenchError):
+                biasbench.gate_resistance("nmos", row, 27.0)
+
+
 class Records(unittest.TestCase):
     def test_archived_markdown_reproduces_from_its_numbers(self):
         record = biasbench.BENCH / "records" / "20261230-004951-dbe951f.json"
