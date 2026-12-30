@@ -103,6 +103,22 @@ def simulate(work, executable, job):
     return row
 
 
+def check_draws(rows):
+    """Refuse unpaired or repeated draws even if all the measured shifts are nonzero."""
+    failed = sum(r["status"] == "failed" for r in rows)
+    if failed:
+        raise ValueError(f"{failed} simulations failed (see detail in draws.csv)")
+    shifts_by_seed = {}
+    for row in rows:
+        if row["mos_section"].endswith("_mismatch"):
+            seed = int(row["seed"])
+            shifts = tuple(row[f"{dev}_delvto_v"] for dev in PAIRS)
+            if shifts_by_seed.setdefault(seed, shifts) != shifts:
+                raise ValueError(f"input-pair threshold shifts changed within seed {seed}")
+    if set(shifts_by_seed) != set(SEEDS) or len(set(shifts_by_seed.values())) != len(SEEDS):
+        raise ValueError(f"expected {len(SEEDS)} distinct input-pair threshold-shift vectors")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=4, help="parallel single-threaded ngspice runs")
@@ -137,6 +153,7 @@ def main():
         writer.writeheader()
         writer.writerows(rows)
     print(out)
+    check_draws(rows)
 
 
 if __name__ == "__main__":

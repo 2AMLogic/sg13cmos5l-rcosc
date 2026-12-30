@@ -1,4 +1,4 @@
-# Oscillator core: topology and sizes (issues #4, #18)
+# Oscillator core: topology and sizes (issues #4, #18, #25)
 
 Schematic stage. Simulated values are in `sim/rcosc-core/records/`; this note
 gives the sizes and the reasons. No spec row is ratified (issue #1).
@@ -65,7 +65,7 @@ remove, and a wider corner spread. Figures: the `-resistor` record in
 
 ## Not covered
 
-Trim bank (#5: see [decision record 0003](../spec/decision-records/0003-trim-bank.md), a separate netlist this note's figures do not include; it is still built on the divide-by-two core, so it does not have the #18 improvement), the `cap_cmomi` device and its assumed spread, layout, mismatch, jitter, standby
+Trim bank (#5: see [decision record 0003](../spec/decision-records/0003-trim-bank.md), a separate netlist this note's figures do not include; it is still built on the divide-by-two core, so it does not have the #18 improvement), the `cap_cmomi` device and its assumed spread, layout, passive mismatch, jitter, standby
 current, and passive corners on the oscillator itself (`res_bcs`, `res_wcs`).
 
 ## Choice against supply sensitivity (issue #18)
@@ -106,16 +106,33 @@ Delay share of the period, baseline / chosen:
 What got worse, or is not known:
 
 - **Duty cycle** spans 47.91 to 49.86 % (baseline 49.86 to 49.94 %). The one
-  point below the draft row's 48 % is `mos_ff` 125 C 1.32 V. The row is not
-  ratified; nothing here is graded against it, and there is no mismatch run.
+  point below the draft row's 48 % is `mos_ff` 125 C 1.32 V. The #18 comparison
+  used nominal devices within each corner.
 - **Settling after enable** (to within +/-5 %) at -40 C, 1.08 V takes 98 to
   114 ns (baseline 25 to 40 ns). The first edge itself comes slightly sooner.
 - **Jitter** was not simulated on either core. A slope half as steep at each
   threshold is expected to raise it.
 - At hot, fast, high-supply points a comparator trips **before** `CAP` reaches
   its threshold: offset outweighs delay, and no delay share exists there
-  (7 of 45 points, 2 of 45 in the baseline). Frequency there is set partly by
-  comparator offset, which mismatch will spread. Not simulated.
+  (7 of 45 points, 2 of 45 in the baseline). Issue #25 measures duty and frequency
+  spread at these seven points under local MOS mismatch.
 - Supply sensitivity is reduced, not removed.
 
 At typical: 16.08 MHz untrimmed, 96 uA at 27 C, duty 49 %.
+
+## Duty cycle and MOS mismatch (issue #25)
+
+We retained the undivided sizing to measure the margin available before any
+comparator retuning. At typical supply and temperature in `mos_tt`, the driver
+turns 0.87 ns after the high-threshold crossing and 3.26 ns after the low one.
+The buffered latch output is high for 49.02% of the period. At `mos_ff`,
+125 °C, 1.32 V, CAP stays at least 14.2 mV below the moving high threshold in
+the settled window. Duty falls to 47.913%, below the proposed R8 floor of 48%.
+
+At that same point, 32 local MOS mismatch draws spanned 47.360–48.630% duty
+and 15.967–17.215 MHz. All 32 settled, and 26 had at least one cycle below
+48%. Each of the seven nominal early-turn points had at least one draw below
+48%. The highest observed duty was 49.290%, within the proposed 52% ceiling.
+The worst supply-frequency change on the 45-point nominal grid is 4.58%
+versus 6.59% for the divided core. These measurements use `res_typ`, ideal
+capacitance, and a 20 fF output load. [Per-point results and mismatch settings](../sim/rcosc-core/records/20261230-035641-cbd8797-mismatch.md)

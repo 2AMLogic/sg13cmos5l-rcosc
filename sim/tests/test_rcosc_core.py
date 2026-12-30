@@ -17,6 +17,7 @@ import analyze  # noqa: E402
 import campaign  # noqa: E402
 import deck  # noqa: E402
 import gen_rcosc  # noqa: E402
+import mismatch  # noqa: E402
 import probe  # noqa: E402
 import report  # noqa: E402
 
@@ -258,6 +259,20 @@ class ProbeTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "exit 42"):
                     probe.main(["mos_tt", "27", "1.2"])
             self.assertNotEqual(used[0], used[1])
+
+
+class MismatchTests(unittest.TestCase):
+    def test_nonzero_shifts_must_repeat_within_a_seed_and_change_across_seeds(self):
+        def draw(seed, shift):
+            return {"status": "settled", "mos_section": "mos_ff_mismatch", "seed": seed,
+                    **{f"{d}_delvto_v": shift for d in mismatch.PAIRS}}
+
+        with mock.patch.object(mismatch, "SEEDS", range(1, 3)):
+            mismatch.check_draws([draw(1, 0.001), draw(1, 0.001), draw(2, 0.002)])
+            with self.assertRaisesRegex(ValueError, "changed within seed"):
+                mismatch.check_draws([draw(1, 0.001), draw(1, 0.002), draw(2, 0.002)])
+            with self.assertRaisesRegex(ValueError, "distinct"):
+                mismatch.check_draws([draw(1, 0.001), draw(2, 0.001)])
 
 
 class SchematicTests(unittest.TestCase):
