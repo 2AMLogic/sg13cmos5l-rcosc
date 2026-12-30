@@ -699,7 +699,9 @@ def markdown(r: dict) -> str:
         + ", ".join(f"{a:g}–{b:g} Hz" for run in d["runs"].values()
                     for a, b in run["bands_hz"]) + ". A band whose expected RMS voltage on "
         f"the load is below ngspice's `vntol` ({d['solver_floor_v']:g} V) is **below the "
-        "solver floor**: it is reported and not counted as passing.", "",
+        "solver floor**: it is reported and not counted as passing. Where an error is far "
+        "below zero there, `.noise` holds noise beyond `sid + sfl/f` that the source does "
+        "not carry.", "",
         "| Point (Vgs, Vds, Vsb) | Nominal errors (dB) | Nominal | "
         + " | ".join(n for n in next(iter(dens.values())) if n != "nominal")
         + " | Largest expected band RMS (V) |",

@@ -1,6 +1,7 @@
 """Bias-following noise sources and their analysis, without a PDK or simulator."""
 
 import array
+import json
 import math
 import sys
 import tempfile
@@ -68,6 +69,13 @@ class Sources(unittest.TestCase):
         self.assertEqual(text[1:4], ["2", "2", "2"])
         body = [float(v) for ln in text[7:] for v in ln.split()]
         self.assertEqual(body, [0, 100, 10, 110, 1, 101, 11, 111])
+
+
+class Records(unittest.TestCase):
+    def test_archived_markdown_reproduces_from_its_numbers(self):
+        record = biasbench.BENCH / "records" / "20261230-004951-dbe951f.json"
+        self.assertEqual(biasbench.markdown(json.loads(record.read_text())),
+                         record.with_suffix(".md").read_text())
 
 
 class Analysis(unittest.TestCase):

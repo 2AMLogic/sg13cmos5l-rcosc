@@ -1,0 +1,4551 @@
+{
+ "id": "20261230-004951-dbe951f",
+ "plan": {
+  "claim": "Bias-following device-noise sources: fixed-bias density check, a time-varying known-answer case, and one exploratory nominal period-jitter estimate of the core. Grades no spec row.",
+  "point": {
+   "mos_section": "mos_tt",
+   "res_section": "res_typ",
+   "temp_c": 27.0,
+   "vdd_v": 1.2
+  },
+  "table": {
+   "vgs": [
+    -0.1,
+    1.35,
+    0.025
+   ],
+   "vds": [
+    0.0,
+    1.35,
+    0.025
+   ],
+   "vsb": [
+    -0.1,
+    0.9,
+    0.1
+   ]
+  },
+  "devices": {
+   "nmos": {
+    "model": "sg13_lv_nmos",
+    "geometry": "w=1u l=0.13u ng=1 m=1"
+   },
+   "pmos": {
+    "model": "sg13_lv_pmos",
+    "geometry": "w=2u l=0.13u ng=1 m=1"
+   }
+  },
+  "density": {
+   "tolerance_db": 1.0,
+   "confidence_z": 2.576,
+   "solver_floor_v": 1e-06,
+   "inverter_flicker_dt_s": {
+    "lf": 2e-10,
+    "hf": 1e-10
+   },
+   "load_r_ohm": 1000.0,
+   "load_c_f": 1e-13,
+   "control_amplitude_scales": [
+    0.8,
+    1.25
+   ],
+   "stationary_bias_v": [
+    0.6,
+    0.6,
+    0.0
+   ],
+   "bias_points_v": {
+    "off": [
+     0.0,
+     0.6,
+     0.0
+    ],
+    "off_full_vds": [
+     0.0,
+     1.2,
+     0.0
+    ],
+    "weak": [
+     0.3,
+     0.6,
+     0.0
+    ],
+    "mid": [
+     0.6,
+     0.6,
+     0.0
+    ],
+    "saturation": [
+     1.2,
+     1.2,
+     0.0
+    ],
+    "vds_zero": [
+     1.2,
+     0.0,
+     0.0
+    ],
+    "vds_near_zero": [
+     1.2,
+     0.02,
+     0.0
+    ],
+    "between_grid": [
+     0.7125,
+     0.3375,
+     0.15
+    ]
+   },
+   "runs": {
+    "lf": {
+     "dt_s": 4e-10,
+     "flicker_dt_s": 4e-10,
+     "log2_samples": 18,
+     "wrap_samples": 1000,
+     "seed": 7001,
+     "bands_hz": [
+      [
+       1000000.0,
+       10000000.0
+      ],
+      [
+       10000000.0,
+       100000000.0
+      ]
+     ]
+    },
+    "hf": {
+     "dt_s": 1e-11,
+     "flicker_dt_s": 1e-10,
+     "log2_samples": 18,
+     "wrap_samples": 1000,
+     "seed": 7002,
+     "bands_hz": [
+      [
+       100000000.0,
+       1000000000.0
+      ],
+      [
+       1000000000.0,
+       5000000000.0
+      ]
+     ]
+    }
+   }
+  },
+  "known_answer": {
+   "device": "nmos",
+   "vds_v": 0.6,
+   "vgs_ramp_v": [
+    0.2,
+    1.2
+   ],
+   "ramp_start_s": 1e-08,
+   "ramp_s": 3e-08,
+   "period_s": 4e-08,
+   "current_a": 2e-05,
+   "capacitance_f": 1e-12,
+   "threshold_v": 0.5,
+   "cycles": 1000,
+   "noise_dt_s": 1e-10,
+   "reference_points": 61,
+   "seed": 7101,
+   "tolerance_fraction": 0.1,
+   "confidence_z": 2.576,
+   "control_amplitude_scales": [
+    0.8,
+    1.25
+   ]
+  },
+  "core": {
+   "noise_dt_s": 2e-11,
+   "flicker_dt_s": 1e-10,
+   "max_step_s": 2e-11,
+   "settle_s": 6e-07,
+   "stop_s": 5e-06,
+   "periods_per_seed": 64,
+   "seeds": [
+    7201,
+    7202,
+    7203,
+    7204,
+    7205,
+    7206,
+    7207,
+    7208
+   ],
+   "replay_seed": 7201,
+   "halved_step_stop_s": 2.8e-06,
+   "halved_step_periods": 32,
+   "options": "reltol=1e-4 method=gear maxord=2",
+   "confidence": 0.95
+  },
+  "batch": {
+   "deck_timeout_s": 3300,
+   "job_timeout_s": 3500,
+   "max_workers": 8
+  }
+ },
+ "environment": {
+  "ngspice": "ngspice-47 : Circuit level simulation program",
+  "pdk": {
+   "name": "sg13cmos5l",
+   "path": "pdks/ihp-open-pdk/ihp-sg13cmos5l",
+   "variant": "ihp-sg13cmos5l",
+   "version": "f7bca32694fe3d58be0cc7d9df4b9f5db7161a14",
+   "discovered_via": "search_root:pdks/ihp-open-pdk",
+   "osdi_sha256": {
+    "psp103.osdi": "280d15fba52a3ecdb0a8c2966236602926f0f4367fb24bad4d38f5f1d473ce20",
+    "psp103_nqs.osdi": "da3cadb981e4b1749882720b3d4db869e01e095eafdfe18c039f02d8331d0d51",
+    "r3_cmc.osdi": "bcf6bed0db69e7414d032701ac7ec4700b3d3c27f936106f5faf79f4d2dce2b3",
+    "mosvar.osdi": "01fc2de99df206188bba4fa33014a77ea26a282ac6dd4a2066f6ab3deeb6266c",
+    "cap_cmomi.osdi": "744d0a71ed23bf093a5ab8698706bbaeccc0f3c4647ab14181cad5180c4a1e89",
+    "cap_cmomf.osdi": "2396b3710ada96392144bc886eb17163b110b06fe973c5ab7d02cb28f86760e1"
+   }
+  },
+  "python": "3.12.3",
+  "git": "dbe951f on feature/issue-20",
+  "plan_commit": "0842e0a",
+  "netlist_sha256": "37943b06f7514ddb7c3c40a2560aad90b35c8750a4224333c84486b325c3a308",
+  "mosfets": 61,
+  "resistors": 5,
+  "jobs": {
+   "checks": "klt-sim-e5bc58cc5223",
+   "others": "klt-sim-3a6e43866464",
+   "seeds": "klt-sim-634b963b0eeb"
+  },
+  "not_run": "Noise-off half step, half-step noise-on and replay were NOT run: the batch job for them was refused or left pending for lack of shared vCPU budget (batch_no_capacity) until the builder session's time limit. The noise-off floor was run as a single unit on the dispatch host."
+ },
+ "resistor_ohm": {
+  "XRBIAS": 10407.97388639407,
+  "XRREF1": 82353.45181495864,
+  "XRREF2": 82353.45181495864,
+  "XRREF3": 82353.45181495864,
+  "XRTIM": 74425.87661622146
+ },
+ "table_sha256": {
+  "n_w0_5u_l0_13u_ng1_m1.w": "508e71d4c4d34c7954eb6eae6eb5ea33cbbddd120d7694d1abbde4a39d32c0b8",
+  "n_w0_5u_l0_13u_ng1_m1.f": "2749f9feabb4d607ce4686b240ffed24f0b34f023570a530ad5a8216ce0faf95",
+  "n_w0_5u_l0_5u_ng1_m1.w": "6572dff494a9bec4eb3574e8bdd183cd8f99915d900e18d96866d325091d5a57",
+  "n_w0_5u_l0_5u_ng1_m1.f": "6fb2c86e904bb5afb95eb8d93c3da64c8d7de927f3f95a1c393c8a824e8943c0",
+  "n_w10u_l0_25u_ng1_m1.w": "74e91040186c5851c66f881328bd68ec8e2295b09456a1db53cc8b608c56d7a8",
+  "n_w10u_l0_25u_ng1_m1.f": "60c2da596c4a1e8d6dbeb9c21f1361d0fade5f55abf7e1fadd00bd8f390fe32b",
+  "n_w1u_l0_13u_ng1_m1.w": "85103311f90c608db6130a94cef16f86a985a5b048c73458c79db4f1ca26ac6e",
+  "n_w1u_l0_13u_ng1_m1.f": "e5bf6da892961d1acded48bbecb83673510257f9ec8aa8bdd08ddc1c776d0d4e",
+  "n_w2u_l0_13u_ng1_m1.w": "4e07211457d918573a6984a62f333e3d5edbf3bc8c87145456039b8edc623c8d",
+  "n_w2u_l0_13u_ng1_m1.f": "d302ff4115e97441d09ba42bf184aa9ca443694876b5b5f760c6dfd307947357",
+  "n_w3u_l0_13u_ng1_m1.w": "3b84fee329a4d96bc8ff89adbcde774cd559b9e9db7e903208212b04c40d190b",
+  "n_w3u_l0_13u_ng1_m1.f": "0384c19c426ea56472ee2c451f3d0943210a25b43c55a7cb884ccc3f45b965d9",
+  "n_w3u_l0_25u_ng1_m1.w": "f72eca8c1f9350f5a83d165dd6905a1b304c1475840a0baba4fc95c604e98b0b",
+  "n_w3u_l0_25u_ng1_m1.f": "ba829179d66c28c2275a3ab6427cf0999f4b107e90dda37136180d7da00632c3",
+  "n_w3u_l1u_ng1_m1.w": "5e405bcff195e64afd650907cdff1b791e5bd1c7f3828cdcbd125024dd038577",
+  "n_w3u_l1u_ng1_m1.f": "b409e7d1257b54d82f8e2ddd18dbc826a6bd11fb4d887a127a2303e10d16326b",
+  "n_w3u_l1u_ng1_m4.w": "7592ee3afea62e2d05de919ccc4c4f5a2b211ef414400be474ae5028649ad9f5",
+  "n_w3u_l1u_ng1_m4.f": "159fddc057390632b78b8674be18039742a22bd4274f6cb45a5ec7dfdaa4aebf",
+  "n_w6u_l0_13u_ng1_m1.w": "9cc0762f8d3b396be88878cbf04bb23a60762a03bfe0765bc57214ddf7452db2",
+  "n_w6u_l0_13u_ng1_m1.f": "287eb0668b035cb3e23c23f18c2910d800244c7782e2cf70cdc78723d5667728",
+  "n_w8u_l0_25u_ng1_m1.w": "9af2fca8c8184c8d53eaaf4f6d7a962560bd1948ef5568d50c57feefa6c7e4c5",
+  "n_w8u_l0_25u_ng1_m1.f": "e94ad125a491babd67c8a92bf4b7374fa39ba2b4e9a6099ce728b1ae915c26aa",
+  "p_w0_3u_l20u_ng1_m1.w": "13f9c26f6ce12a5cb22870cb926cb1dd36e7ccf89a3edda67804ceeed82baa77",
+  "p_w0_3u_l20u_ng1_m1.f": "26dd76c283a81e3275eed83fcc7aa820bf71b0218e5a6a4c13685517e3a3bcf1",
+  "p_w0_5u_l0_13u_ng1_m1.w": "c7c4ffb5e68e1b4c2224bc3ec04128617a56e6b767649ee365bc2e2904ef9a07",
+  "p_w0_5u_l0_13u_ng1_m1.f": "9dc4a5153f44bc6c898f814d7d43e549a531a695003080c957bdbd78349ce289",
+  "p_w12u_l0_13u_ng1_m1.w": "ee8349d5908de9930c409e9a0bec1befed3fbf6d536feac25f2d4bbe9115a03a",
+  "p_w12u_l0_13u_ng1_m1.f": "64344ed5bfc498982aee49203e63303bc2c7f81f808dcf9110116fa473d2c027",
+  "p_w16u_l0_25u_ng1_m1.w": "baec3846900a3268b91425381aec7c08c7d0bb2530946965a50b71a18a4ab317",
+  "p_w16u_l0_25u_ng1_m1.f": "8601905401603be5ae26d33e075456699f7acb3d059cbf13e7f8c4bb39a38f3e",
+  "p_w1u_l0_13u_ng1_m1.w": "b722cc7ead7015933add64a295b53ca61b9827ff2c74c829248a85470ece840f",
+  "p_w1u_l0_13u_ng1_m1.f": "e4291bcfd857c02c2d4b35b9c61bea80e80858e09d6fd40721f751a2de489e29",
+  "p_w20u_l0_13u_ng1_m1.w": "ed786fd19130828bf4a394cfa1006a550a188487f534606a5c6050dd86bba813",
+  "p_w20u_l0_13u_ng1_m1.f": "e18b90f2b018f241a64ae08c36b48c74fac61bc274a7c9831c6dcb42edd34a8e",
+  "p_w2u_l0_13u_ng1_m1.w": "c0ed2f2daa13ab65468758c2954ab09e71693d73c856782f73308da2bf8c1b0a",
+  "p_w2u_l0_13u_ng1_m1.f": "67ac6bc15a8bf0098490894727c2ff0ae1abcb37aa2dd62b5f296fac0ca9d816",
+  "p_w4u_l0_13u_ng1_m1.w": "6ce2ec9a6c7e9bf9e6146a1fe380b62f349341affe8c6b3f10fbac40c22e7b5b",
+  "p_w4u_l0_13u_ng1_m1.f": "9c415393e2a90575d446a2b9a1d722a398ff0507c0127ef55ef169c0bcde3211",
+  "p_w6u_l0_13u_ng1_m1.w": "470b6bb45c8964831661bb05ee15c76e1ca43df220329b5bf0a2e86fb2c6d7cc",
+  "p_w6u_l0_13u_ng1_m1.f": "6cc7701cf0b166a22deba614a26b873db60a1e5ce11d758a3f9f9faa6e6b71d7",
+  "p_w6u_l0_25u_ng1_m1.w": "943698716b13b59e6a399f49025b925624a767d172b521db177c1f9892d80e74",
+  "p_w6u_l0_25u_ng1_m1.f": "7c05dd3b1578bcda7bc0e4f9cd81806fdc4dbbe972080ca0912e607edbdd66f1",
+  "p_w8u_l1u_ng1_m1.w": "aacfb2e1d116fedde7ce5bfc64284e965c28e61e850b5e7d283f9f7c8a48f224",
+  "p_w8u_l1u_ng1_m1.f": "9aa672d4d9e27070b8fb41d40b50387f1af2e175bda19fc0f0ab5c52d2e30174",
+  "p_w8u_l1u_ng1_m4.w": "158c08f670e1e420e719c90bab9b587ffefe38c1bf4452379f2fceecd8f553d9",
+  "p_w8u_l1u_ng1_m4.f": "05ee04652fc792e9ad0b12ab2336b79a50f7176d020024c23b3b60ad669cf293"
+ },
+ "core": {
+  "seeds": {
+   "7201": {
+    "periods": 64,
+    "mean_period_s": 6.219574389595059e-08,
+    "rms_period_jitter_s": 4.652874619317403e-11,
+    "rms_cycle_to_cycle_s": 6.085348618583345e-11,
+    "waveform_sha256": "84e87c0b011ff72ad7d00421006086c36b89ff3d7518dffefd8aeb524de76fb6"
+   },
+   "7202": {
+    "periods": 64,
+    "mean_period_s": 6.218569992160077e-08,
+    "rms_period_jitter_s": 5.446050517448495e-11,
+    "rms_cycle_to_cycle_s": 7.418038172484383e-11,
+    "waveform_sha256": "f59a5c59a08070a7a6fbb27394724594fd8a304281ef87f2abccdc8acb3eb8a7"
+   },
+   "7203": {
+    "periods": 64,
+    "mean_period_s": 6.219683456193335e-08,
+    "rms_period_jitter_s": 4.47510389820054e-11,
+    "rms_cycle_to_cycle_s": 5.811994043941687e-11,
+    "waveform_sha256": "79ce2a8a4cedf4d3a66ebd96c215c9cac74052a50c1f95cd00195c0f9dbf17ac"
+   },
+   "7204": {
+    "periods": 64,
+    "mean_period_s": 6.220060532390067e-08,
+    "rms_period_jitter_s": 4.907592040871039e-11,
+    "rms_cycle_to_cycle_s": 6.21397150653146e-11,
+    "waveform_sha256": "ac62fdd90e03860be55ddec351b6f4218a4d2f25df030ea98881b2352230d14f"
+   },
+   "7205": {
+    "periods": 64,
+    "mean_period_s": 6.218483402647276e-08,
+    "rms_period_jitter_s": 4.4706120335380925e-11,
+    "rms_cycle_to_cycle_s": 6.278312864479624e-11,
+    "waveform_sha256": "4d0b53e0a8315378b41e8547eddb2953fba43f9516c87261d60f61b8c896f907"
+   },
+   "7206": {
+    "periods": 64,
+    "mean_period_s": 6.218720976279084e-08,
+    "rms_period_jitter_s": 4.683527767328933e-11,
+    "rms_cycle_to_cycle_s": 5.970341847422392e-11,
+    "waveform_sha256": "eea1da22fd9bbca550eb5e72ecbffe3ca91e94284e2b7c2185375bf495acbe07"
+   },
+   "7207": {
+    "periods": 64,
+    "mean_period_s": 6.220273507547049e-08,
+    "rms_period_jitter_s": 4.783699641534153e-11,
+    "rms_cycle_to_cycle_s": 6.557075082769558e-11,
+    "waveform_sha256": "5ab7281e7aeb76e77bf33886e3c555f524d854027edd88b78c40334898ed346f"
+   },
+   "7208": {
+    "periods": 64,
+    "mean_period_s": 6.218990959164934e-08,
+    "rms_period_jitter_s": 4.136294844219085e-11,
+    "rms_cycle_to_cycle_s": 5.48658825071125e-11,
+    "waveform_sha256": "d0fdff6089df589a55e81938ae2cb11e7d3a04476deb8af0f0589071e1e78574"
+   }
+  },
+  "noise_off": {
+   "periods": 64,
+   "mean_period_s": 6.219385591240483e-08,
+   "rms_period_jitter_s": 1.5585209954503104e-14,
+   "rms_cycle_to_cycle_s": 2.373902252286976e-14,
+   "waveform_sha256": "2ebc3ecd86b854fcdd40361c5162d059d9fbe055c392ff7ec544eedd47b383a2"
+  },
+  "rms_period_jitter_s": {
+   "count": 8,
+   "rms": 4.708161060879869e-11,
+   "interval": [
+    4.367747014047187e-11,
+    5.0255693380603944e-11
+   ]
+  },
+  "rms_cycle_to_cycle_s": {
+   "count": 8,
+   "rms": 6.25111543308694e-11,
+   "interval": [
+    5.726956142228638e-11,
+    6.734601819004973e-11
+   ]
+  }
+ },
+ "known_answer": {
+  "reference": {
+   "crossing_s": 2.5e-08,
+   "sigma_s": 1.1476490609078144e-11,
+   "white_a2_per_hz_range": [
+    1.134995921899544e-27,
+    1.2949117605256969e-23
+   ]
+  },
+  "variants": {
+   "nominal": {
+    "mean_crossing_s": 2.499770978813588e-08,
+    "sigma_s": 1.1222971479750084e-11,
+    "ratio": 0.9779096992309199,
+    "interval": [
+     0.9246236972542493,
+     1.0377130320244403
+    ],
+    "grade": "pass"
+   },
+   "x0.8": {
+    "mean_crossing_s": 2.4997699105123403e-08,
+    "sigma_s": 9.274864851969731e-12,
+    "ratio": 0.808162108775057,
+    "interval": [
+     0.7641256013556853,
+     0.8575846552332811
+    ],
+    "grade": "fail"
+   },
+   "x1.25": {
+    "mean_crossing_s": 2.499754548764899e-08,
+    "sigma_s": 1.3952292235064358e-11,
+    "ratio": 1.2157281097784198,
+    "interval": [
+     1.1494834549685797,
+     1.290075048757239
+    ],
+    "grade": "fail"
+   },
+   "stationary": {
+    "mean_crossing_s": 2.4998139476892527e-08,
+    "sigma_s": 8.920835738621405e-12,
+    "ratio": 0.7773139056607459,
+    "interval": [
+     0.7349583074433369,
+     0.8248499534387972
+    ],
+    "grade": "fail"
+   },
+   "off": {
+    "mean_crossing_s": 2.4997959003762577e-08,
+    "sigma_s": 1.354664318640126e-12
+   }
+  }
+ },
+ "inverter": {
+  "runs": {
+   "lf": {
+    "1": {
+     "bands": [
+      {
+       "band_hz": [
+        1000000.0,
+        10000000.0
+       ],
+       "bins": 944,
+       "error_db": -0.20720492464134377,
+       "interval_db": [
+        -0.6166080395500602,
+        0.24484736091918743
+       ],
+       "grade": "pass"
+      },
+      {
+       "band_hz": [
+        10000000.0,
+        100000000.0
+       ],
+       "bins": 9437,
+       "error_db": -0.0598051224288454,
+       "interval_db": [
+        -0.17763406997250528,
+        0.06131002154934677
+       ],
+       "grade": "pass"
+      }
+     ],
+     "grade": "pass"
+    },
+    "0.8": {
+     "bands": [
+      {
+       "band_hz": [
+        1000000.0,
+        10000000.0
+       ],
+       "bins": 944,
+       "error_db": -1.9961736370838876,
+       "interval_db": [
+        -2.4055767519926037,
+        -1.5441213515233563
+       ],
+       "grade": "fail"
+      },
+      {
+       "band_hz": [
+        10000000.0,
+        100000000.0
+       ],
+       "bins": 9437,
+       "error_db": -1.881130490272887,
+       "interval_db": [
+        -1.9989594378165467,
+        -1.7600153462946948
+       ],
+       "grade": "fail"
+      }
+     ],
+     "grade": "fail"
+    },
+    "1.25": {
+     "bands": [
+      {
+       "band_hz": [
+        1000000.0,
+        10000000.0
+       ],
+       "bins": 944,
+       "error_db": 1.7793372039732565,
+       "interval_db": [
+        1.36993408906454,
+        2.231389489533788
+       ],
+       "grade": "fail"
+      },
+      {
+       "band_hz": [
+        10000000.0,
+        100000000.0
+       ],
+       "bins": 9437,
+       "error_db": 1.9061731996352447,
+       "interval_db": [
+        1.7883442520915849,
+        2.027288343613437
+       ],
+       "grade": "fail"
+      }
+     ],
+     "grade": "fail"
+    }
+   },
+   "hf": {
+    "1": {
+     "bands": [
+      {
+       "band_hz": [
+        100000000.0,
+        1000000000.0
+       ],
+       "bins": 4718,
+       "error_db": 0.01939744169568904,
+       "interval_db": [
+        -0.1418656764641116,
+        0.18688031025691865
+       ],
+       "grade": "pass"
+      },
+      {
+       "band_hz": [
+        1000000000.0,
+        5000000000.0
+       ],
+       "bins": 20972,
+       "error_db": -0.11218540806905744,
+       "interval_db": [
+        -0.20217552611599193,
+        -0.020291078934503715
+       ],
+       "grade": "pass"
+      }
+     ],
+     "grade": "pass"
+    },
+    "0.8": {
+     "bands": [
+      {
+       "band_hz": [
+        100000000.0,
+        1000000000.0
+       ],
+       "bins": 4718,
+       "error_db": -1.9534024736358266,
+       "interval_db": [
+        -2.114665591795627,
+        -1.785919605074597
+       ],
+       "grade": "fail"
+      },
+      {
+       "band_hz": [
+        1000000000.0,
+        5000000000.0
+       ],
+       "bins": 20972,
+       "error_db": -1.976474489843222,
+       "interval_db": [
+        -2.0664646078901567,
+        -1.8845801607086687
+       ],
+       "grade": "fail"
+      }
+     ],
+     "grade": "fail"
+    },
+    "1.25": {
+     "bands": [
+      {
+       "band_hz": [
+        100000000.0,
+        1000000000.0
+       ],
+       "bins": 4718,
+       "error_db": 1.8317755892519316,
+       "interval_db": [
+        1.6705124710921306,
+        1.9992584578131611
+       ],
+       "grade": "fail"
+      },
+      {
+       "band_hz": [
+        1000000000.0,
+        5000000000.0
+       ],
+       "bins": 20972,
+       "error_db": 1.8812892548137792,
+       "interval_db": [
+        1.7912991367668443,
+        1.973183583948333
+       ],
+       "grade": "fail"
+      }
+     ],
+     "grade": "fail"
+    }
+   }
+  },
+  "grade": "pass",
+  "controls": {
+   "0.8": "fail",
+   "1.25": "fail"
+  },
+  "vload_v": 0.592130435672576
+ },
+ "density": {
+  "nmos:off": {
+   "nominal": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 0.004389862185094707,
+      "interval_db": [
+       -0.34526853670562524,
+       0.38468446500534814
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 6.16218057876504e-09
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -0.13549261113614747,
+      "interval_db": [
+       -0.24916500449977713,
+       -0.0187648007636639
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.965001202595918e-08
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -4.476776498831748,
+      "interval_db": [
+       -4.719221591851255,
+       -4.219992482938949
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 9.5146494314085e-08
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -15.347680740663574,
+      "interval_db": [
+       -15.457971943095146,
+       -15.234515493077447
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 3.9786259374374837e-07
+     }
+    ],
+    "grade": "below_floor"
+   },
+   "x0.8": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -1.9158766062142707,
+      "interval_db": [
+       -2.265535005104991,
+       -1.5355820033940177
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 6.16218057876504e-09
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -2.065760554204624,
+      "interval_db": [
+       -2.1794329475682535,
+       -1.9490327438321402
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.965001202595918e-08
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -6.333863927571489,
+      "interval_db": [
+       -6.576309020590996,
+       -6.07707991167869
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 9.5146494314085e-08
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -17.195325693150846,
+      "interval_db": [
+       -17.305616895582418,
+       -17.08216044556472
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 3.9786259374374837e-07
+     }
+    ],
+    "grade": "below_floor"
+   },
+   "x1.25": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 1.9327791401435812,
+      "interval_db": [
+       1.5831207412528612,
+       2.313073742963834
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 6.16218057876504e-09
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 1.8276453960427772,
+      "interval_db": [
+       1.7139730026791469,
+       1.9443732064152606
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.965001202595918e-08
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -2.4295495713118997,
+      "interval_db": [
+       -2.671994664331405,
+       -2.1727655554191
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 9.5146494314085e-08
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -13.364432332332212,
+      "interval_db": [
+       -13.474723534763783,
+       -13.251267084746086
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 3.9786259374374837e-07
+     }
+    ],
+    "grade": "below_floor"
+   },
+   "stationary": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 64.33186737104757,
+      "interval_db": [
+       63.982208972156855,
+       64.71216197386782
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 6.16218057876504e-09
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 58.969086634983974,
+      "interval_db": [
+       58.85541424162035,
+       59.08581444535646
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.965001202595918e-08
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 53.5639141145717,
+      "interval_db": [
+       53.3214690215522,
+       53.8206981304645
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 9.5146494314085e-08
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 42.630033291882654,
+      "interval_db": [
+       42.519742089451086,
+       42.743198539468786
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 3.9786259374374837e-07
+     }
+    ],
+    "grade": "below_floor"
+   }
+  },
+  "nmos:off_full_vds": {
+   "nominal": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -0.18340442355680497,
+      "interval_db": [
+       -0.5330628201047649,
+       0.19689017649189505
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 8.046490769435634e-09
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -0.28455325091840467,
+      "interval_db": [
+       -0.39821802067373296,
+       -0.1678334795048813
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 2.5544644409266465e-08
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -3.0489577790659785,
+      "interval_db": [
+       -3.281772592669925,
+       -2.802951842074681
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.0315563725146954e-07
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -12.71043868276466,
+      "interval_db": [
+       -12.820238965848985,
+       -12.597790214834067
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 3.7528009409623865e-07
+     }
+    ],
+    "grade": "below_floor"
+   },
+   "x0.8": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -2.1036238970358765,
+      "interval_db": [
+       -2.4532822935838356,
+       -1.7233292969871767
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 8.046490769435634e-09
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -2.214817544772069,
+      "interval_db": [
+       -2.3284823145273963,
+       -2.0980977733585453
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 2.5544644409266465e-08
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -4.906042859958173,
+      "interval_db": [
+       -5.1388576735621205,
+       -4.660036922966876
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.0315563725146954e-07
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -14.55808303367002,
+      "interval_db": [
+       -14.667883316754345,
+       -14.445434565739426
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 3.7528009409623865e-07
+     }
+    ],
+    "grade": "below_floor"
+   },
+   "x1.25": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 1.745023171697961,
+      "interval_db": [
+       1.3953647751500011,
+       2.125317771746661
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 8.046490769435634e-09
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 1.6785882687941445,
+      "interval_db": [
+       1.5649234990388163,
+       1.795308040207668
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 2.5544644409266465e-08
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -1.0017289105320915,
+      "interval_db": [
+       -1.2345437241360386,
+       -0.7557229735407947
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.0315563725146954e-07
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -10.727189693665785,
+      "interval_db": [
+       -10.83698997675011,
+       -10.61454122573519
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 3.7528009409623865e-07
+     }
+    ],
+    "grade": "below_floor"
+   },
+   "stationary": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 62.01442524766207,
+      "interval_db": [
+       61.66476685111411,
+       62.39471984771076
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 8.046490769435634e-09
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 56.690344497306604,
+      "interval_db": [
+       56.57667972755128,
+       56.80706426872013
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 2.5544644409266465e-08
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 52.862050019834435,
+      "interval_db": [
+       52.62923520623048,
+       53.10805595682573
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.0315563725146954e-07
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 43.13759125572382,
+      "interval_db": [
+       43.0277909726395,
+       43.25023972365442
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 3.7528009409623865e-07
+     }
+    ],
+    "grade": "below_floor"
+   }
+  },
+  "nmos:weak": {
+   "nominal": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -0.0007997348343899972,
+      "interval_db": [
+       -0.35047257161910106,
+       0.37951194849156933
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 3.7414099372903283e-07
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -0.02990838831186414,
+      "interval_db": [
+       -0.14357122104101558,
+       0.08680934054672886
+      ],
+      "grade": "pass",
+      "expected_rms_v": 1.1754991899859952e-06
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -0.12543791748186128,
+      "interval_db": [
+       -0.3508893879380899,
+       0.11236112991798364
+      ],
+      "grade": "pass",
+      "expected_rms_v": 3.48994211610664e-06
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -0.09349187965408409,
+      "interval_db": [
+       -0.21945366993766438,
+       0.036232684214085084
+      ],
+      "grade": "pass",
+      "expected_rms_v": 4.159504595186588e-06
+     }
+    ],
+    "grade": "pass"
+   },
+   "x0.8": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -1.873383415554165,
+      "interval_db": [
+       -2.223056252338876,
+       -1.4930717322282059
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 3.7414099372903283e-07
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -1.9564305889813969,
+      "interval_db": [
+       -2.070093421710548,
+       -1.8397128601228039
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.1754991899859952e-06
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -1.9801172651284336,
+      "interval_db": [
+       -2.205568735584662,
+       -1.742318217728588
+      ],
+      "grade": "fail",
+      "expected_rms_v": 3.48994211610664e-06
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -1.9405194137716606,
+      "interval_db": [
+       -2.0664812040552407,
+       -1.8107948499034912
+      ],
+      "grade": "fail",
+      "expected_rms_v": 4.159504595186588e-06
+     }
+    ],
+    "grade": "fail"
+   },
+   "x1.25": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 1.9668301745733496,
+      "interval_db": [
+       1.617157337788639,
+       2.3471418578993095
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 3.7414099372903283e-07
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 1.9368135855756987,
+      "interval_db": [
+       1.8231507528465472,
+       2.0535313144342915
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.1754991899859952e-06
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 1.923774531278106,
+      "interval_db": [
+       1.698323060821877,
+       2.1615735786779506
+      ],
+      "grade": "fail",
+      "expected_rms_v": 3.48994211610664e-06
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 1.8903536398401473,
+      "interval_db": [
+       1.7643918495565667,
+       2.0200782037083163
+      ],
+      "grade": "fail",
+      "expected_rms_v": 4.159504595186588e-06
+     }
+    ],
+    "grade": "fail"
+   },
+   "stationary": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 28.665786619219404,
+      "interval_db": [
+       28.316113782434694,
+       29.046098302545364
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 3.7414099372903283e-07
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 23.431893552856096,
+      "interval_db": [
+       23.318230720126945,
+       23.548611281714685
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.1754991899859952e-06
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 22.275981008132632,
+      "interval_db": [
+       22.050529537676404,
+       22.513780055532475
+      ],
+      "grade": "fail",
+      "expected_rms_v": 3.48994211610664e-06
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 22.24409013920326,
+      "interval_db": [
+       22.118128348919683,
+       22.373814703071425
+      ],
+      "grade": "fail",
+      "expected_rms_v": 4.159504595186588e-06
+     }
+    ],
+    "grade": "fail"
+   }
+  },
+  "nmos:mid": {
+   "nominal": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 0.12153566250311426,
+      "interval_db": [
+       -0.2755994977131387,
+       0.5586751685183156
+      ],
+      "grade": "pass",
+      "expected_rms_v": 9.848894732612577e-06
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -0.13374074302535094,
+      "interval_db": [
+       -0.24909473156925716,
+       -0.015239011755829226
+      ],
+      "grade": "pass",
+      "expected_rms_v": 1.7545229669701387e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -0.24273552934553183,
+      "interval_db": [
+       -0.46861420683907795,
+       -0.0044611373316068015
+      ],
+      "grade": "pass",
+      "expected_rms_v": 4.620703979135949e-05
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -0.1541801810905423,
+      "interval_db": [
+       -0.28075825922794057,
+       -0.023801861134607038
+      ],
+      "grade": "pass",
+      "expected_rms_v": 5.411161111268502e-05
+     }
+    ],
+    "grade": "pass"
+   },
+   "x0.8": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -1.6362804332424294,
+      "interval_db": [
+       -2.033415593458682,
+       -1.1991409272272282
+      ],
+      "grade": "fail",
+      "expected_rms_v": 9.848894732612577e-06
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -2.020184052983987,
+      "interval_db": [
+       -2.1355380415278926,
+       -1.901682321714465
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.7545229669701387e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -2.0648493676494812,
+      "interval_db": [
+       -2.290728045143028,
+       -1.8265749756355565
+      ],
+      "grade": "fail",
+      "expected_rms_v": 4.620703979135949e-05
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -1.9925337369547993,
+      "interval_db": [
+       -2.1191118150921975,
+       -1.8621554169988643
+      ],
+      "grade": "fail",
+      "expected_rms_v": 5.411161111268502e-05
+     }
+    ],
+    "grade": "fail"
+   },
+   "x1.25": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 2.2017489693394383,
+      "interval_db": [
+       1.8046138091231856,
+       2.638888475354639
+      ],
+      "grade": "fail",
+      "expected_rms_v": 9.848894732612577e-06
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 1.8673905327695106,
+      "interval_db": [
+       1.7520365442256036,
+       1.9858922640390322
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.7545229669701387e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 1.8320796394659336,
+      "interval_db": [
+       1.6062009619723872,
+       2.0703540314798583
+      ],
+      "grade": "fail",
+      "expected_rms_v": 4.620703979135949e-05
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 1.8383107438899375,
+      "interval_db": [
+       1.7117326657525398,
+       1.9686890638458732
+      ],
+      "grade": "fail",
+      "expected_rms_v": 5.411161111268502e-05
+     }
+    ],
+    "grade": "fail"
+   },
+   "stationary": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 0.2550806600566407,
+      "interval_db": [
+       -0.14205450015961205,
+       0.692220166071842
+      ],
+      "grade": "pass",
+      "expected_rms_v": 9.848894732612577e-06
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -0.046867282954403185,
+      "interval_db": [
+       -0.16222127149830978,
+       0.0716344483151187
+      ],
+      "grade": "pass",
+      "expected_rms_v": 1.7545229669701387e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -0.16174945836840637,
+      "interval_db": [
+       -0.38762813586195255,
+       0.0765249336455185
+      ],
+      "grade": "pass",
+      "expected_rms_v": 4.620703979135949e-05
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -0.040883525117301305,
+      "interval_db": [
+       -0.16746160325469941,
+       0.08949479483863355
+      ],
+      "grade": "pass",
+      "expected_rms_v": 5.411161111268502e-05
+     }
+    ],
+    "grade": "pass"
+   }
+  },
+  "nmos:saturation": {
+   "nominal": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 0.26140582022727316,
+      "interval_db": [
+       -0.15958631546189317,
+       0.7276317115621596
+      ],
+      "grade": "pass",
+      "expected_rms_v": 5.190008563073717e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -0.1726542025630331,
+      "interval_db": [
+       -0.29777607084019164,
+       -0.04382031739258792
+      ],
+      "grade": "pass",
+      "expected_rms_v": 6.322439169655856e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -0.46520105728040356,
+      "interval_db": [
+       -0.693831084276165,
+       -0.2238629258663052
+      ],
+      "grade": "pass",
+      "expected_rms_v": 0.0001231247799598779
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -0.39524779702105056,
+      "interval_db": [
+       -0.5225625561285967,
+       -0.26408775744710966
+      ],
+      "grade": "pass",
+      "expected_rms_v": 0.00013656959239523398
+     }
+    ],
+    "grade": "pass"
+   },
+   "x0.8": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -1.5874176004861056,
+      "interval_db": [
+       -2.008409736175272,
+       -1.1211917091512194
+      ],
+      "grade": "fail",
+      "expected_rms_v": 5.190008563073717e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -2.057630113723542,
+      "interval_db": [
+       -2.182751982000701,
+       -1.9287962285530966
+      ],
+      "grade": "fail",
+      "expected_rms_v": 6.322439169655856e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -2.2566598232519395,
+      "interval_db": [
+       -2.485289850247701,
+       -2.015321691837842
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.0001231247799598779
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -2.222949583062854,
+      "interval_db": [
+       -2.3502643421704006,
+       -2.091789543488913
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00013656959239523398
+     }
+    ],
+    "grade": "fail"
+   },
+   "x1.25": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 2.271401440057963,
+      "interval_db": [
+       1.8504093043687966,
+       2.7376273313928494
+      ],
+      "grade": "fail",
+      "expected_rms_v": 5.190008563073717e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 1.8228499773778273,
+      "interval_db": [
+       1.6977281091006682,
+       1.9516838625482726
+      ],
+      "grade": "fail",
+      "expected_rms_v": 6.322439169655856e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 1.6294661885271031,
+      "interval_db": [
+       1.400836161531342,
+       1.8708043199412014
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.0001231247799598779
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 1.608820191529906,
+      "interval_db": [
+       1.4815054324223598,
+       1.739980231103847
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00013656959239523398
+     }
+    ],
+    "grade": "fail"
+   },
+   "stationary": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -14.18168670278595,
+      "interval_db": [
+       -14.602678838475116,
+       -13.715460811451063
+      ],
+      "grade": "fail",
+      "expected_rms_v": 5.190008563073717e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -11.181380141755843,
+      "interval_db": [
+       -11.306502010033002,
+       -11.052546256585398
+      ],
+      "grade": "fail",
+      "expected_rms_v": 6.322439169655856e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -8.674231677992893,
+      "interval_db": [
+       -8.902861704988654,
+       -8.432893546578793
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.0001231247799598779
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -8.082149777476227,
+      "interval_db": [
+       -8.209464536583774,
+       -7.950989737902287
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00013656959239523398
+     }
+    ],
+    "grade": "fail"
+   }
+  },
+  "nmos:vds_zero": {
+   "nominal": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 0.03594584908019851,
+      "interval_db": [
+       -0.3137125468767574,
+       0.4162404484297242
+      ],
+      "grade": "pass",
+      "expected_rms_v": 1.47866175766991e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -0.0256427773308317,
+      "interval_db": [
+       -0.13930547331401957,
+       0.09107480733197942
+      ],
+      "grade": "pass",
+      "expected_rms_v": 4.672550224649579e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -0.12050052693919137,
+      "interval_db": [
+       -0.34595919303744427,
+       0.11730652608783548
+      ],
+      "grade": "pass",
+      "expected_rms_v": 0.00013876827139055616
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -0.049812917332913764,
+      "interval_db": [
+       -0.17623232830105942,
+       0.08039707074702392
+      ],
+      "grade": "pass",
+      "expected_rms_v": 0.00016463887876530097
+     }
+    ],
+    "grade": "pass"
+   },
+   "x0.8": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -1.8848317798665069,
+      "interval_db": [
+       -2.234490175823463,
+       -1.504537180516981
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.47866175766991e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -1.9561008388152858,
+      "interval_db": [
+       -2.069763534798474,
+       -1.8393832541524748
+      ],
+      "grade": "fail",
+      "expected_rms_v": 4.672550224649579e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -1.9776308837482939,
+      "interval_db": [
+       -2.2030895498465464,
+       -1.7398238307212672
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00013876827139055616
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -1.8974688688657495,
+      "interval_db": [
+       -2.0238882798338955,
+       -1.7672588807858116
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00016463887876530097
+     }
+    ],
+    "grade": "fail"
+   },
+   "x1.25": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 1.9640780445560202,
+      "interval_db": [
+       1.6144196485990638,
+       2.3443726439055457
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.47866175766991e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 1.937515834603882,
+      "interval_db": [
+       1.8238531386206938,
+       2.0542334192666933
+      ],
+      "grade": "fail",
+      "expected_rms_v": 4.672550224649579e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 1.9266909089906468,
+      "interval_db": [
+       1.701232242892394,
+       2.1644979620176743
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00013876827139055616
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 1.9334248730789305,
+      "interval_db": [
+       1.8070054621107843,
+       2.0636348611588677
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00016463887876530097
+     }
+    ],
+    "grade": "fail"
+   },
+   "stationary": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -3.27080244899026,
+      "interval_db": [
+       -3.6204608449472166,
+       -2.890507849640734
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.47866175766991e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -8.554783051871457,
+      "interval_db": [
+       -8.668445747854644,
+       -8.438065467208645
+      ],
+      "grade": "fail",
+      "expected_rms_v": 4.672550224649579e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -9.71345783547532,
+      "interval_db": [
+       -9.938916501573573,
+       -9.475650782448293
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00013876827139055616
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -9.705723260911144,
+      "interval_db": [
+       -9.832142671879291,
+       -9.575513272831206
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00016463887876530097
+     }
+    ],
+    "grade": "fail"
+   }
+  },
+  "nmos:vds_near_zero": {
+   "nominal": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -0.015337012346917804,
+      "interval_db": [
+       -0.3650710421995724,
+       0.365047065776717
+      ],
+      "grade": "pass",
+      "expected_rms_v": 1.4891301747931265e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -0.0312819914549567,
+      "interval_db": [
+       -0.14494515852332465,
+       0.08543608995744525
+      ],
+      "grade": "pass",
+      "expected_rms_v": 4.643564712187407e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -0.12381394345684303,
+      "interval_db": [
+       -0.34927617276815726,
+       0.11399707389051689
+      ],
+      "grade": "pass",
+      "expected_rms_v": 0.0001377227301898407
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -0.051052864740549264,
+      "interval_db": [
+       -0.1774738283313175,
+       0.07915877047368192
+      ],
+      "grade": "pass",
+      "expected_rms_v": 0.0001633776063647279
+     }
+    ],
+    "grade": "pass"
+   },
+   "x0.8": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -1.8636981408084574,
+      "interval_db": [
+       -2.2134321706611124,
+       -1.4833140626848222
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.4891301747931265e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -1.9560171637190928,
+      "interval_db": [
+       -2.0696803307874614,
+       -1.8392990823066915
+      ],
+      "grade": "fail",
+      "expected_rms_v": 4.643564712187407e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -1.9772189153789559,
+      "interval_db": [
+       -2.20268114469027,
+       -1.7394078980315955
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.0001377227301898407
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -1.8977532363417184,
+      "interval_db": [
+       -2.0241741999324865,
+       -1.767541601127487
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.0001633776063647279
+     }
+    ],
+    "grade": "fail"
+   },
+   "x1.25": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 1.9726030218777515,
+      "interval_db": [
+       1.622868992025097,
+       2.352987100001386
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.4891301747931265e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 1.9374798464082577,
+      "interval_db": [
+       1.8238166793398896,
+       2.0541979278206597
+      ],
+      "grade": "fail",
+      "expected_rms_v": 4.643564712187407e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 1.9264449021673156,
+      "interval_db": [
+       1.7009826728560007,
+       2.1642559195146758
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.0001377227301898407
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 1.9331099321467695,
+      "interval_db": [
+       1.8066889685560015,
+       2.0633215673610015
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.0001633776063647279
+     }
+    ],
+    "grade": "fail"
+   },
+   "stationary": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -3.332201302366862,
+      "interval_db": [
+       -3.681935332219517,
+       -2.9518172242432272
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.4891301747931265e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -8.500828395669082,
+      "interval_db": [
+       -8.61449156273745,
+       -8.38411031425668
+      ],
+      "grade": "fail",
+      "expected_rms_v": 4.643564712187407e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -9.647766068856528,
+      "interval_db": [
+       -9.873228298167842,
+       -9.409955051509169
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.0001377227301898407
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -9.638925834415774,
+      "interval_db": [
+       -9.765346798006544,
+       -9.508714199201544
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.0001633776063647279
+     }
+    ],
+    "grade": "fail"
+   }
+  },
+  "nmos:between_grid": {
+   "nominal": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 0.15301739380363724,
+      "interval_db": [
+       -0.25114029015237305,
+       0.5986819715127538
+      ],
+      "grade": "pass",
+      "expected_rms_v": 1.413784749922458e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -0.16048390473480512,
+      "interval_db": [
+       -0.27694474447366035,
+       -0.040813781471797574
+      ],
+      "grade": "pass",
+      "expected_rms_v": 2.3005896752499634e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -0.2909599837605498,
+      "interval_db": [
+       -0.5170411215089512,
+       -0.0524602838181773
+      ],
+      "grade": "pass",
+      "expected_rms_v": 5.814467513854851e-05
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -0.2012729374386154,
+      "interval_db": [
+       -0.32792032166496116,
+       -0.07082108585605282
+      ],
+      "grade": "pass",
+      "expected_rms_v": 6.772725042227436e-05
+     }
+    ],
+    "grade": "pass"
+   },
+   "x0.8": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -1.6244519484802977,
+      "interval_db": [
+       -2.0286096324363085,
+       -1.1787873707711813
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.413784749922458e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -2.0436814823816727,
+      "interval_db": [
+       -2.1601423221205276,
+       -1.9240113591186652
+      ],
+      "grade": "fail",
+      "expected_rms_v": 2.3005896752499634e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -2.10732292861781,
+      "interval_db": [
+       -2.333404066366211,
+       -1.868823228675437
+      ],
+      "grade": "fail",
+      "expected_rms_v": 5.814467513854851e-05
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -2.0379531355370375,
+      "interval_db": [
+       -2.1646005197633826,
+       -1.9075012839544747
+      ],
+      "grade": "fail",
+      "expected_rms_v": 6.772725042227436e-05
+     }
+    ],
+    "grade": "fail"
+   },
+   "x1.25": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 2.2184906862305183,
+      "interval_db": [
+       1.814333002274508,
+       2.6641552639396346
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.413784749922458e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 1.8425186563691822,
+      "interval_db": [
+       1.7260578166303273,
+       1.96218877963219
+      ],
+      "grade": "fail",
+      "expected_rms_v": 2.3005896752499634e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 1.7880567023155205,
+      "interval_db": [
+       1.5619755645671194,
+       2.0265564022578935
+      ],
+      "grade": "fail",
+      "expected_rms_v": 5.814467513854851e-05
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 1.7929512563148495,
+      "interval_db": [
+       1.6663038720885037,
+       1.9234031078974123
+      ],
+      "grade": "fail",
+      "expected_rms_v": 6.772725042227436e-05
+     }
+    ],
+    "grade": "fail"
+   },
+   "stationary": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -2.8851218973816897,
+      "interval_db": [
+       -3.2892795813376994,
+       -2.439457319672573
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.413784749922458e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -2.400475555502995,
+      "interval_db": [
+       -2.5169363952418493,
+       -2.280805432239987
+      ],
+      "grade": "fail",
+      "expected_rms_v": 2.3005896752499634e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -2.1577582286167702,
+      "interval_db": [
+       -2.383839366365172,
+       -1.9192585286743977
+      ],
+      "grade": "fail",
+      "expected_rms_v": 5.814467513854851e-05
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -1.9903426740407568,
+      "interval_db": [
+       -2.116990058267102,
+       -1.8598908224581934
+      ],
+      "grade": "fail",
+      "expected_rms_v": 6.772725042227436e-05
+     }
+    ],
+    "grade": "fail"
+   }
+  },
+  "pmos:off": {
+   "nominal": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 0.0038649521368775606,
+      "interval_db": [
+       -0.34579344401368983,
+       0.38415955171545135
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.4338281854932596e-08
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -0.05661709137535821,
+      "interval_db": [
+       -0.1702797686302689,
+       0.06010047353887338
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 4.531244260690926e-08
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -0.22960511826238764,
+      "interval_db": [
+       -0.45477878147598316,
+       0.007884871647972481
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.3578844883594042e-07
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -1.3865282657718954,
+      "interval_db": [
+       -1.502377811431494,
+       -1.267503500144895
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.855611337352113e-07
+     }
+    ],
+    "grade": "below_floor"
+   },
+   "x0.8": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -1.9145665835217156,
+      "interval_db": [
+       -2.264224979672283,
+       -1.5342719839431425
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.4338281854932596e-08
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -1.9867421344441538,
+      "interval_db": [
+       -2.100404811699064,
+       -1.870024569529922
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 4.531244260690926e-08
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -2.0866007983109562,
+      "interval_db": [
+       -2.311774461524552,
+       -1.8491108084005967
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.3578844883594042e-07
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -3.234149709656352,
+      "interval_db": [
+       -3.3499992553159514,
+       -3.1151249440293514
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.855611337352113e-07
+     }
+    ],
+    "grade": "below_floor"
+   },
+   "x1.25": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 1.9337549319623417,
+      "interval_db": [
+       1.5840965358117742,
+       2.314049531540915
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.4338281854932596e-08
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 1.9066595471342065,
+      "interval_db": [
+       1.7929968698792964,
+       2.023377112048438
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 4.531244260690926e-08
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 1.8176976529275777,
+      "interval_db": [
+       1.5925239897139822,
+       2.0551876428379376
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.3578844883594042e-07
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 0.5967428388350136,
+      "interval_db": [
+       0.48089329317541485,
+       0.7157676044620134
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.855611337352113e-07
+     }
+    ],
+    "grade": "below_floor"
+   },
+   "stationary": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 63.472456374298396,
+      "interval_db": [
+       63.12279797814783,
+       63.85275097387697
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.4338281854932596e-08
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 56.31236165030215,
+      "interval_db": [
+       56.198698973047236,
+       56.429079215216376
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 4.531244260690926e-08
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 54.060030761520956,
+      "interval_db": [
+       53.83485709830736,
+       54.297520751431314
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.3578844883594042e-07
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 52.69000717223846,
+      "interval_db": [
+       52.57415762657885,
+       52.809031937865456
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.855611337352113e-07
+     }
+    ],
+    "grade": "below_floor"
+   }
+  },
+  "pmos:off_full_vds": {
+   "nominal": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -0.02961085449420031,
+      "interval_db": [
+       -0.37926925098935194,
+       0.35068374549202536
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.9124894115128748e-08
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -0.0889555150607567,
+      "interval_db": [
+       -0.20261820255319607,
+       0.027762060648735758
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 6.043524442327581e-08
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -0.21931058368768339,
+      "interval_db": [
+       -0.4446331132938358,
+       0.01834501324685306
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.8022097595866898e-07
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -0.7538415728751436,
+      "interval_db": [
+       -0.8742141357919188,
+       -0.6300373255981445
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 2.2925143769072868e-07
+     }
+    ],
+    "grade": "below_floor"
+   },
+   "x0.8": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -1.9471392874627154,
+      "interval_db": [
+       -2.296797683957867,
+       -1.5668446874764888
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.9124894115128748e-08
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -2.01901042927334,
+      "interval_db": [
+       -2.13267311676578,
+       -1.9022928535638477
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 6.043524442327581e-08
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -2.0762611517899505,
+      "interval_db": [
+       -2.3015836813961026,
+       -1.8386055548554145
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.8022097595866898e-07
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -2.601451457435487,
+      "interval_db": [
+       -2.721824020352262,
+       -2.4776472101584877
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 2.2925143769072868e-07
+     }
+    ],
+    "grade": "below_floor"
+   },
+   "x1.25": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 1.901016117832524,
+      "interval_db": [
+       1.5513577213373728,
+       2.28131071781875
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.9124894115128748e-08
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 1.874388589356547,
+      "interval_db": [
+       1.7607259018641075,
+       1.99110616506604
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 6.043524442327581e-08
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 1.8280294734903944,
+      "interval_db": [
+       1.602706943884242,
+       2.0656850704249305
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.8022097595866898e-07
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 1.2294406927667945,
+      "interval_db": [
+       1.109068129850019,
+       1.3532449400437938
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 2.2925143769072868e-07
+     }
+    ],
+    "grade": "below_floor"
+   },
+   "stationary": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 60.97041770470548,
+      "interval_db": [
+       60.62075930821034,
+       61.35071230469171
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.9124894115128748e-08
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 53.810905453377515,
+      "interval_db": [
+       53.69724276588507,
+       53.92762302908701
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 6.043524442327581e-08
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 51.60119071019273,
+      "interval_db": [
+       51.37586818058658,
+       51.83884630712727
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 1.8022097595866898e-07
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 50.8535354835304,
+      "interval_db": [
+       50.73316292061363,
+       50.9773397308074
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 2.2925143769072868e-07
+     }
+    ],
+    "grade": "below_floor"
+   }
+  },
+  "pmos:weak": {
+   "nominal": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -0.03600234655998745,
+      "interval_db": [
+       -0.3864110986554458,
+       0.34518011311534436
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 7.567163929320282e-07
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -0.03413060453987679,
+      "interval_db": [
+       -0.14779695906180323,
+       0.08259083797936775
+      ],
+      "grade": "pass",
+      "expected_rms_v": 2.2903050548198316e-06
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -0.12557380316525002,
+      "interval_db": [
+       -0.35104199812714204,
+       0.11224385139528968
+      ],
+      "grade": "pass",
+      "expected_rms_v": 6.771839861692057e-06
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -0.0626262748782863,
+      "interval_db": [
+       -0.18891806056565155,
+       0.06744832322925204
+      ],
+      "grade": "pass",
+      "expected_rms_v": 8.041549659253632e-06
+     }
+    ],
+    "grade": "pass"
+   },
+   "x0.8": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -1.833183710008407,
+      "interval_db": [
+       -2.183592462103866,
+       -1.4520012503330748
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 7.567163929320282e-07
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -1.9539245639891158,
+      "interval_db": [
+       -2.067590918511042,
+       -1.8372031214698716
+      ],
+      "grade": "fail",
+      "expected_rms_v": 2.2903050548198316e-06
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -1.9758984214090123,
+      "interval_db": [
+       -2.2013666163709043,
+       -1.738080766848473
+      ],
+      "grade": "fail",
+      "expected_rms_v": 6.771839861692057e-06
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -1.9085341840738714,
+      "interval_db": [
+       -2.034825969761237,
+       -1.778459585966333
+      ],
+      "grade": "fail",
+      "expected_rms_v": 8.041549659253632e-06
+     }
+    ],
+    "grade": "fail"
+   },
+   "x1.25": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 1.9953823431946476,
+      "interval_db": [
+       1.6449735910991892,
+       2.3765648028699795
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 7.567163929320282e-07
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 1.9389194582164504,
+      "interval_db": [
+       1.8252531036945239,
+       2.0556409007356953
+      ],
+      "grade": "fail",
+      "expected_rms_v": 2.2903050548198316e-06
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 1.9272015464392238,
+      "interval_db": [
+       1.7017333514773316,
+       2.165019200999763
+      ],
+      "grade": "fail",
+      "expected_rms_v": 6.771839861692057e-06
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 1.9223076082365225,
+      "interval_db": [
+       1.7960158225491576,
+       2.0523822063440615
+      ],
+      "grade": "fail",
+      "expected_rms_v": 8.041549659253632e-06
+     }
+    ],
+    "grade": "fail"
+   },
+   "stationary": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 29.023282330065854,
+      "interval_db": [
+       28.672873577970396,
+       29.404464789741187
+      ],
+      "grade": "below_floor",
+      "expected_rms_v": 7.567163929320282e-07
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 22.23884321039502,
+      "interval_db": [
+       22.125176855873097,
+       22.355564652914268
+      ],
+      "grade": "fail",
+      "expected_rms_v": 2.2903050548198316e-06
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 20.103174565441613,
+      "interval_db": [
+       19.877706370479725,
+       20.340992220002153
+      ],
+      "grade": "fail",
+      "expected_rms_v": 6.771839861692057e-06
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 19.95301493308186,
+      "interval_db": [
+       19.826723147394492,
+       20.083089531189398
+      ],
+      "grade": "fail",
+      "expected_rms_v": 8.041549659253632e-06
+     }
+    ],
+    "grade": "fail"
+   }
+  },
+  "pmos:mid": {
+   "nominal": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 0.22091354428961016,
+      "interval_db": [
+       -0.19145330651167178,
+       0.6765825429410282
+      ],
+      "grade": "pass",
+      "expected_rms_v": 2.0567378447099747e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -0.058196633433763224,
+      "interval_db": [
+       -0.17714386588579745,
+       0.06410035923860138
+      ],
+      "grade": "pass",
+      "expected_rms_v": 2.9561208700030572e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -0.15719889737154746,
+      "interval_db": [
+       -0.3837836035138804,
+       0.08186129500017852
+      ],
+      "grade": "pass",
+      "expected_rms_v": 6.904317752849255e-05
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -0.05652113781576539,
+      "interval_db": [
+       -0.1833208252385082,
+       0.07409231126638378
+      ],
+      "grade": "pass",
+      "expected_rms_v": 7.948104794671383e-05
+     }
+    ],
+    "grade": "pass"
+   },
+   "x0.8": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -1.5829027414693162,
+      "interval_db": [
+       -1.9952695922705979,
+       -1.1272337428178985
+      ],
+      "grade": "fail",
+      "expected_rms_v": 2.0567378447099747e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -1.9391067624753524,
+      "interval_db": [
+       -2.0580539949273864,
+       -1.8168097698029886
+      ],
+      "grade": "fail",
+      "expected_rms_v": 2.9561208700030572e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -1.9651923905188604,
+      "interval_db": [
+       -2.191777096661193,
+       -1.7261321981471347
+      ],
+      "grade": "fail",
+      "expected_rms_v": 6.904317752849255e-05
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -1.8906027451273364,
+      "interval_db": [
+       -2.017402432550079,
+       -1.7599892960451875
+      ],
+      "grade": "fail",
+      "expected_rms_v": 7.948104794671383e-05
+     }
+    ],
+    "grade": "fail"
+   },
+   "x1.25": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 2.266159901425617,
+      "interval_db": [
+       1.853793050624335,
+       2.7218289000770346
+      ],
+      "grade": "fail",
+      "expected_rms_v": 2.0567378447099747e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 1.9450974634161444,
+      "interval_db": [
+       1.82615023096411,
+       2.0673944560885085
+      ],
+      "grade": "fail",
+      "expected_rms_v": 2.9561208700030572e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 1.9276638261153292,
+      "interval_db": [
+       1.7010791199729964,
+       2.166724018487055
+      ],
+      "grade": "fail",
+      "expected_rms_v": 6.904317752849255e-05
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 1.9404477267216957,
+      "interval_db": [
+       1.8136480392989531,
+       2.0710611758038446
+      ],
+      "grade": "fail",
+      "expected_rms_v": 7.948104794671383e-05
+     }
+    ],
+    "grade": "fail"
+   },
+   "stationary": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 0.33450773132567885,
+      "interval_db": [
+       -0.07785911947560317,
+       0.7901767299770966
+      ],
+      "grade": "pass",
+      "expected_rms_v": 2.0567378447099747e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 0.022218248811077118,
+      "interval_db": [
+       -0.09672898364095686,
+       0.14451524148344114
+      ],
+      "grade": "pass",
+      "expected_rms_v": 2.9561208700030572e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -0.064955292582854,
+      "interval_db": [
+       -0.29153999872518715,
+       0.17410489978887198
+      ],
+      "grade": "pass",
+      "expected_rms_v": 6.904317752849255e-05
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 0.054541340668918595,
+      "interval_db": [
+       -0.07225834675382403,
+       0.18515478975106775
+      ],
+      "grade": "pass",
+      "expected_rms_v": 7.948104794671383e-05
+     }
+    ],
+    "grade": "pass"
+   }
+  },
+  "pmos:saturation": {
+   "nominal": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 0.33543296585592497,
+      "interval_db": [
+       -0.0918521559854338,
+       0.809390642707673
+      ],
+      "grade": "pass",
+      "expected_rms_v": 0.00016967301086418473
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -0.02202550863825842,
+      "interval_db": [
+       -0.15849690675977024,
+       0.11887384476035823
+      ],
+      "grade": "pass",
+      "expected_rms_v": 0.00017594785541981745
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -0.18745896781046253,
+      "interval_db": [
+       -0.4358644394049049,
+       0.0760212659704919
+      ],
+      "grade": "pass",
+      "expected_rms_v": 0.00021905314052493664
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -0.06368572932602592,
+      "interval_db": [
+       -0.19539853270080604,
+       0.07214693179230505
+      ],
+      "grade": "pass",
+      "expected_rms_v": 0.00019351608023921883
+     }
+    ],
+    "grade": "pass"
+   },
+   "x0.8": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -1.5656256736306686,
+      "interval_db": [
+       -1.9929107954720273,
+       -1.0916679967789202
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00016967301086418473
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -1.9311026371759903,
+      "interval_db": [
+       -2.0675740352975023,
+       -1.7902032837773736
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00017594785541981745
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -1.98345135422588,
+      "interval_db": [
+       -2.231856825820323,
+       -1.7199711204449257
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00021905314052493664
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -1.8802470138739902,
+      "interval_db": [
+       -2.01195981724877,
+       -1.7444143527556593
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00019351608023921883
+     }
+    ],
+    "grade": "fail"
+   },
+   "x1.25": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 2.30363713006717,
+      "interval_db": [
+       1.8763520082258114,
+       2.777594806918918
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00016967301086418473
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 1.9454991528539303,
+      "interval_db": [
+       1.8090277547324183,
+       2.0863985062525465
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00017594785541981745
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 1.8873940731844272,
+      "interval_db": [
+       1.6389886015899846,
+       2.150874306965381
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00021905314052493664
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 1.957643422977517,
+      "interval_db": [
+       1.8259306196027367,
+       2.093476084095847
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00019351608023921883
+     }
+    ],
+    "grade": "fail"
+   },
+   "stationary": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -17.99468746590577,
+      "interval_db": [
+       -18.421972587747128,
+       -17.520729789054023
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00016967301086418473
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -15.470818297965124,
+      "interval_db": [
+       -15.607289696086637,
+       -15.329918944566508
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00017594785541981745
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -10.092498380963761,
+      "interval_db": [
+       -10.340903852558206,
+       -9.829018147182808
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00021905314052493664
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -7.6744984844013935,
+      "interval_db": [
+       -7.806211287776172,
+       -7.538665823283061
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00019351608023921883
+     }
+    ],
+    "grade": "fail"
+   }
+  },
+  "pmos:vds_zero": {
+   "nominal": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 0.03641999459271975,
+      "interval_db": [
+       -0.31323840136423525,
+       0.4167145939422441
+      ],
+      "grade": "pass",
+      "expected_rms_v": 1.689619271978194e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -0.025518859726038838,
+      "interval_db": [
+       -0.13918155570987784,
+       0.09119872493745808
+      ],
+      "grade": "pass",
+      "expected_rms_v": 5.339172967084111e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -0.12049762732209889,
+      "interval_db": [
+       -0.34595630346127776,
+       0.11730943687614208
+      ],
+      "grade": "pass",
+      "expected_rms_v": 0.00015856599763809895
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -0.04976371625749689,
+      "interval_db": [
+       -0.17618366142580327,
+       0.08044683854044334
+      ],
+      "grade": "pass",
+      "expected_rms_v": 0.00018812649782389376
+     }
+    ],
+    "grade": "pass"
+   },
+   "x0.8": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -1.885048960409729,
+      "interval_db": [
+       -2.234707356366684,
+       -1.504754361060204
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.689619271978194e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -1.9557509897764114,
+      "interval_db": [
+       -2.0694136857602508,
+       -1.8390334051129136
+      ],
+      "grade": "fail",
+      "expected_rms_v": 5.339172967084111e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -1.9776279841205189,
+      "interval_db": [
+       -2.2030866602596975,
+       -1.739820919922278
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00015856599763809895
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -1.8974196677761803,
+      "interval_db": [
+       -2.023839612944487,
+       -1.7672091129782408
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00018812649782389376
+     }
+    ],
+    "grade": "fail"
+   },
+   "x1.25": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 1.9638138566939127,
+      "interval_db": [
+       1.6141554607369577,
+       2.3441084560434375
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.689619271978194e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 1.937443834837599,
+      "interval_db": [
+       1.82378113885376,
+       2.0541614195010967
+      ],
+      "grade": "fail",
+      "expected_rms_v": 5.339172967084111e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 1.9266938086172367,
+      "interval_db": [
+       1.701235132478058,
+       2.1645008728154775
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00015856599763809895
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 1.9334740741605945,
+      "interval_db": [
+       1.8070541289922881,
+       2.0636846289585344
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00018812649782389376
+     }
+    ],
+    "grade": "fail"
+   },
+   "stationary": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 2.046670446267564,
+      "interval_db": [
+       1.697012050310609,
+       2.4269650456170893
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.689619271978194e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -5.112559318078434,
+      "interval_db": [
+       -5.226222014062274,
+       -4.995841733414937
+      ],
+      "grade": "fail",
+      "expected_rms_v": 5.339172967084111e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -7.2868952279631465,
+      "interval_db": [
+       -7.512353904102324,
+       -7.049088163764905
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00015856599763809895
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -7.429188845102504,
+      "interval_db": [
+       -7.555608790270812,
+       -7.298978290304565
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00018812649782389376
+     }
+    ],
+    "grade": "fail"
+   }
+  },
+  "pmos:vds_near_zero": {
+   "nominal": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -0.04372674568522768,
+      "interval_db": [
+       -0.3963949853536123,
+       0.3401312809790919
+      ],
+      "grade": "pass",
+      "expected_rms_v": 1.8597485740498634e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -0.038196610926987305,
+      "interval_db": [
+       -0.15187529823513798,
+       0.07853783631956752
+      ],
+      "grade": "pass",
+      "expected_rms_v": 5.367495768183941e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -0.1268248380090497,
+      "interval_db": [
+       -0.3523105866316453,
+       0.1110123463669094
+      ],
+      "grade": "pass",
+      "expected_rms_v": 0.00015782298040609518
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -0.050368944055532966,
+      "interval_db": [
+       -0.17680065142593743,
+       0.07985408896990387
+      ],
+      "grade": "pass",
+      "expected_rms_v": 0.00018706549922175965
+     }
+    ],
+    "grade": "pass"
+   },
+   "x0.8": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -1.8007304759460927,
+      "interval_db": [
+       -2.1533987156144776,
+       -1.4168724492817732
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.8597485740498634e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -1.9527950025865257,
+      "interval_db": [
+       -2.0664736898946763,
+       -1.8360605553399707
+      ],
+      "grade": "fail",
+      "expected_rms_v": 5.367495768183941e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -1.973887478001628,
+      "interval_db": [
+       -2.1993732266242234,
+       -1.736050293625668
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00015782298040609518
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -1.8954342548628955,
+      "interval_db": [
+       -2.0218659622332997,
+       -1.765211221837459
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00018706549922175965
+     }
+    ],
+    "grade": "fail"
+   },
+   "x1.25": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 2.0225923446547167,
+      "interval_db": [
+       1.6699241049863316,
+       2.4064503713190364
+      ],
+      "grade": "fail",
+      "expected_rms_v": 1.8597485740498634e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 1.9394753288887643,
+      "interval_db": [
+       1.8257966415806135,
+       2.056209776135319
+      ],
+      "grade": "fail",
+      "expected_rms_v": 5.367495768183941e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 1.92859501225876,
+      "interval_db": [
+       1.7031092636361644,
+       2.1664321966347195
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00015782298040609518
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 1.9353888968792408,
+      "interval_db": [
+       1.8089571895088363,
+       2.065611929904678
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00018706549922175965
+     }
+    ],
+    "grade": "fail"
+   },
+   "stationary": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 1.2125619965018004,
+      "interval_db": [
+       0.8598937568334158,
+       1.5964200231661199
+      ],
+      "grade": "unresolved",
+      "expected_rms_v": 1.8597485740498634e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -5.158423197032004,
+      "interval_db": [
+       -5.272101884340156,
+       -5.04168874978545
+      ],
+      "grade": "fail",
+      "expected_rms_v": 5.367495768183941e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -7.246093727967271,
+      "interval_db": [
+       -7.471579476589866,
+       -7.008256543591312
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00015782298040609518
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -7.380063299944731,
+      "interval_db": [
+       -7.506495007315134,
+       -7.2498402669192945
+      ],
+      "grade": "fail",
+      "expected_rms_v": 0.00018706549922175965
+     }
+    ],
+    "grade": "fail"
+   }
+  },
+  "pmos:between_grid": {
+   "nominal": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 0.24866028411135005,
+      "interval_db": [
+       -0.1671954697637819,
+       0.7085939009981036
+      ],
+      "grade": "pass",
+      "expected_rms_v": 2.8060624411354798e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -0.052114281837573384,
+      "interval_db": [
+       -0.17288138805864628,
+       0.07210736593048117
+      ],
+      "grade": "pass",
+      "expected_rms_v": 3.7930045307656015e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -0.15991992850219328,
+      "interval_db": [
+       -0.38695587388786823,
+       0.07964262847395027
+      ],
+      "grade": "pass",
+      "expected_rms_v": 8.397074391417512e-05
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -0.05583970698471518,
+      "interval_db": [
+       -0.18276513823705517,
+       0.07490716824754515
+      ],
+      "grade": "pass",
+      "expected_rms_v": 9.576800014045611e-05
+     }
+    ],
+    "grade": "pass"
+   },
+   "x0.8": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -1.5700929934557084,
+      "interval_db": [
+       -1.9859487473308408,
+       -1.1101593765689552
+      ],
+      "grade": "fail",
+      "expected_rms_v": 2.8060624411354798e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -1.9330162819768355,
+      "interval_db": [
+       -2.0537833881979086,
+       -1.808794634208781
+      ],
+      "grade": "fail",
+      "expected_rms_v": 3.7930045307656015e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -1.9627086293705203,
+      "interval_db": [
+       -2.1897445747561957,
+       -1.7231460723943761
+      ],
+      "grade": "fail",
+      "expected_rms_v": 8.397074391417512e-05
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -1.8881598099927221,
+      "interval_db": [
+       -2.015085241245062,
+       -1.757412934760462
+      ],
+      "grade": "fail",
+      "expected_rms_v": 9.576800014045611e-05
+     }
+    ],
+    "grade": "fail"
+   },
+   "x1.25": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": 2.2822888001553494,
+      "interval_db": [
+       1.8664330462802172,
+       2.742222417042103
+      ],
+      "grade": "fail",
+      "expected_rms_v": 2.8060624411354798e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": 1.949994449066933,
+      "interval_db": [
+       1.82922734284586,
+       2.074216096834988
+      ],
+      "grade": "fail",
+      "expected_rms_v": 3.7930045307656015e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": 1.9283614391834276,
+      "interval_db": [
+       1.701325493797752,
+       2.167923996159571
+      ],
+      "grade": "fail",
+      "expected_rms_v": 8.397074391417512e-05
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": 1.9430318201135512,
+      "interval_db": [
+       1.8161063888612108,
+       2.073778695345811
+      ],
+      "grade": "fail",
+      "expected_rms_v": 9.576800014045611e-05
+     }
+    ],
+    "grade": "fail"
+   },
+   "stationary": {
+    "bands": [
+     {
+      "band_hz": [
+       1000000.0,
+       10000000.0
+      ],
+      "bins": 944,
+      "error_db": -2.3640457695929946,
+      "interval_db": [
+       -2.7799015234681264,
+       -1.9041121527062408
+      ],
+      "grade": "fail",
+      "expected_rms_v": 2.8060624411354798e-05
+     },
+     {
+      "band_hz": [
+       10000000.0,
+       100000000.0
+      ],
+      "bins": 9437,
+      "error_db": -2.1429776922366224,
+      "interval_db": [
+       -2.2637447984576955,
+       -2.0187560444685673
+      ],
+      "grade": "fail",
+      "expected_rms_v": 3.7930045307656015e-05
+     },
+     {
+      "band_hz": [
+       100000000.0,
+       1000000000.0
+      ],
+      "bins": 2359,
+      "error_db": -1.7650541118129683,
+      "interval_db": [
+       -1.9920900571986437,
+       -1.5254915548368244
+      ],
+      "grade": "fail",
+      "expected_rms_v": 8.397074391417512e-05
+     },
+     {
+      "band_hz": [
+       1000000000.0,
+       5000000000.0
+      ],
+      "bins": 10486,
+      "error_db": -1.5645945303144917,
+      "interval_db": [
+       -1.6915199615668322,
+       -1.4338476550822319
+      ],
+      "grade": "fail",
+      "expected_rms_v": 9.576800014045611e-05
+     }
+    ],
+    "grade": "fail"
+   }
+  }
+ }
+}

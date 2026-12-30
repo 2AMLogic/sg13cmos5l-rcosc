@@ -42,6 +42,9 @@ of a spec-sized window, are listed in each record.
 
 ## Reading the ring number
 
+This section is about the stationary ring bench; the bias-following sources
+below replace it for the oscillator.
+
 The sources hold one bias, the switching midpoint. That is **not** an upper
 bound: a device's noise amplitude at other points of the cycle is up to about
 18 dB above the injected one, and far below it when the device is off (table in
@@ -80,6 +83,10 @@ cd sim && python3 -m harness.biasbench --work /path/to/scratch   # local units +
 
 ## Records
 
+- [20261230-004951-dbe951f](records/20261230-004951-dbe951f.md)
+  (bias-following sources): fixed points and the known-answer ramp pass, their
+  controls fail; nominal core period jitter 47 ps RMS (95 % 44 to 50 ps, 512
+  periods, exploratory). The half-step and replay core runs were not run.
 - [20261228-212934-09daacd](records/20261228-212934-09daacd.md): density check
   passes, both controls fail; the spec-sized window does not fit one batch job
   (1.07 × the ceiling for this 6-device ring).

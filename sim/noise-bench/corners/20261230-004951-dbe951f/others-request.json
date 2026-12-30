@@ -1,0 +1,74 @@
+{
+ "backend": "batch",
+ "models": {
+  "pdk": "ihp-sg13cmos5l"
+ },
+ "decks": [
+  {
+   "id": "inv-lf",
+   "deck": "inv-lf.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "p_w2u_l0_13u_ng1_m1.w.table",
+    "p_w2u_l0_13u_ng1_m1.f.table",
+    "flicker-inv-lf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "inv-hf",
+   "deck": "inv-hf.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "p_w2u_l0_13u_ng1_m1.w.table",
+    "p_w2u_l0_13u_ng1_m1.f.table",
+    "flicker-inv-hf-0.txt",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  },
+  {
+   "id": "known",
+   "deck": "known.spice",
+   "inputs": [
+    "n_w1u_l0_13u_ng1_m1.w.table",
+    "n_w1u_l0_13u_ng1_m1.f.table",
+    "psp103.osdi",
+    "psp103_nqs.osdi",
+    "r3_cmc.osdi",
+    "mosvar.osdi",
+    "cap_cmomi.osdi",
+    "cap_cmomf.osdi"
+   ],
+   "outputs": [
+    "out.raw"
+   ],
+   "timeout_s": 3300
+  }
+ ],
+ "options": {
+  "max_workers": 8
+ },
+ "batch": {
+  "job_timeout_s": 3500
+ }
+}
