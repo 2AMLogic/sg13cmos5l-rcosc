@@ -606,18 +606,22 @@ def submit(plan: dict, work: Path, name: str, units: dict,
         if isinstance(saved, str) and saved:
             attach = attach or saved
     done = read_json(result)
-    if (done and done["inputs"] == now and done["report"].get("status") == "pass"
-            and job_id(done["report"])
-            and (attach is None or job_id(done["report"]) == attach)
-            and not report_problems(work, name, done["report"], units)):
-        report_path.write_text(json.dumps(done["report"]))
-        publish(receipt_path, {"inputs_sha256": fingerprint, "job_id": job_id(done["report"])})
-        return done["report"]
+    cached = done.get("report") if isinstance(done, dict) else None
+    cached_id = job_id(cached) if isinstance(cached, dict) else None
+    if (cached_id and done.get("inputs") == now and cached.get("status") == "pass"
+            and (attach is None or cached_id == attach)
+            and not report_problems(work, name, cached, units)):
+        report_path.write_text(json.dumps(cached))
+        publish(receipt_path, {"inputs_sha256": fingerprint, "job_id": cached_id})
+        print(f"{name}: {cached_id} (cached)", flush=True)
+        return cached
+    if attach is None and mode == "collect":
+        raise BenchError(f"{name}: missing or mismatched job receipt in {receipt_path}")
+    result.unlink(missing_ok=True)
+    report_path.unlink(missing_ok=True)
     command = ["klt", "sim", str(path), "--backend", "batch",
                "-o", str(work / name), "--format", "json"]
     if attach is None:
-        if mode == "collect":
-            raise BenchError(f"{name}: missing or mismatched job receipt in {receipt_path}")
         launch = fleet_command([*command, "--wait-for-capacity", "600", "--submit-only"],
                                work / f"{name}-launch.json", work / f"{name}-launch.log",
                                "submitted")
@@ -628,8 +632,6 @@ def submit(plan: dict, work: Path, name: str, units: dict,
     print(f"{name}: {attach}", flush=True)
     if mode == "submit":
         return {"status": "submitted", "job_id": attach}
-    result.unlink(missing_ok=True)
-    report_path.unlink(missing_ok=True)
     shutil.rmtree(work / name, ignore_errors=True)
     report = fleet_command([*command, "--attach", attach], report_path,
                            work / f"{name}-stderr.log", "pass")
@@ -1147,8 +1149,9 @@ def main(argv: list[str] | None = None) -> int:
                              "run only its noise-off unit, alone on this host")
     parser.add_argument("--checks-only", metavar="RECORD",
                         help="run and record only the fixed-bias check, superseding parts of RECORD")
-    parser.add_argument("--attach", metavar="JOB_ID",
-                        help="with --checks-only: collect that already submitted job")
+    parser.add_argument("--attach", action="append", default=[], metavar="[GROUP=]JOB_ID",
+                        help="collect a launched job by ID; name its group on a full run "
+                             "(repeat for checks, others, seeds and extra)")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--submit-only", action="store_const", const="submit", dest="mode",
                        help="launch the fleet jobs, save their IDs in --work, and exit")
@@ -1156,10 +1159,23 @@ def main(argv: list[str] | None = None) -> int:
                        help="collect using saved job receipts, without launching any jobs")
     parser.set_defaults(mode="run")
     args = parser.parse_args(argv)
-    if args.attach and not args.checks_only:
-        parser.error("--attach needs --checks-only")
     if args.attach and args.mode == "submit":
         parser.error("--attach and --submit-only are incompatible")
+    groups = {"checks"} if args.checks_only else {"checks", "others", "seeds", "extra"}
+    if args.extra_refused:
+        groups.discard("extra")
+    attached = {}
+    for value in args.attach:
+        group, sep, job = value.partition("=")
+        if not sep and args.checks_only:
+            group, job = "checks", value
+        if group not in groups or not job or group in attached:
+            parser.error("give one --attach GROUP=JOB_ID per group "
+                         "(or --checks-only RECORD --attach JOB_ID)")
+        attached[group] = job
+    args.attach = attached
+    if attached:
+        args.mode = "collect"
     work = args.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
     with (work / ".biasbench.lock").open("a") as lock:
@@ -1198,8 +1214,7 @@ def run_bench(args, work: Path) -> int:
     rg = gate_resistances(plan, work, classes)
     if args.checks_only:
         return checks_only(plan, work, pdk, version, refs, args.checks_only,
-                           check_jobs(plan, work, rg), rg,
-                           args.attach, args.mode)
+                           check_jobs(plan, work, rg), rg, args.attach.get("checks"), args.mode)
     ka_ref = known_reference(plan, work)
     ohms = resistances(plan, work, netlist)
     vload = inverter_reference(plan, work)
@@ -1213,7 +1228,7 @@ def run_bench(args, work: Path) -> int:
         extra = {u: "extra" for u in todo["extra"]}
     print("batch jobs:", {k: len(v) for k, v in todo.items()}, flush=True)
     with ThreadPoolExecutor(len(todo)) as pool:
-        futures = {n: pool.submit(submit, plan, work, n, u, mode=args.mode)
+        futures = {n: pool.submit(submit, plan, work, n, u, args.attach.get(n), args.mode)
                    for n, u in todo.items()}
         reports, failed = {}, []
         for name, future in futures.items():

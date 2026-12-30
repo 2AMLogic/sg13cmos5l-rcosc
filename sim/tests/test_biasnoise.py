@@ -262,6 +262,17 @@ class Reuse(unittest.TestCase):
                 biasbench.submit(self.PLAN, self.work, "j", units, mode="collect")
             self.assertEqual(run.call_count, 1)
 
+    def test_full_run_can_collect_by_ids_from_the_launch_log(self):
+        args = ["--work", str(self.work)]
+        ids = {group: f"klt-sim-{i}" for i, group in enumerate(("checks", "others", "seeds", "extra"))}
+        for group, job in ids.items():
+            args.extend(["--attach", f"{group}={job}"])
+        with mock.patch.object(biasbench, "run_bench", return_value=0) as run:
+            self.assertEqual(biasbench.main(args), 0)
+        options = run.call_args.args[0]
+        self.assertEqual(options.attach, ids)
+        self.assertEqual(options.mode, "collect")
+
     def test_collection_error_preserves_receipt_for_retry(self):
         units = {"u": (".lib models/r.lib typ", [])}
         with self.fake_klt(self.work, b"A", {"deck_sha256": "bad"}) as run:
