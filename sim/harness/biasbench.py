@@ -984,7 +984,12 @@ def markdown(r: dict) -> str:
         "## Core period jitter, nominal (exploratory)", "",
     ]
     jit, ccj = core["rms_period_jitter_s"], core["rms_cycle_to_cycle_s"]
-    mean_period = sum(v["mean_period_s"] for v in core["seeds"].values()) / len(core["seeds"])
+    seeds = core["seeds"].values()
+    mean_period = sum(v["mean_period_s"] for v in seeds) / len(seeds)
+    mean_window_s = sum(v["periods"] * v["mean_period_s"] for v in seeds) / len(seeds)
+    stop_s, flicker_dt_s = plan["core"]["stop_s"], plan["core"]["flicker_dt_s"]
+    _, flicker_samples = bn.flicker_lengths(stop_s, flicker_dt_s)
+    lowest_flicker_hz = 1 / (flicker_samples * flicker_dt_s)
     lines += [
         f"**RMS period jitter of CLK_OUT: {jit['rms'] * ps:.2f} ps** "
         f"({100 * plan['core']['confidence']:.0f} % interval {jit['interval'][0] * ps:.2f} to "
@@ -1029,11 +1034,15 @@ def markdown(r: dict) -> str:
         f"- White noise is held samples (`trrandom`): "
         f"{20 * math.log10(_sinc(5e9 * plan['core']['noise_dt_s'])):.2f} dB at 5 GHz, "
         f"{20 * math.log10(_sinc(2.5e9 * plan['core']['noise_dt_s'])):.2f} dB at 2.5 GHz. 1/f noise is a sample file at "
-        f"{plan['core']['flicker_dt_s'] * ps:g} ps spacing, flat to its Nyquist frequency.",
-        f"- Each window is {plan['core']['stop_s'] * 1e6:g} µs. 1/f noise slower than a "
-        "window does not move periods within it, and each window's mean is removed, so a "
-        "2048-period window would read higher by the low-frequency flicker these windows "
-        "miss (growth is logarithmic in window length). 2048 periods were not run.",
+        f"{flicker_dt_s * ps:g} ps spacing, flat to its Nyquist frequency.",
+        f"- The nominal transient stops at {stop_s * 1e6:g} µs. After settling, the selected "
+        f"periods span {mean_window_s * 1e6:.3f} µs per seed on average. The lowest "
+        f"synthesized flicker component is {lowest_flicker_hz / 1e3:.2f} kHz "
+        f"({flicker_samples:,} samples at {flicker_dt_s * ps:g} ps). It traverses "
+        f"{lowest_flicker_hz * mean_window_s:.2f} cycles in the average window and can "
+        "shift individual periods. The generator omits lower input frequencies. Subtracting each "
+        "seed's mean period attenuates slow variation. A 2048-period window could capture "
+        "more variance. The size of that change was not measured.",
         "- One corner, one temperature, one supply, one netlist. Not a bound.", "",
         *density_markdown(plan, dens)]
     lines += ["", "## Inverter check (0.6 V)", "",

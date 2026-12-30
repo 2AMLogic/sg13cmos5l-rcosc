@@ -98,10 +98,32 @@ class GateResistance(unittest.TestCase):
 
 
 class Records(unittest.TestCase):
-    def test_archived_markdown_reproduces_from_its_numbers(self):
-        record = biasbench.BENCH / "records" / "20261230-004951-dbe951f.json"
-        self.assertEqual(biasbench.markdown(json.loads(record.read_text())),
-                         record.with_suffix(".md").read_text())
+    def test_archived_reports_reproduce_with_the_corrected_window_note(self):
+        for stem, window, frequency in (("20261230-004951-dbe951f", "3.980", "152.59"),
+                                        ("20261230-093529-ff273ab", "1.990", "305.18")):
+            with self.subTest(stem=stem):
+                path = biasbench.BENCH / "records" / f"{stem}.json"
+                archived = path.with_suffix(".md").read_text().splitlines(keepends=True)
+                record = json.loads(path.read_text())
+                rendered = biasbench.markdown(record).splitlines(keepends=True)
+                i = next(i for i, line in enumerate(archived) if line.startswith("- Each window is "))
+                self.assertEqual(rendered[:i], archived[:i])
+                self.assertEqual(rendered[i + 1:], archived[i + 1:])
+                self.assertIn(f"transient stops at {record['plan']['core']['stop_s'] * 1e6:g} µs",
+                              rendered[i])
+                self.assertIn(f"{window} µs per seed on average", rendered[i])
+                self.assertIn(f"{frequency} kHz", rendered[i])
+                self.assertIn("0.61 cycles", rendered[i])
+
+    def test_window_tracks_the_measured_periods_at_a_fixed_stop_time(self):
+        record = archived()
+        seeds = record["core"]["seeds"].values()
+        for i, seed in enumerate(seeds):
+            seed["periods"] = 16
+            seed["mean_period_s"] = (50e-9, 75e-9)[i % 2]
+        report = biasbench.markdown(record)
+        self.assertIn("1.000 µs per seed on average", report)
+        self.assertIn("0.15 cycles", report)
 
 
 class Analysis(unittest.TestCase):

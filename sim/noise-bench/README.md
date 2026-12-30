@@ -58,9 +58,10 @@ The bench above holds each source at one bias. This one follows the operating
 point. One nominal estimate of the core is recorded:
 48.43 ps RMS period jitter (95 % interval 42.33 to 53.84 ps over 8 seeds,
 256 periods; `mos_tt`, `res_typ`, 27 °C, 1.2 V), in record
-[20261230-093529-ff273ab](records/20261230-093529-ff273ab.md). It is
-exploratory and grades no spec row; the record lists the effects left out and
-what a window shorter than 2048 periods loses.
+[20261230-093529-ff273ab](records/20261230-093529-ff273ab.md). This
+exploratory estimate grades no spec row. The measured window averaged 1.990 µs
+per seed. See the [window clarification](records/20261230-093529-ff273ab-window.md)
+for the comparison with 2048 periods.
 
 ```sh
 python3 sim/setup_env.py
@@ -107,9 +108,10 @@ cd sim && python3 -m harness.biasbench --work /path/to/scratch   # local units +
 `bias_plan.json` holds every number; commit it before a run.
 
 **Run time.** The fleet ends a job at 3600 s. A core unit with every source
-costs roughly 750 s per simulated µs, so the plan uses 32 periods per seed
-(2.8 µs, about 2150 s) and runs both half-step units for 16 periods. The
-earlier 5 µs window did not fit: its jobs failed and gave no result.
+costs roughly 750 s per simulated µs. The nominal transient stops at 2.8 µs
+(about 2150 s of run time). The estimator uses the first 32 complete periods
+after settling in each nominal run and 16 in each half-step run. The earlier
+5 µs transients exceeded the job limit.
 
 ### Collecting a fleet run in a later session
 
@@ -155,7 +157,8 @@ An older fixed-bias job can be collected by ID with `--checks-only RECORD
 - [20261230-093529-ff273ab](records/20261230-093529-ff273ab.md): the full
   bias-following run. All 16 fixed-bias points, the inverter check and the
   ramp pass and their controls fail where required; nominal core period jitter
-  48.43 ps RMS (exploratory).
+  48.43 ps RMS (exploratory). The [window clarification](records/20261230-093529-ff273ab-window.md)
+  corrects this record's interpretation of low-frequency noise.
   Over the noise-on and noise-off runs, after settling, the bias stayed inside
   the tables: Vgs −0.062 to 1.263 V (table −0.2 to 1.35), Vds 0 to 1.409 V
   (0 to 1.6), Vsb −0.209 to 1.064 V (−0.4 to 1.3).

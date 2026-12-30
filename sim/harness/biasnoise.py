@@ -139,10 +139,15 @@ def flicker_files(stem: str, columns: int) -> list[str]:
     return [f"{stem}-{g}.txt" for g in range(math.ceil(columns / FLICKER_GROUP))]
 
 
+def flicker_lengths(stop: float, dt: float) -> tuple[int, int]:
+    """Number of filesource rows and length of the Fourier transform used to generate them."""
+    rows = math.ceil(stop / dt) + 2
+    return rows, 1 << rows.bit_length()
+
+
 def flicker_texts(stem: str, columns: int, stop: float, dt: float, seed: int) -> dict[str, str]:
     """``filesource`` tables of ``columns`` independent 1/f sequences to ``stop``."""
-    rows = int(math.ceil(stop / dt)) + 2
-    n = 1 << rows.bit_length()
+    rows, n = flicker_lengths(stop, dt)
     table = flicker_table(dt, n)
     seqs = noise.synthesize([(*table, seed * 1000 + i) for i in range(columns)], n, dt)
     out = {}
