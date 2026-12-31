@@ -319,11 +319,11 @@ def density_deck(plan: dict, kind: str, label: str, key: str,
         circuit += bn.mos_source(m, str(i), run["dt_s"], v["scale"], v.get("frozen"),
                                  ports=(f"o{i}", "0"), flicker="nf")
         circuit[-1] += f"+{extra}"
+        source = circuit[-1]
         circuit += load(plan, f"o{i}")
         outputs.append(f"v(o{i})")
         if name == "nominal":
             # the same current, from the same sequences, times a large factor
-            source = circuit[-len(load(plan, "ores")) - 1]
             expr = source.split(" i=", 1)[1]
             circuit += [f"Bires ores 0 i={d['resolution_scale']!r}*({expr})", *load(plan, "ores")]
             outputs.append("v(ores)")
