@@ -144,16 +144,6 @@ class Analysis(unittest.TestCase):
         with self.assertRaises(biasbench.BenchError):
             biasbench.crossing_offsets(time, ramp, 2.0, 0.0, 1.0, 3)
 
-    def test_a_refused_submission_is_not_reused(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "report.json"
-            self.assertIsNone(biasbench.passed_report(path))
-            for text in ("", '{"status": "error"}'):
-                path.write_text(text)
-                self.assertIsNone(biasbench.passed_report(path))
-            path.write_text('{"status": "pass"}')
-            self.assertEqual(biasbench.passed_report(path), {"status": "pass"})
-
     def test_binary_rawfile_is_read_by_column(self):
         head = (b"Title: t\nNo. Variables: 2\nNo. Points: 3\nVariables:\n"
                 b"\t0\ttime\ttime\n\t1\tv(out)\tvoltage\nBinary:\n")
@@ -492,13 +482,19 @@ class Reuse(unittest.TestCase):
 
     def test_a_refused_launch_can_be_retried(self):
         units = {"u": ("deck A", [])}
-        refused = subprocess.CompletedProcess([], 1, '{"error": "batch_no_capacity"}', "")
-        with mock.patch.object(biasbench.subprocess, "run", return_value=refused):
-            with self.assertRaisesRegex(biasbench.BenchError, "batch_no_capacity"):
-                biasbench.submit(self.PLAN, self.work, "j", units)
-        with self.fake_klt(self.work, b"A") as run:
-            biasbench.submit(self.PLAN, self.work, "j", units)
-        self.assertEqual(run.call_count, 2)
+        for name, stdout, stderr in (
+            ("empty", "", "batch_no_capacity"),
+            ("error", '{"status": "error", "error": "batch_no_capacity"}', ""),
+        ):
+            with self.subTest(name=name):
+                refused = subprocess.CompletedProcess([], 1, stdout, stderr)
+                with mock.patch.object(biasbench.subprocess, "run", return_value=refused):
+                    with self.assertRaisesRegex(biasbench.BenchError, "batch_no_capacity"):
+                        biasbench.submit(self.PLAN, self.work, name, units)
+                with self.fake_klt(self.work, b"A") as run:
+                    biasbench.submit(self.PLAN, self.work, name, units)
+                self.assertEqual(run.call_count, 2)
+                self.assertIn("--submit-only", run.call_args_list[0].args[0])
 
     def test_a_cache_hit_gives_no_receipt_to_a_request_the_job_never_ran(self):
         a, b = ("deck A", []), ("deck B", [])
