@@ -13,13 +13,14 @@ from __future__ import annotations
 
 import datetime
 import hashlib
+import io
 import json
 import re
 import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import bank
@@ -99,7 +100,15 @@ def archived_identity(run_id: str, job: bank.Job, digest: str) -> dict | None:
     return None
 
 
-def output_of(work: Path, stage: str, job: bank.Job) -> Path | None:
+@dataclass(frozen=True)
+class AcceptedLog:
+    path: Path
+    deck_sha256: str
+    stdout_sha256: str
+    codes: dict[int, dict]
+
+
+def output_of(work: Path, stage: str, job: bank.Job) -> AcceptedLog | None:
     """The log of a submission of ``stage`` that ran exactly this deck and these
     inputs to the end of every code, if there is one."""
     want = fleet.identity(work, job)
@@ -109,43 +118,51 @@ def output_of(work: Path, stage: str, job: bank.Job) -> Path | None:
             continue
         recorded = work / f"{log.parents[1].name}-identity.json"
         have = json.loads(recorded.read_text()).get(job.id) if recorded.is_file() else None
-        if have is None:
-            # a restored log: a later submission's identity file does not list it
-            have = archived_identity(work.name, job, hashlib.sha256(log.read_bytes()).hexdigest())
-        if have == want and set(job.codes) <= set(bank.parse(log.read_text())):
-            return log
+        if have is not None and have != want:
+            continue
+        stdout = log.read_bytes()
+        digest = hashlib.sha256(stdout).hexdigest()
+        # A restored log may be absent from a later submission's identity file.
+        if have is None and archived_identity(work.name, job, digest) != want:
+            continue
+        # Apply Path.read_text()'s decoding and newline handling to the hashed bytes.
+        with io.TextIOWrapper(io.BytesIO(stdout)) as stream:
+            codes = bank.parse(stream.read())
+        if set(job.codes) <= codes.keys():
+            return AcceptedLog(log, want["deck_sha256"], digest, codes)
     return None
 
 
 def collect(work: Path, stage: str, jobs: list[bank.Job]) -> dict:
-    """Submit the decks that have no complete output yet, then read them all."""
-    for round_ in range(1, 4):
-        missing = [j for j in jobs if output_of(work, stage, j) is None]
+    """Grade the first complete scan, submitting only missing decks between scans."""
+    max_submissions = 3
+    for attempts in range(max_submissions + 1):
+        logs = {j.id: log for j in jobs if (log := output_of(work, stage, j)) is not None}
+        missing = [j for j in jobs if j.id not in logs]
         if not missing:
             break
+        if attempts == max_submissions:
+            lost = sorted(j.id for j in missing)
+            sys.exit(f"{stage}: no complete output for {len(lost)} decks: {lost[:8]}")
         name = stage
         while (work / f"{name}-request.json").exists():
             name = f"{stage}-r{int(name.rpartition('-r')[2]) + 1 if '-r' in name else 1}"
         try:
             fleet.submit(work, name, missing)
         except SystemExit as error:
-            print(f"round {round_}: {str(error)[:500]}", file=sys.stderr, flush=True)
-    logs = {j.id: output_of(work, stage, j) for j in jobs}
-    lost = sorted(n for n, log in logs.items() if log is None)
-    if lost:
-        sys.exit(f"{stage}: no complete output for {len(lost)} decks: {lost[:8]}")
-    raw = {n: bank.parse(log.read_text()) for n, log in logs.items()}
+            print(f"round {attempts + 1}: {str(error)[:500]}", file=sys.stderr, flush=True)
     points = {}
     for j in jobs:
+        log = logs[j.id]
         codes = {}
         for code in j.codes:
-            codes[code] = bank.grade(raw[j.id][code], j)
+            edges = log.codes[code]
+            codes[code] = bank.grade(edges, j)
             if j.nodes:
-                codes[code]["nodes"] = raw[j.id][code]["nodes"]
+                codes[code]["nodes"] = edges["nodes"]
         points[j.id] = {"job": asdict(j), "codes": codes,
-                        "deck_sha256": fleet.identity(work, j)["deck_sha256"],
-                        "stdout_sha256": hashlib.sha256(logs[j.id].read_bytes()).hexdigest(),
-                        "log": logs[j.id].relative_to(work).as_posix()}
+                        "deck_sha256": log.deck_sha256, "stdout_sha256": log.stdout_sha256,
+                        "log": log.path.relative_to(work).as_posix()}
     return points
 
 
