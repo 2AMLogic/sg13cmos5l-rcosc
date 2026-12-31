@@ -42,20 +42,6 @@ class ReuseTests(unittest.TestCase):
             self.assertIsNone(trim_campaign.output_of(work, "s", job))
 
 
-    def test_a_restored_log_survives_a_later_submission_of_other_decks(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            work = Path(tmp)
-            (work / "dut.spice").write_text("* netlist\n")
-            (work / bank.core.INPUTS).write_text(json.dumps({"sha256": {"dut.spice": "x"}}))
-            job = bank.Job("j", (0,))
-            (work / "s" / "j").mkdir(parents=True)
-            (work / "s" / "j" / "stdout.bin").write_text(LOG)
-            (work / "s-identity.json").write_text(json.dumps({"other": {}}))
-            archived = fleet.identity(work, job)
-            with mock.patch.object(trim_campaign, "archived_identity", return_value=archived):
-                self.assertIsNotNone(trim_campaign.output_of(work, "s", job))
-
-
 class CollectionTests(unittest.TestCase):
     jobs = [bank.Job("a", (0,)), bank.Job("b", (0, 1))]
     complete = LOG + "CODE 1\ntlast = 1.7e-6\nEND 1\n"
@@ -100,11 +86,49 @@ class CollectionTests(unittest.TestCase):
             self.assertEqual(point["stdout_sha256"], hashlib.sha256(log.encode()).hexdigest())
             self.assertEqual(point["codes"], grades)
 
-        for first_log in (LOG + "CODE 1\n", None):
-            with self.subTest(first_log=first_log), self.submissions(
-                    {"a": LOG, "b": first_log}, {"b": self.complete}) as work:
+        for unfinished in ([{"a": LOG, "b": LOG + "CODE 1\n"}],
+                           [{"a": LOG, "b": None}],
+                           [{"a": LOG, "b": None}, {"b": None}]):
+            with self.subTest(unfinished=unfinished), self.submissions(
+                    *unfinished, {"b": self.complete}) as work:
                 points = trim_campaign.collect(work, "s", self.jobs)
-                self.assertEqual(points, {**fresh, "b": {**fresh["b"], "log": "s-r1/b/stdout.bin"}})
+                path = f"s-r{len(unfinished)}/b/stdout.bin"
+                self.assertEqual(points, {**fresh, "b": {**fresh["b"], "log": path}})
+
+    def test_complete_resume_grades_and_hashes_the_accepted_bytes(self):
+        a, b = self.jobs
+        with self.submissions({"b": self.complete}, {"a": LOG}) as work:
+            fleet.submit(work, "s", [b])
+            fleet.submit(work, "s-r1", [a])
+            # Restore the primary log for a, which the latest stage identity omits.
+            log = work / "s/a/stdout.bin"
+            log.parent.mkdir()
+            original = b"CODE 0\r\ntlast = 1.7e-6\rEND 0\r\n"
+            log.write_bytes(original)
+            stdout = log.read_text()
+            digest = hashlib.sha256(original).hexdigest()
+            archived = fleet.identity(work, a)
+            parse = bank.parse
+
+            def parse_then_replace(text):
+                parsed = parse(text)
+                if text == stdout:
+                    log.write_text(LOG)
+                return parsed
+
+            with mock.patch.object(trim_campaign, "archived_identity", return_value=archived) as lookup, \
+                    mock.patch.object(bank, "parse", side_effect=parse_then_replace) as parser, \
+                    mock.patch.object(fleet, "identity", wraps=fleet.identity) as identity:
+                points = trim_campaign.collect(work, "s", self.jobs)
+
+            self.assertEqual(points["a"], {
+                "job": dataclasses.asdict(a), "codes": {0: bank.grade(parse(stdout)[0], a)},
+                "deck_sha256": archived["deck_sha256"], "stdout_sha256": digest,
+                "log": "s/a/stdout.bin",
+            })
+            lookup.assert_called_once_with(work.name, a, digest)
+            self.assertCountEqual(parser.call_args_list, [mock.call(stdout), mock.call(self.complete)])
+            self.assertCountEqual(identity.call_args_list, [mock.call(work, a), mock.call(work, b)])
 
     def test_persistently_absent_log_fails_after_three_submissions(self):
         with self.submissions({"a": LOG, "b": None}, {"b": None}, {"b": None}) as work:
