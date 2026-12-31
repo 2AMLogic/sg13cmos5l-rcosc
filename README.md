@@ -39,9 +39,13 @@ measured on silicon.
 
 **Not being built yet:**
 
-- **Trim bank, capacitor device and layout.** The core uses an ideal placeholder
-  capacitor (decision record 0001 proposes `cap_cmomi`) and has no trim bank
-  (issue #5).
+- **Real core capacitor, trim bank on the current core, and layout.** The core
+  uses an ideal placeholder capacitor (decision record 0001 proposes
+  `cap_cmomi`). A switched-capacitor trim bank has a schematic of its own,
+  `design/rcosc_trim.sch`
+  ([decision record 0003](spec/decision-records/0003-trim-bank.md), proposed),
+  but it still uses the earlier divide-by-two core; moving it onto the current
+  core is issue #23.
 - **On-chip storage of the trim word.** The trim word is an input. Where it is
   stored is the integrator's choice.
 - **Locking to an external clock.** This is a free-running oscillator. A
