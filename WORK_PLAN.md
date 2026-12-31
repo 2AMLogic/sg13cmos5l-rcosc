@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-30T13:12:23Z (snapshot; compare against live labels)_
+_Generated: 2026-12-31T15:45:51Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -65,6 +65,7 @@ Issues carrying `loom:curated`.
 - **#19**: Replace the ideal timing capacitor with the real metal capacitor and re-centre 16 MHz *(curated)* *(held)*
 - **#23**: Move the trim bank onto the undivided oscillator core *(curated)* *(held)*
 - **#28**: Decide whether to drop the unused local-only raw-evidence mode from the sim harness *(curated)* *(held)*
+- **#44**: Add a disable bench and record standby current (R10) and disabled output level (R13) *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -90,7 +91,7 @@ _None._
 | Held, no other bucket | 0 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 4 |
+| Curated | 5 |
 | Architect / Hermit proposals | 5 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
