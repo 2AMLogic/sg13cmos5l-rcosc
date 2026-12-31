@@ -7,7 +7,6 @@ relative to its own directory, so the same bytes run locally and as a
 
 from __future__ import annotations
 
-import hashlib
 import json
 import shutil
 import sys

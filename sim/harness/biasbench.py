@@ -515,16 +515,6 @@ def digests(work: Path, units: dict) -> dict:
             for u, (text, inputs) in units.items()}
 
 
-def passed_report(path: Path) -> dict | None:
-    """The collected report at ``path`` if it passed; a refused submission
-    leaves an empty one, which must be submitted again."""
-    try:
-        report = json.loads(path.read_text())
-    except (OSError, ValueError):
-        return None
-    return report if report.get("status") == "pass" else None
-
-
 def model_files(work: Path, text: str) -> set[str]:
     """Every model library the deck's ``.lib`` lines can load, following nested
     ``.include`` and ``.lib`` references. All sections of a file are followed, as
