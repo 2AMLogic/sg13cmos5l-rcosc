@@ -10,6 +10,15 @@ Entries are grouped by date, newest first. Each entry references the merged PR o
 
 ## Entries
 
+### 2026-12-31
+
+- **Issue #46** (closed): Reuse accepted trim-bank logs for grading and digests
+- **PR #49**: fix: grade trim-bank logs from the bytes accepted for reuse
+- **Issue #39** (closed): Remove the orphaned passed_report check and test submit() resubmission directly
+- **PR #48**: Remove orphaned report check and verify refused launches retry
+- **Issue #40** (closed): Capture the density bench current before appending the RC load
+- **PR #47**: Capture the density bench current before appending its RC load
+
 ### 2026-12-30
 
 - **Issue #20** (closed): Make the noise bench follow the bias so oscillator jitter can be estimated
