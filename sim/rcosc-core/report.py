@@ -16,11 +16,7 @@ import campaign
 import deck
 
 HERE = Path(__file__).resolve().parent
-MOS = ("mos_tt", "mos_ss", "mos_ff", "mos_sf", "mos_fs")
-
-
-def pid(mos, temp, vdd, solver="base", hold=None) -> str:
-    return deck.Point(mos=mos, temp=temp, vdd=vdd, solver=solver, hold=hold).id
+MOS = campaign.MOS
 
 
 class Run:
@@ -28,9 +24,21 @@ class Run:
         self.dir = path
         self.data = json.loads((path / "results.json").read_text())
         self.points = self.data["points"]
+        self.tc_ppm = 0
+
+    @property
+    def passives(self) -> str:
+        if "cap_factors" in self.data:
+            return (f"Fixed cap_cmomi on CAP, res_typ, k=1, TC={self.tc_ppm:+d} ppm/K about 25 °C. "
+                    "Decision record 0001 supplies the assumed spread and temperature coefficient. "
+                    "CLAY_CAP (50 fF) and comparator wiring (5 fF per node) are fixed.")
+        return ("Passives: res_typ and an ideal 400 fF timing capacitor, with 50 fF on CAP "
+                "and 5 fF on each comparator node for layout.")
 
     def get(self, mos, temp, vdd, solver="base", held=False) -> dict:
-        r = self.points[pid(mos, temp, vdd, solver, (0, 0) if held else None)]
+        p = deck.Point(mos=mos, temp=temp, vdd=vdd, solver=solver,
+                       hold=(0, 0) if held else None, cap_tc_ppm=0 if temp == 25 else self.tc_ppm)
+        r = self.points[p.id]
         if not r.get("oscillates"):
             raise SystemExit(f"{mos} {temp} {vdd} {solver}: does not oscillate: {r}")
         return r
@@ -61,6 +69,9 @@ class Run:
         rows, ok = graded
         d = self.data
         raw = d.get("regrade_of", d["run_id"])
+        if self.tc_ppm:
+            # as in the unit names: tcm100 for -100 ppm/K, tcp100 for +100
+            name += f"-tc{'m' if self.tc_ppm < 0 else 'p'}{abs(self.tc_ppm)}"
         head = [
             f"# {title}", "",
             f"- Record: `{d['run_id']}-{name}`",
@@ -75,8 +86,7 @@ class Run:
                      "clock at the output pin through the stop time and takes f_out from it. "
                      f"Results: `../runs/{d['run_id']}/results.json`",
                      "- Model inputs: the run's staged files match the pinned PDK "
-                     f"`{d['inputs']['pdk_commit'][:12]}` and netlist. This was checked after the "
-                     "run; the batch reports carry no per-unit input hashes"]
+                     f"`{d['inputs']['pdk_commit'][:12]}` and netlist. Each waveform hash matches the original run."]
         head += [""]
         notes = self.dir.parent / raw / "NOTES.md"
         if notes.exists():
@@ -101,9 +111,9 @@ class Run:
         print(out, "pass" if ok else "FAIL")
 
 
-PASSIVES = ("Passives: `res_typ`. The timing capacitor is an ideal placeholder "
-            "(400 fF + 50 fF layout allowance, 5 fF on each comparator node), so there is no "
-            "capacitor corner and nothing here says anything about capacitor spread.")
+def delay_cell(value, scale, digits):
+    # Comparator offset can reverse the ramp before a threshold crossing.
+    return "undefined" if value is None else f"{value * scale:.{digits}f}"
 
 
 def share(run: Run) -> None:
@@ -111,21 +121,23 @@ def share(run: Run) -> None:
             else "`T_core` is the output period (no divider)")
     keys = [(m, t, v, False) for m, t, v in campaign.SHARE_POINTS]
     body = [
-        "## Comparator share of the period", "", PASSIVES, "",
+        "## Comparator share of the period", "", run.passives, "",
         "Delay is separated from the waveform: `T_ramp` is the time per core period that CAP "
         "spends moving between the two divider voltages VL and VH (up plus down), and "
         "`T_delay = T_core - T_ramp` is the time it spends outside that window: comparator, "
         "latch and driver propagation plus the return from overshoot. "
         f"{core}. `t_prop` is threshold crossing to driver edge alone.", "",
-        "| Point | f_out (MHz) | T_core (ns) | T_ramp (ns) | T_delay (ns) | **share** | share, tight | t_prop high / low (ns) | CAP swing (V) | VL / VH (V) |",
+        "| Point | f_out (MHz) | T_core (ns) | T_ramp (ns) | T_delay (ns) | share (%) | share, tight (%) | t_prop high / low (ns) | CAP swing (V) | VL / VH (V) |",
         "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for m, t, v in campaign.SHARE_POINTS:
         r, x = run.get(m, t, v), run.get(m, t, v, "tight")
         body.append(
             f"| {m} {t:g} C {v:.2f} V | {r['f_out_hz'] / 1e6:.3f} | {r['t_core_s'] * 1e9:.3f} | "
-            f"{r['t_ramp_s'] * 1e9:.3f} | {r['t_delay_s'] * 1e9:.3f} | **{r['delay_share'] * 100:.2f} %** | "
-            f"{x['delay_share'] * 100:.2f} % | {r['t_prop_h_s'] * 1e9:.2f} / {r['t_prop_l_s'] * 1e9:.2f} | "
+            f"{delay_cell(r['t_ramp_s'], 1e9, 3)} | {delay_cell(r['t_delay_s'], 1e9, 3)} | "
+            f"{delay_cell(r['delay_share'], 100, 2)} | "
+            f"{delay_cell(x['delay_share'], 100, 2)} | {delay_cell(r['t_prop_h_s'], 1e9, 2)} / "
+            f"{delay_cell(r['t_prop_l_s'], 1e9, 2)} | "
             f"{r['cap_min_v']:.3f} to {r['cap_max_v']:.3f} | {r['v_l']:.3f} / {r['v_h']:.3f} |")
     run.write("share", "Comparator share of the period", run.convergence(keys), body)
 
@@ -143,10 +155,15 @@ def split(run: Run, m: str, t: float, solver: str) -> dict:
 
     total = w * (a[lo]["t_core_s"] - a[hi]["t_core_s"])
     bias = w * ((a[lo]["t_core_s"] - b[lo]["t_core_s"]) - (a[hi]["t_core_s"] - b[hi]["t_core_s"]))
-    delay = w * (b[lo]["t_delay_s"] - b[hi]["t_delay_s"])
-    threshold = w * b[mid]["t_ramp_s"] * (law(lo) - law(hi)) / law(mid)
+    delay = threshold = residual = None
+    if b[lo]["t_delay_s"] is not None and b[hi]["t_delay_s"] is not None:
+        delay = w * (b[lo]["t_delay_s"] - b[hi]["t_delay_s"])
+    if b[mid]["t_ramp_s"] is not None:
+        threshold = w * b[mid]["t_ramp_s"] * (law(lo) - law(hi)) / law(mid)
+    if threshold is not None and delay is not None:
+        residual = total - threshold - delay - bias
     return {"total": total, "threshold": threshold, "delay": delay, "bias": bias,
-            "residual": total - threshold - delay - bias,
+            "residual": residual,
             "hold_check": b[mid]["t_core_s"] / a[mid]["t_core_s"] - 1, "natural": a}
 
 
@@ -154,7 +171,7 @@ def supply(run: Run) -> None:
     keys = [(m, t, v, held) for m, t, _ in campaign.SHARE_POINTS
             for held in (False, True) for v in campaign.SUPPLIES]
     body = [
-        "## Frequency change from 1.08 V to 1.32 V, R and C held", "", PASSIVES, "",
+        "## Frequency change from 1.08 V to 1.32 V, R and C held", "", run.passives, "",
         "`df = (f(1.32) - f(1.08)) / f(1.2)`. A second set of runs holds the bias cell's two "
         "gate-source voltages at their 1.2 V values with ideal sources while the supply moves. "
         "With `T` the free-running core period, `T_h` the held-bias one and "
@@ -169,7 +186,7 @@ def supply(run: Run) -> None:
         "| Point | f at 1.08 / 1.20 / 1.32 V (MHz) | df | threshold | delay | bias | residual | df, tight | hold check |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
-    pct = lambda x: f"{x * 100:+.3f} %"
+    pct = lambda x: "undefined" if x is None else f"{x * 100:+.3f} %"
     for m, t, _ in campaign.SHARE_POINTS:
         s, x = split(run, m, t, "base"), split(run, m, t, "tight")
         f = " / ".join(f"{s['natural'][v]['f_out_hz'] / 1e6:.3f}" for v in campaign.SUPPLIES)
@@ -177,12 +194,12 @@ def supply(run: Run) -> None:
                     f"{pct(s['bias'])} | {pct(s['residual'])} | {pct(x['total'])} | {pct(s['hold_check'])} |")
     body += ["", "Hold check: the held-bias period at 1.2 V against the free-running one. It should be "
              "near zero; it is carried inside the bias part.", "",
-             "| Point | VDD | V(NB) (V) | VDD - V(PB) (V) | I(VDD) (uA) | delay share |", "|---|---|---|---|---|---|"]
+             "| Point | VDD | V(NB) (V) | VDD - V(PB) (V) | I(VDD) (uA) | delay share (%) |", "|---|---|---|---|---|---|"]
     for m, t, _ in campaign.SHARE_POINTS:
         for v in campaign.SUPPLIES:
             r = run.get(m, t, v)
             body.append(f"| {m} {t:g} C | {v:.2f} | {r['v_nb']:.4f} | {r['v_sg_pb']:.4f} | "
-                        f"{r['i_vdd_a'] * 1e6:.1f} | {r['delay_share'] * 100:.2f} % |")
+                        f"{r['i_vdd_a'] * 1e6:.1f} | {delay_cell(r['delay_share'], 100, 2)} |")
     run.write("supply", "Supply sensitivity, split", run.convergence(keys), body)
 
 
@@ -207,7 +224,7 @@ TABLE = ["| Point | f_out (MHz) | first edge (ns) | startup (ns) | duty (%) | I(
 def typical(run: Run) -> None:
     keys = [("mos_tt", 25.0, 1.2, False)]
     r = run.get("mos_tt", 25.0, 1.2)
-    body = ["## Startup, duty cycle and active current at typical", "", PASSIVES, "", STIMULUS, ""]
+    body = ["## Startup, duty cycle and active current at typical", "", run.passives, "", STIMULUS, ""]
     body += TABLE + [startup_row(r, "mos_tt 25 C 1.20 V"),
                      startup_row(run.get("mos_tt", 27.0, 1.2), "mos_tt 27 C 1.20 V"), ""]
     body += ["Against the draft (unratified) README rows, at 25 C:", "",
@@ -215,13 +232,13 @@ def typical(run: Run) -> None:
              f"| Startup to within +/-5 % | <= 2.0 us | {startup_us(r)} |",
              f"| Duty cycle, 20 fF | 48 to 52 % | {r['duty_min'] * 100:.2f} to {r['duty_max'] * 100:.2f} % |",
              f"| Active current | <= 120 uA | {r['i_vdd_a'] * 1e6:.1f} uA |",
-             f"| Output frequency | 16.0 MHz (after trim) | {r['f_out_hz'] / 1e6:.3f} MHz (untrimmed, no trim bank yet) |"]
+             f"| Output frequency | 16.0 MHz (after trim) | {r['f_out_hz'] / 1e6:.3f} MHz (untrimmed core) |"]
     run.write("typical", "Typical operating point", run.convergence(keys), body)
 
 
 def cold_start(run: Run) -> None:
     keys = [(m, -40.0, 1.08, False) for m in MOS]
-    body = ["## Start from EN rising at -40 C, 1.08 V, five MOS corners", "", PASSIVES, "", STIMULUS, ""]
+    body = ["## Start from EN rising at -40 C, 1.08 V, five MOS corners", "", run.passives, "", STIMULUS, ""]
     body += TABLE + [startup_row(run.get(m, -40.0, 1.08), f"{m} -40 C 1.08 V") for m in MOS]
     graded = run.convergence(keys)
     running = all(run.get(m, -40.0, 1.08, s)["clock_ok"] for m in MOS for s in campaign.SOLVERS)
@@ -253,9 +270,14 @@ def resistors(run: Run) -> None:
 
 if __name__ == "__main__":
     run = Run(Path(sys.argv[1]).resolve())
-    steps = (share, supply, typical, cold_start)
-    # a regrade has no new resistor result: those are DC points, not waveforms
+    for tc in run.data.get("cap_tc_ppm", [0]):
+        run.tc_ppm = tc
+        for step in (share, supply, typical, cold_start):
+            step(run)
+    run.tc_ppm = 0
     if "regrade_of" not in run.data:
-        steps += (resistors,)
-    for step in steps:
-        step(run)
+        resistors(run)
+    if "cap_factors" in run.data:
+        from cap_report import write
+        if not write(run):
+            sys.exit("Capacitor checks failed. See the recorded conditions and nominal result.")

@@ -37,12 +37,16 @@ simulations ([design/](design/README.md), [sim/rcosc-core/](sim/rcosc-core/READM
 No spec row is ratified, nothing is laid out, and nothing has been taped out or
 measured on silicon.
 
+The core's timing capacitor is a fixed Metal1–Metal4 `cap_cmomi`
+([decision record 0001](spec/decision-records/0001-timing-capacitor.md),
+proposed), simulated with that record's assumed spread. Untrimmed, the core
+runs at 15.97 MHz at typical
+([capacitor record](sim/rcosc-core/records/20270101-175535-ad47a00-cap.md)).
+
 **Not being built yet:**
 
-- **Real core capacitor, trim bank on the current core, and layout.** The core
-  uses an ideal placeholder capacitor (decision record 0001 proposes
-  `cap_cmomi`). A switched-capacitor trim bank has a schematic of its own,
-  `design/rcosc_trim.sch`
+- **Trim bank on the current core, and layout.** A switched-capacitor trim
+  bank has a schematic of its own, `design/rcosc_trim.sch`
   ([decision record 0003](spec/decision-records/0003-trim-bank.md), proposed),
   but it still uses the earlier divide-by-two core; moving it onto the current
   core is issue #23.

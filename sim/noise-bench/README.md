@@ -63,6 +63,14 @@ exploratory estimate grades no spec row. The measured window averaged 1.990 µs
 per seed. See the [window clarification](records/20261230-093529-ff273ab-window.md)
 for the comparison with 2048 periods.
 
+That record is of the core with an ideal 400 fF timing capacitor. The core now
+has a `cap_cmomi` there (issue #19), and the estimate has not been rerun on it.
+The bench gives that capacitor no noise source. Its compact model has no noise
+term, and its series resistance (0.57 Ω from the model's formula) is small
+against the 75 kΩ timing resistor, which shares the timing node's noise with
+it in that ratio. The core deck loads the `cap_typ` section and sets the
+capacitor multiplier to 1.
+
 ```sh
 python3 sim/setup_env.py
 cd sim && python3 -m harness.biasbench --work /path/to/scratch   # local units + batch fleet

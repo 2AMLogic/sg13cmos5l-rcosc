@@ -69,7 +69,7 @@ XMd1p DB CHG VDD VDD sg13_lv_pmos w=4u l=0.13u ng=1 m=1 mm_ok=1
 XMd2n DRV DB VSS VSS sg13_lv_nmos w=6u l=0.13u ng=1 m=1 mm_ok=1
 XMd2p DRV DB VDD VDD sg13_lv_pmos w=12u l=0.13u ng=1 m=1 mm_ok=1
 XRTIM DRV CAP VSS rppd w=1u l=287.7u m=1 b=0 mm_ok=1
-CTIM CAP VSS 400f m=1
+XCTIM CAP VSS cap_cmomi w=15.13u l=24.36u mmin=1 mmax=4 feed=double subblock=0 m='cap_scale' mm_ok=1
 CLAY_CAP CAP VSS 50f m=1
 CLAY_HO HO VSS 5f m=1
 CLAY_HD HD VSS 5f m=1

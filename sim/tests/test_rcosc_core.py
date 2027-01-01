@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "sim" / "rcosc-core"))
 sys.path.insert(0, str(ROOT / "design"))
 
 import analyze  # noqa: E402
+import cap_report  # noqa: E402
 import campaign  # noqa: E402
 import deck  # noqa: E402
 import gen_rcosc  # noqa: E402
@@ -261,6 +262,18 @@ class InputTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "unverified"):
                     deck.stage(self.work)
 
+    def test_mismatch_refuses_a_dut_its_reference_did_not_verify(self):
+        work, out = self.tmp / "batch", self.tmp / "out"
+        reference = self.tmp / "ref" / "results.json"
+        reference.parent.mkdir()
+        reference.write_text(json.dumps({"netlist_sha256": {"chosen": "0" * 64}, "points": {}}))
+        with mock.patch.object(mismatch, "REFERENCE", reference), \
+                mock.patch.object(campaign.subprocess, "run") as klt, \
+                self.assertRaisesRegex(SystemExit, "not the one ref verified"):
+            mismatch.run(work, out, "commit")
+        klt.assert_not_called()
+        self.assertFalse(out.exists())
+
     def test_mismatch_batch_keeps_good_draws_and_diagnoses_bad_ones_in_csv(self):
         work, out = self.tmp / "batch", self.tmp / "out"
         point = deck.Point(mos="mos_ff_mismatch")
@@ -333,6 +346,124 @@ class ProbeTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "exit 42"):
                     probe.main(["mos_tt", "27", "1.2"])
             self.assertNotEqual(used[0], used[1])
+
+
+class CapCampaignTests(unittest.TestCase):
+    def test_calibration_cross_and_signed_temperature_sweeps(self):
+        points = campaign.natural_points()
+        self.assertEqual(len({p.id for p in points}), len(points))
+        for solver in campaign.SOLVERS:
+            at_cal = {(p.mos, p.res, p.cap_factor) for p in points
+                      if p.temp == 25 and p.vdd == 1.2 and p.solver == solver}
+            self.assertEqual(at_cal, {(m, r, k) for m in campaign.MOS for r in campaign.RES_CORNERS
+                                      for k in (0.75, 1.0, 1.25)})
+            for m in campaign.MOS:
+                for t in (-40, 27, 125):
+                    for v in campaign.SUPPLIES:
+                        for tc in (-100, 100):
+                            p = deck.Point(mos=m, temp=t, vdd=v, solver=solver, cap_tc_ppm=tc)
+                            self.assertIn(p, points)
+            self.assertIn(deck.Point(solver=solver), points)
+
+    def test_held_bias_matches_tc_and_solver_at_nominal_supply(self):
+        refs = {p.id: {"v_nb": i / 1000, "v_sg_pb": 0.5}
+                for i, p in enumerate(campaign.natural_points()) if p.vdd == 1.2}
+        held = campaign.held_points(refs)
+        self.assertEqual(len(held), 36)
+        self.assertEqual(len({p.id for p in held}), len(held))
+        for p in held:
+            ref = deck.Point(mos=p.mos, temp=p.temp, solver=p.solver, cap_tc_ppm=p.cap_tc_ppm)
+            self.assertEqual(p.hold, (refs[ref.id]["v_nb"], 0.5))
+
+    def test_spread_applies_only_to_the_physical_timing_device(self):
+        text = deck.NETLIST.read_text()
+        size = gen_rcosc.SIZING
+        self.assertEqual([s for s in text.splitlines() if "cap_scale" in s], [
+            f"XCTIM CAP VSS cap_cmomi w={size['ctim_w']:g}u l={size['ctim_l']:g}u "
+            "mmin=1 mmax=4 feed=double "
+            "subblock=0 m='cap_scale' mm_ok=1"])
+        self.assertIn("CLAY_CAP CAP VSS 50f m=1", text)
+        d = deck.compose(deck.Point(temp=125, cap_factor=0.75, cap_tc_ppm=-100))
+        self.assertIn(".lib models/cornerCAP.lib cap_typ", d)
+        self.assertIn(".param cap_k=0.75 cap_tc_ppm=-100 temp_c=125", d)
+        self.assertIn("cap_scale='cap_k*(1+cap_tc_ppm*1e-6*(temp_c-25))'", d)
+
+    def test_missing_threshold_crossing_keeps_frequency_and_marks_split_undefined(self):
+        def metrics(mos, temp, vdd, solver, held=False):
+            return {"t_core_s": 62e-9, "t_delay_s": None if vdd == 1.32 else 6e-9,
+                    "t_ramp_s": 56e-9, "v_l": vdd / 3, "v_h": vdd * 2 / 3}
+
+        parts = report.split(SimpleNamespace(get=metrics), "mos_ff", 125, "base")
+        self.assertEqual(parts["total"], 0)
+        self.assertIsNone(parts["delay"])
+        self.assertIsNone(parts["residual"])
+
+    def test_trim_interpolates_period_and_refuses_extrapolation(self):
+        k = (0.75, 1.0, 1.25)
+        freqs = [1 / ((12.5 + 45 * x) * 1e-9) for x in k]
+        self.assertAlmostEqual(cap_report.trim_scale(k, freqs), 50 / 45)
+        self.assertIsNone(cap_report.trim_scale(k, [10e6, 9e6, 8e6]))
+        self.assertIsNone(cap_report.trim_scale(k, [18e6, 14e6, 17e6]))
+
+    def cap_record(self, spoil=None, rc=50.0, grid_netlist="0" * 64):
+        """Write the capacitor record from a synthetic run: period = 12.5 ns of
+        delay plus ``rc`` ns times the resistor corner and the MoM multiplier."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        here = Path(tmp.name)
+        (here / "records").mkdir()
+        grid = lambda f: {f"chosen_{deck.Point(solver=s).id}": {
+            "clock_ok": True, "settled": True, "t_core_s": 1 / f, "f_out_hz": f}
+            for s in campaign.SOLVERS}
+        for name, f, netlist in ((cap_report.BASELINE, 16.08e6, "old"),
+                                 (cap_report.MOM_GRID, 16.0e6, grid_netlist)):
+            (here / "runs" / name).mkdir(parents=True)
+            (here / "runs" / name / "results.json").write_text(json.dumps(
+                {"netlist_sha256": {"chosen": netlist}, "points": grid(f)}))
+        res = {"res_typ": 1.0, "res_bcs": 0.87, "res_wcs": 1.13}
+        points = {}
+        for p in campaign.natural_points():
+            scale = p.cap_factor * (1 + p.cap_tc_ppm * 1e-6 * (p.temp - 25))
+            period = (12.5 + rc * res[p.res] * scale) * 1e-9
+            points[p.id] = {"clock_ok": True, "settled": True, "t_core_s": period,
+                            "f_out_hz": 1 / period}
+        if spoil:
+            points[spoil.id]["settled"] = False
+        run = SimpleNamespace(points=points, data={
+            "run_id": "r", "git_commit": "abc1234", "netlist_sha256": "0" * 64,
+            "inputs": {"pdk_commit": "pin"}, "convergence_bound": campaign.CONVERGENCE_BOUND,
+            "cap_factors": campaign.CAP_FACTORS, "cap_tc_ppm": campaign.CAP_TC_PPM})
+        with mock.patch.object(campaign, "HERE", here), mock.patch("builtins.print"):
+            ok = cap_report.write(run)
+        return ok, (here / "records" / "r-cap.md").read_text()
+
+    def test_cap_record_states_centring_and_the_range_from_the_joint_extremes(self):
+        ok, text = self.cap_record()
+        self.assertTrue(ok)
+        self.assertIn("measured 16.0000 MHz", text)
+        self.assertIn("(pass against ±0.5%)", text)
+        # slow extreme res_wcs x 1.25 needs 1/(1.13 x 1.25), fast res_bcs x 0.75 needs 1/(0.87 x 0.75)
+        low, high = 1 / (1.13 * 1.25), 1 / (0.87 * 0.75)
+        self.assertIn(f"{low:.3f} to {high:.3f} × the drawn", text)
+        self.assertIn("| mos_ff | res_wcs | ", text)
+        self.assertIn("| mos_tt | 125 | -100 | ", text)
+        self.assertIn("Over 1 of the 1 supply", text)
+        self.assertIn("between -0.498% and -0.498%", text)
+
+    def test_cap_record_ignores_a_grid_of_another_netlist(self):
+        ok, text = self.cap_record(grid_netlist="1" * 64)
+        self.assertTrue(ok)
+        self.assertNotIn("supply, temperature and MOS points", text)
+
+    def test_cap_record_fails_off_centre_or_with_an_unverified_corner(self):
+        ok, text = self.cap_record(rc=51.0)
+        self.assertFalse(ok)
+        self.assertIn("(FAIL against ±0.5%)", text)
+        spoiled = deck.Point(mos="mos_ss", res="res_wcs", cap_factor=1.25, temp=25.0, solver="tight")
+        ok, text = self.cap_record(spoil=spoiled)
+        self.assertFalse(ok)
+        self.assertIn("| mos_ss | res_wcs | 18.2232 | 14.4928 | unverified | unverified |", text)
+        self.assertIn("Unverified: not every joint corner brackets 16 MHz", text)
 
 
 class MismatchTests(unittest.TestCase):

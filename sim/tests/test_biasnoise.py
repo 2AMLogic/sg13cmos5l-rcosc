@@ -25,6 +25,8 @@ class Netlist(unittest.TestCase):
         mos, res, caps = bn.parse(NETLIST)
         elements = [ln for ln in NETLIST.splitlines() if ln[:1] in ("X", "C")]
         self.assertEqual(len(mos) + len(res) + len(caps), len(elements))
+        # the MoM timing capacitor is a subcircuit call, and gets no source
+        self.assertEqual([ln.split()[0] for ln in caps if ln[:1] == "X"], ["XCTIM"])
         rg = {m.cls: 10.0 for m in mos}
         noisy = bn.noisy_netlist(NETLIST, {r.name: 1e4 for r in res}, rg, 27.0, 2e-11, 1.0, "f")
         self.assertEqual(sum(ln.startswith("Bim") for ln in noisy.splitlines()), len(mos))
@@ -38,8 +40,9 @@ class Netlist(unittest.TestCase):
         self.assertTrue(noisy.rstrip().endswith(".ends"))
 
     def test_an_element_with_no_noise_decision_is_refused(self):
-        with self.assertRaises(ValueError):
-            bn.parse("R1 a b 10k\n")
+        for line in ("R1 a b 10k", "Xc a b cap_cmomf w=1u l=1u", "Xr a b c rhigh w=1u l=1u"):
+            with self.subTest(line), self.assertRaises(ValueError):
+                bn.parse(line + "\n")
 
     def test_bias_follows_the_terminals_and_the_control_holds_it(self):
         n = bn.Mos("m", "d", "g", "s", "b", "sg13_lv_nmos", "w=1u l=1u")
