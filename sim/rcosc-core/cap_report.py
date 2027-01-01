@@ -60,8 +60,9 @@ def write(run) -> bool:
             "The capacitor spread k = 0.75, 1, 1.25 and the temperature coefficient of ±100 ppm/K about "
             "25 °C are the **assumed** figures of "
             "[decision record 0001](../../../spec/decision-records/0001-timing-capacitor.md). They are "
-            "not PDK corners: every deck loads the `cap_typ` section, which is the only capacitor model "
-            "the PDK has. The deck applies them as the multiplier of the timing MoM alone, "
+            "not PDK corners: every deck loads the `cap_typ` section, and the PDK's `cap_bcs` and "
+            "`cap_wcs` sections load the same model. The deck applies them as the multiplier of the "
+            "timing MoM alone, "
             "k × (1 + TC × 10⁻⁶ × (T − 25)). The wiring allowances (50 fF on CAP, 5 fF per comparator "
             "node) are not scaled.", "",
             f"Checked {len(conditions)} free-bias operating points at both solver settings. "
@@ -130,9 +131,10 @@ def write(run) -> bool:
                  f"In drawn capacitance: a die whose MoM is at k needs the multiplier above divided by "
                  f"k. Over k = {min(factors):g} to {max(factors):g} that is {low:.3f} to {high:.3f} × the "
                  f"drawn 404.1 fF ({high / low:.3f}:1), with this timing resistor and the 50 fF allowance "
-                 f"unchanged. Decision record 0001 gives 2.16:1 for R·C alone. The measured ratio differs "
-                 f"because the comparator delay and the unscaled allowance are in it. Code headroom at "
-                 f"each end and the bank's own wiring come on top.", "",
+                 f"unchanged. Decision record 0001 gives 2.16:1 for R·C alone. The measured ratio is "
+                 f"wider: the MoM also has to make up for the part of the timing-node capacitance that "
+                 f"does not scale with k (the 50 fF allowance at least), and comparator delay is in it. "
+                 f"Code headroom at each end and the bank's own wiring come on top.", "",
                  "The #5 bank is not on this core. It replaces the timing capacitor in the earlier "
                  "divide-by-two circuit, with a 1 × 39 µm timing resistor. There its ten endpoint pairs "
                  "gave f(0) / f(383) between 2.16 and 2.53, and bracketed 16 MHz with at least 34 codes "
