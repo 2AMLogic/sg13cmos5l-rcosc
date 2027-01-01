@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 from dataclasses import replace
+from functools import cache
 from pathlib import Path
 
 import analyze
@@ -41,6 +42,12 @@ RES_TEMPS = (-40, 27, 125)
 MOS = ("mos_tt", "mos_ss", "mos_ff", "mos_sf", "mos_fs")
 CAP_FACTORS = (0.75, 1.0, 1.25)
 CAP_TC_PPM = (-100, 100)
+
+
+def converged(a: dict, b: dict, bound: float) -> bool:
+    """Grade a base/tight solver pair against the relative core-period bound."""
+    return bool(a.get("clock_ok") and b.get("clock_ok") and a["settled"] and b["settled"]
+                and abs(b["t_core_s"] / a["t_core_s"] - 1) <= bound)
 
 
 def natural_points() -> list[deck.Point]:
@@ -92,7 +99,8 @@ set numdgt=10
 
 
 def write_request(work: Path, stage: str, decks: dict[str, str],
-                  netlists: tuple[str, ...] = ("dut.spice",)) -> Path:
+                  netlists: tuple[str, ...] = ("dut.spice",), *,
+                  max_units_per_job: int | None = None) -> Path:
     """Stage one klt deck list, suitable for submission or a batch dry run."""
     for unit, text in decks.items():
         (work / f"{unit}.spice").write_text(text)
@@ -106,24 +114,30 @@ def write_request(work: Path, stage: str, decks: dict[str, str],
         "options": {"max_workers": 8},
         "batch": {"job_timeout_s": 3000},
     }
+    if max_units_per_job is not None:
+        request["batch"].update(max_units_per_job=max_units_per_job, job_ceiling_check="split")
     path = work / f"{stage}-request.json"
     path.write_text(json.dumps(request, indent=1) + "\n")
     return path
 
 
 def submit(work: Path, stage: str, decks: dict[str, str],
-           netlists: tuple[str, ...] = ("dut.spice",)) -> dict:
-    """One deck-list batch job; returns the klt report and leaves unit dirs."""
-    path = write_request(work, stage, decks, netlists)
+           netlists: tuple[str, ...] = ("dut.spice",), *, max_units_per_job: int | None = None,
+           allow_unit_errors: bool = False) -> dict:
+    """Submit a deck list and collect its report and per-unit artifacts."""
+    path = write_request(work, stage, decks, netlists, max_units_per_job=max_units_per_job)
     proc = subprocess.run(
         ["klt", "sim", str(path), "--backend", "batch", "--wait-for-capacity", "600",
          "-o", str(work / stage), "--format", "json"],
         capture_output=True, text=True)
     sys.stderr.write(proc.stderr[-4000:])
-    if not proc.stdout.strip():
-        sys.exit(f"{stage}: klt sim returned no report (exit {proc.returncode})")
-    report = json.loads(proc.stdout)
+    try:
+        report = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        sys.exit(f"{stage}: klt sim exited {proc.returncode} without a valid JSON report")
     (work / f"{stage}-report.json").write_text(proc.stdout)
+    if allow_unit_errors and report.get("status") == "error" and report.get("units"):
+        return report
     if report.get("status") != "pass":
         sys.exit(f"{stage}: klt sim status {report.get('status')}: {proc.stdout[:3000]}")
     return report
@@ -141,11 +155,32 @@ def reuse_problems(work: Path, stage: str, decks: dict[str, str],
     if report.get("status") != "pass":
         return [f"{stage} status {report.get('status')}"]
     units = {u["id"]: u for u in report["units"]}
-    digest = lambda p: hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+    problems = artifact_problems(work, stage, decks, units, netlists)
+    return [f"{unit}: {detail}" for unit, detail in problems.items()]
+
+
+def artifact_problems(work: Path, stage: str, decks: dict[str, str], units: dict,
+                      netlists: tuple[str, ...] = ("dut.spice",)) -> dict[str, str]:
+    """Report missing, failed or mismatched units by their requested IDs."""
+    @cache
+    def digest(path: Path) -> str | None:
+        try:
+            return deck.harness_pdk.sha256_file(path)
+        except OSError:
+            return None
+
     inputs = set(netlists) | {f"{n}.osdi" for n in deck.OSDI}
-    problems = []
+    problems = {}
     for unit, text in decks.items():
-        u = units.get(unit, {})
+        if unit not in units:
+            problems[unit] = "missing from klt report"
+            continue
+        u = units[unit]
+        status = u.get("status", "missing")
+        if status != "pass":
+            diagnostics = [d["message"] for d in u.get("diagnostics", []) if d.get("message")]
+            problems[unit] = ": ".join([f"klt unit status {status}", *diagnostics])
+            continue
         sent = u.get("input_sha256") or {}
         outputs = u.get("output_sha256") or {}
         files = {**sent, **(u.get("include_sha256") or {})}
@@ -153,13 +188,12 @@ def reuse_problems(work: Path, stage: str, decks: dict[str, str],
         if u.get("deck_sha256") != hashlib.sha256(text.encode()).hexdigest():
             bad.append("deck")
         bad += sorted(inputs - set(sent))
-        bad += sorted(n for n, h in files.items() if digest(work / n) != h)
-        if unit not in RES_CORNERS:
-            if "wave.txt" not in outputs:
-                bad.append("wave.txt")
-        bad += sorted(n for n, h in outputs.items() if digest(work / stage / unit / n) != h)
+        bad += sorted(n for n, h in files.items() if not h or digest(work / n) != h)
+        if unit not in RES_CORNERS and "wave.txt" not in outputs:
+            bad.append("wave.txt")
+        bad += sorted(n for n, h in outputs.items() if not h or digest(work / stage / unit / n) != h)
         if bad:
-            problems.append(f"{unit}: {', '.join(bad)}")
+            problems[unit] = "hash missing or mismatched: " + ", ".join(bad)
     return problems
 
 

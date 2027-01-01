@@ -7,7 +7,6 @@ relative to its own directory, so the same bytes run locally and as a
 
 from __future__ import annotations
 
-import hashlib
 import json
 import shutil
 import sys
@@ -118,7 +117,7 @@ def verify_staged(workdir: Path) -> dict:
     return recorded
 
 
-def compose(p: Point) -> str:
+def compose(p: Point, *, dut: str = "dut.spice") -> str:
     s = SOLVER[p.solver]
     osdi = "\n".join(f"  pre_osdi {name}.osdi" for name in OSDI)
     held = ""
@@ -136,7 +135,7 @@ def compose(p: Point) -> str:
 .param cap_k={p.cap_factor} cap_tc_ppm={p.cap_tc_ppm} temp_c={p.temp}
 .param cap_scale='cap_k*(1+cap_tc_ppm*1e-6*(temp_c-25))'
 .temp {p.temp}
-.include dut.spice
+.include {dut}
 
 * Supply is up from t=0 with EN low; the operating point is the disabled state.
 * No .ic and no UIC: nothing pre-seeds the oscillation.

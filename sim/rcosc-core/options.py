@@ -59,10 +59,6 @@ def netlist(work: Path, name: str, sizing: dict) -> str:
     return out
 
 
-def compose(p: deck.Point, dut: str) -> str:
-    return deck.compose(p).replace(".include dut.spice", f".include {dut}")
-
-
 def area_um2(text: str) -> dict:
     """Drawn gate area of the MOSFETs and body area of the resistors. Not a
     layout area: no contacts, spacing, wells or routing; capacitors excluded."""
@@ -81,7 +77,7 @@ def run_stage(work: Path, stage: str, jobs: dict[str, tuple[deck.Point, str]],
     """jobs: unit id -> (point, netlist file). Returns unit id -> metrics.
     ``divide``: netlist file -> core periods per output period, default 2."""
     duts = tuple(sorted({d for _, d in jobs.values()}))
-    decks = {u: compose(p, d) for u, (p, d) in jobs.items()}
+    decks = {u: deck.compose(p, dut=d) for u, (p, d) in jobs.items()}
     # a resumed run keeps a job only if its report hashes match today's files
     if campaign.reuse_problems(work, stage, decks, duts):
         campaign.submit(work, stage, decks, duts)
@@ -159,7 +155,6 @@ def report(out: Path) -> None:
                "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     detail = ["| Option | Point | f at 1.08 / 1.20 / 1.32 V (MHz) | delay share at 1.08 / 1.20 / 1.32 V (%) | VH - VL at 1.08 / 1.20 / 1.32 V (V) |",
               "|---|---|---|---|---|"]
-    bound = campaign.CONVERGENCE_BOUND
     all_ok = True
     for n, o in d["options"].items():
         dfs, currents, bad, typical = [], [], 0, None
@@ -168,9 +163,7 @@ def report(out: Path) -> None:
             for v in campaign.SUPPLIES:
                 a, b = (d["points"][f"{n}_{deck.Point(mos=m, temp=t, vdd=v, solver=s).id}"]
                         for s in campaign.SOLVERS)
-                good = (a.get("clock_ok") and b.get("clock_ok") and a["settled"] and b["settled"]
-                        and abs(b["t_core_s"] / a["t_core_s"] - 1) <= bound)
-                bad += not good
+                bad += not campaign.converged(a, b, campaign.CONVERGENCE_BOUND)
                 r[v] = a
                 currents.append(a["i_vdd_a"])
             if (m, t) == ("mos_tt", 27.0):

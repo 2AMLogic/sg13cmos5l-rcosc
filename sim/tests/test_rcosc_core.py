@@ -1,3 +1,4 @@
+import csv
 import hashlib
 import json
 import shutil
@@ -18,6 +19,7 @@ import cap_report  # noqa: E402
 import campaign  # noqa: E402
 import deck  # noqa: E402
 import gen_rcosc  # noqa: E402
+import mismatch  # noqa: E402
 import probe  # noqa: E402
 import report  # noqa: E402
 
@@ -62,8 +64,45 @@ class ClockTests(unittest.TestCase):
         self.assertAlmostEqual(r["f_out_hz"], 1 / 60e-9, delta=1e3)
         self.assertIsNotNone(r["startup_s"])
 
-    def test_stopped_output_truncated_trace_and_missed_toggle_fail(self):
-        for kw in ({"out_stop": 800}, {"t_stop": 800}, {"skip_toggle": 25}):
+    def test_threshold_margin_uses_the_reference_at_the_same_sample(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wave = Path(tmp) / "wave.txt"
+            write_wave(wave)
+            rows = wave.read_text().splitlines()
+            for i in range(1, len(rows)):
+                fields = rows[i].split()
+                cap = float(fields[2])
+                fields[4:6] = [str(cap + 0.01), str(cap - 0.02)]
+                rows[i] = " ".join(fields)
+            wave.write_text("\n".join(rows) + "\n")
+            r = analyze.analyze(wave, 1.2, 20.0, 1200.0)
+            self.assertAlmostEqual(r["cap_minus_vh_max_v"], -0.01)
+            self.assertAlmostEqual(r["cap_minus_vl_min_v"], 0.02)
+            self.assertAlmostEqual(r["duty_mean"], 0.5)
+
+    def test_trace_short_of_the_stop_time_is_not_graded(self):
+        for t_stop in (10, 800):   # before EN rises; while running
+            with self.subTest(t_stop=t_stop), self.assertRaisesRegex(
+                    analyze.IncompleteWaveform, "before the 1200.0 ns stop time"):
+                self.grade(t_stop=t_stop)
+
+    def test_every_required_column_is_checked_before_grading(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wave = Path(tmp) / "wave.txt"
+            write_wave(wave, t_stop=1)
+            names = wave.read_text().splitlines()[0].split()
+            for missing in names:
+                with self.subTest(missing=missing):
+                    # Whole header and whole rows through t_stop, but one missing vector.
+                    header = [n for n in names if n != missing]
+                    wave.write_text(" ".join(header) + "\n" + " ".join(
+                        "1.2e-6" if n == "time" else "0" for n in header) + "\n")
+                    with self.assertRaises(analyze.IncompleteWaveform) as error:
+                        analyze.analyze(wave, 1.2, 20.0, 1200.0)
+                    self.assertIn(f"missing columns: {missing}", str(error.exception))
+
+    def test_stopped_output_and_missed_toggle_fail(self):
+        for kw in ({"out_stop": 800}, {"skip_toggle": 25}):
             with self.subTest(**kw):
                 r = self.grade(**kw)
                 self.assertFalse(r["clock_ok"])
@@ -144,7 +183,7 @@ class ReuseTests(unittest.TestCase):
         for name in [*names, "s/u/wave.txt"]:
             (self.work / name).write_text(name)
         sha = lambda name: deck.harness_pdk.sha256_file(self.work / name)
-        unit = {"id": "u", "deck_sha256": hashlib.sha256(b"deck").hexdigest(),
+        unit = {"id": "u", "status": "pass", "deck_sha256": hashlib.sha256(b"deck").hexdigest(),
                 "input_sha256": {n: sha(n) for n in names if n != "models/a.lib"},
                 "include_sha256": {"models/a.lib": sha("models/a.lib")},
                 "output_sha256": {"wave.txt": sha("s/u/wave.txt")}}
@@ -222,6 +261,58 @@ class InputTests(unittest.TestCase):
             with self.subTest(attribute), mock.patch.object(self.pdk, attribute, value):
                 with self.assertRaisesRegex(SystemExit, "unverified"):
                     deck.stage(self.work)
+
+    def test_mismatch_batch_keeps_good_draws_and_diagnoses_bad_ones_in_csv(self):
+        work, out = self.tmp / "batch", self.tmp / "out"
+        point = deck.Point(mos="mos_ff_mismatch")
+        draws = [(point, seed) for seed in (101, 102, 103)]
+
+        def klt(command, **kwargs):
+            self.assertEqual(command, ["klt", "sim", str(work / "grid-request.json"),
+                                       "--backend", "batch", "--wait-for-capacity", "600",
+                                       "-o", str(work / "grid"), "--format", "json"])
+            request = json.loads((work / "grid-request.json").read_text())
+            self.assertEqual(request["batch"]["job_ceiling_check"], "split")
+            self.assertEqual(request["batch"]["max_units_per_job"], mismatch.MAX_UNITS_PER_JOB)
+            units = []
+            for (_, seed), spec in zip(draws, request["decks"], strict=True):
+                unit = spec["id"]
+                self.assertEqual(spec["outputs"], ["wave.txt"])
+                path = work / spec["deck"]
+                self.assertIn(f".option seed={seed}\n", path.read_text())
+                if seed == 102:
+                    units.append({"id": unit, "status": "timeout",
+                                  "diagnostics": [{"message": "engine timed out"}]})
+                    continue
+                directory = work / "grid" / unit
+                directory.mkdir(parents=True)
+                (directory / "stdout.bin").write_text(
+                    "".join(f"{v} = 0.002\n" for v in mismatch.PROBES.values()))
+                (directory / "stderr.bin").write_bytes(b"")
+                wave = directory / "wave.txt"
+                write_undivided(wave)
+                if seed == 101:
+                    wave.write_text("time v(out)\n0 0\n1.2e-6 0\n")
+                sha = deck.harness_pdk.sha256_file
+                units.append({"id": unit, "status": "pass", "deck_sha256": sha(path),
+                              "input_sha256": {n: sha(work / n) for n in spec["inputs"]},
+                              "output_sha256": {"wave.txt": sha(wave)}})
+            report = {"status": "error", "units": list(reversed(units)),
+                      "environment": {"engine_version": "47"}}
+            return SimpleNamespace(returncode=4, stdout=json.dumps(report), stderr="")
+
+        with mock.patch.object(mismatch, "jobs", return_value=draws), \
+                mock.patch.object(campaign.subprocess, "run", side_effect=klt), \
+                mock.patch("builtins.print"), self.assertRaisesRegex(ValueError, "2 simulations failed"):
+            mismatch.run(work, out, "commit")
+        with (out / "draws.csv").open() as f:
+            bad, timeout, good = csv.DictReader(f)
+        self.assertEqual([r["seed"] for r in (bad, timeout, good)], ["101", "102", "103"])
+        self.assertEqual([r["status"] for r in (bad, timeout, good)], ["failed", "failed", "settled"])
+        self.assertIn("missing columns", bad["detail"])
+        self.assertIn("engine timed out", timeout["detail"])
+        self.assertEqual(good["mhil_delvto_v"], "0.002")
+        self.assertEqual(json.loads((out / "inputs.json").read_text())["ngspice"], "47")
 
 
 class ProbeTests(unittest.TestCase):
@@ -301,6 +392,43 @@ class CapCampaignTests(unittest.TestCase):
         self.assertAlmostEqual(cap_report.trim_scale(k, freqs), 50 / 45)
         self.assertIsNone(cap_report.trim_scale(k, [10e6, 9e6, 8e6]))
         self.assertIsNone(cap_report.trim_scale(k, [18e6, 14e6, 17e6]))
+
+
+class MismatchTests(unittest.TestCase):
+    def test_nonzero_shifts_must_repeat_within_a_seed_and_change_across_seeds(self):
+        def draw(seed, shift):
+            return {"status": "settled", "mos_section": "mos_ff_mismatch", "seed": seed,
+                    **{f"{d}_delvto_v": shift for d in mismatch.PAIRS}}
+
+        with mock.patch.object(mismatch, "SEEDS", range(1, 3)):
+            mismatch.check_draws([draw(1, 0.001), draw(1, 0.001), draw(2, 0.002)])
+            with self.assertRaisesRegex(ValueError, "changed within seed"):
+                mismatch.check_draws([draw(1, 0.001), draw(1, 0.002), draw(2, 0.002)])
+            with self.assertRaisesRegex(ValueError, "distinct"):
+                mismatch.check_draws([draw(1, 0.001), draw(2, 0.001)])
+
+
+class TruncatedDrawTests(unittest.TestCase):
+    def draw(self, cut):
+        with tempfile.TemporaryDirectory() as tmp:
+            wave = Path(tmp) / "wave.txt"
+            write_undivided(wave)
+            wave.write_text(cut(wave.read_text()))
+            return mismatch.measure(wave, deck.Point())
+
+    def test_partial_waveform_is_a_failed_measurement_not_a_circuit_result(self):
+        row_end = lambda text, ns: text.index("\n", text.index(f"\n{ns}e-9 ") + 1)
+        cuts = {
+            "complete rows, before EN": (lambda s: s[:row_end(s, 10.0) + 1], "trace ends at 10.0 ns"),
+            "timestamp only": (lambda s: s[:s.index("\n600.0e-9 ") + len("\n600.0e-9")], "cut short"),
+            "inside the last number": (lambda s: s[:-3], "cut short"),
+            "header only": (lambda s: s[:s.index("\n") + 1], "no samples"),
+            "empty file": (lambda s: "", "no complete header"),
+        }
+        for name, (cut, detail) in cuts.items():
+            with self.subTest(name), self.assertRaisesRegex(analyze.IncompleteWaveform, detail):
+                self.draw(cut)
+        self.assertEqual(self.draw(lambda s: s)["status"], "settled")
 
 
 class SchematicTests(unittest.TestCase):

@@ -35,6 +35,10 @@ class CapScale(unittest.TestCase):
         got = {(c.sections[0], c.cap_scale) for c in corners.resolve_corners(["mos_cap"])}
         self.assertEqual(got, {(f"mos_{m}", s) for m in corners.CORNER_SETS["mos"]
                                for s in (0.75, 1.0, 1.25)})
+        self.assertEqual(
+            [c.name for c in corners.resolve_corners(["mos_cap"])],
+            [f"{m}{s}" for m in ("tt", "ff", "ss", "fs", "sf")
+             for s in ("", "_cap_lo", "_cap_hi")])
 
     def test_fragment_that_ignores_the_factor_is_refused(self):
         smoke = testbench.load(SIM / "rc-inverter-smoke")
