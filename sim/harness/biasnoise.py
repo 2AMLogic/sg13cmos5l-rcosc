@@ -39,6 +39,11 @@ BOLTZMANN = 1.380649e-23
 FLICKER_GROUP = 8
 
 MOS_MODELS = {"sg13_lv_nmos": 1, "sg13_lv_pmos": -1}
+#: Two-terminal PDK capacitors, left without a source. The compact model has no
+#: noise term. Its only resistance in the signal path is the series one, under
+#: 1 ohm for the timing device against a timing resistor of tens of kilohms, and
+#: the two share the kT/C noise of the timing node in that ratio.
+NOISELESS_MODELS = {"cap_cmomi"}
 
 
 @dataclass(frozen=True)
@@ -68,7 +73,8 @@ class Resistor:
 
 
 def parse(netlist: str) -> tuple[list[Mos], list[Resistor], list[str]]:
-    """MOSFETs, ``rppd`` resistors and the other element lines of one subcircuit."""
+    """MOSFETs, ``rppd`` resistors and the other element lines of one subcircuit
+    (capacitors, which get no source)."""
     mos, res, other = [], [], []
     for line in netlist.splitlines():
         words = line.split()
@@ -84,7 +90,8 @@ def parse(netlist: str) -> tuple[list[Mos], list[Resistor], list[str]]:
         elif name[0] in "Xx" and len(words) > 4 and words[4] == "rppd":
             values = [w for w in words[5:] if w.split("=")[0] in ("w", "l", "m", "b")]
             res.append(Resistor(name, *words[1:4], " ".join(values)))
-        elif name[0] in "Cc":
+        elif name[0] in "Cc" or (name[0] in "Xx" and len(words) > 3
+                                  and words[3] in NOISELESS_MODELS):
             other.append(line)
         else:
             raise ValueError(f"no noise model decision for element: {line}")

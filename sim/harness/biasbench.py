@@ -408,6 +408,10 @@ def core_deck(plan: dict, classes: set[str], netlist_name: str, seed: int, step:
     circuit = [f"Vdd vdd 0 {vdd}",
                f"Ven en 0 PWL(0 0 {en_ns:g}n 0 {en_ns + 1:g}n {vdd})",
                *bn.table_models(classes),
+               # the core's MoM timing capacitor at its nominal value; the PDK's
+               # three capacitor sections all load the same model
+               ".lib models/cornerCAP.lib cap_typ",
+               ".param cap_scale=1",
                f".include {netlist_name}",
                "Xdut vdd 0 en out rcosc",
                "Cload out 0 20f"]
