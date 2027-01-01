@@ -64,7 +64,10 @@ per seed. See the [window clarification](records/20261230-093529-ff273ab-window.
 for the comparison with 2048 periods.
 
 That record is of the core with an ideal 400 fF timing capacitor. The core now
-has a `cap_cmomi` there (issue #19), and the estimate has not been rerun on it.
+has a `cap_cmomi` there (issue #19), and **no estimate of that core exists
+yet**. A rerun for issue #52 did not finish: the core units take about 1.35
+times as long with the MoM capacitor and ran into the fleet's job time. See
+record [20270101-234635-b5b2a98-core-time](records/20270101-234635-b5b2a98-core-time.md).
 The bench gives that capacitor no noise source. Its compact model has no noise
 term, and its series resistance (0.57 Ω from the model's formula) is small
 against the 75 kΩ timing resistor, which shares the timing node's noise with
@@ -115,11 +118,28 @@ cd sim && python3 -m harness.biasbench --work /path/to/scratch   # local units +
 
 `bias_plan.json` holds every number; commit it before a run.
 
-**Run time.** The fleet ends a job at 3600 s. A core unit with every source
-costs roughly 750 s per simulated µs. The nominal transient stops at 2.8 µs
-(about 2150 s of run time). The estimator uses the first 32 complete periods
-after settling in each nominal run and 16 in each half-step run. The earlier
-5 µs transients exceeded the job limit.
+When a run replaces the core estimate of an earlier full record, name that
+record and say why. The new record then cites the earlier estimate, its netlist
+hash and the reason under "Supersedes". The earlier record is not edited.
+
+```sh
+python3 -m harness.biasbench --work /path/to/scratch \
+  --supersedes RECORD --because "One sentence for the record."
+```
+
+Pass the same two options to `--collect-only`, which is the step that writes
+the record.
+
+**Run time.** The fleet ends a job at 3600 s. With the ideal capacitor a core
+unit with every source cost roughly 750 s per simulated µs, about 2150 s for
+the nominal transient, which stops at 2.8 µs. With the MoM capacitor the same
+unit took 2815 s on a c7i instance and about 3300 s, the unit limit, on a
+c6i, where six of eight seeds were killed. The half-step unit was killed at
+the limit on the c7i
+([record](records/20270101-234635-b5b2a98-core-time.md)). The plan does not
+fit the default fleet profile as it stands. The estimator uses the first 32
+complete periods after settling in each nominal run and 16 in each half-step
+run. The earlier 5 µs transients exceeded the job limit.
 
 ### Collecting a fleet run in a later session
 
@@ -162,8 +182,13 @@ An older fixed-bias job can be collected by ID with `--checks-only RECORD
 
 ## Records
 
+- [20270101-234635-b5b2a98-core-time](records/20270101-234635-b5b2a98-core-time.md):
+  the run for issue #52 on the core with the `cap_cmomi` timing capacitor.
+  **No estimate.** Six of eight seed units and the half-step unit were killed
+  at the 3300 s unit limit. The record gives the unit run times and what the
+  completed units show. It supersedes nothing.
 - [20261230-093529-ff273ab](records/20261230-093529-ff273ab.md): the full
-  bias-following run. All 16 fixed-bias points, the inverter check and the
+  bias-following run, on the core with the ideal 400 fF timing capacitor. All 16 fixed-bias points, the inverter check and the
   ramp pass and their controls fail where required; nominal core period jitter
   48.43 ps RMS (exploratory). The [window clarification](records/20261230-093529-ff273ab-window.md)
   corrects this record's interpretation of low-frequency noise.
