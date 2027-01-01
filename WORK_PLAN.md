@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-31T15:45:51Z (snapshot; compare against live labels)_
+_Generated: 2027-01-01T06:08:29Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -72,8 +72,6 @@ Issues carrying `loom:curated`.
 - **#10**: Share the PDK commit and ngspice minimum between setup and preflight *(hermit)* *(held)*
 - **#12**: Retire the unused extra_subckts hook from the oscillator runner *(hermit)* *(held)*
 - **#28**: Decide whether to drop the unused local-only raw-evidence mode from the sim harness *(hermit)* *(held)*
-- **#39**: Remove the orphaned passed_report check and test submit() resubmission directly *(hermit)*
-- **#40**: Capture the density bench current before appending the RC load *(hermit)*
 
 ## Epics
 
@@ -88,10 +86,10 @@ _None._
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 0 |
-| Held, no other bucket | 0 |
+| Held, no other bucket | 1 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 5 |
-| Architect / Hermit proposals | 5 |
+| Architect / Hermit proposals | 3 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
