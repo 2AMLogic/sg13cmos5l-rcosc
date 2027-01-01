@@ -9,6 +9,8 @@ import campaign
 import deck
 
 BASELINE = "20261229-192612-814f9ad-verify"
+#: verify.py on the MoM core: the same 45 supply and temperature points at TC = 0.
+MOM_GRID = "20270101-175655-ad47a00-verify"
 TARGET_HZ = 16e6
 CENTRE_BAND = 0.005
 
@@ -79,6 +81,18 @@ def write(run) -> bool:
         body.append(f"Change from the ideal-capacitor baseline {(f_nom - reference) / 1e3:+.2f} kHz "
                     f"({100 * (f_nom / reference - 1):+.3f}%). Error from 16.000 MHz {100 * error:+.3f}% "
                     f"({'pass' if centred else 'FAIL'} against ±{100 * CENTRE_BAND:g}%).")
+    grid = campaign.HERE / "runs" / MOM_GRID / "results.json"
+    if grid.is_file():
+        new = json.loads(grid.read_text())
+        # only a grid of this run's netlist, and only points both runs verified
+        if new["netlist_sha256"]["chosen"] == run.data["netlist_sha256"]:
+            units = [u for u in new["points"] if u.startswith("chosen_") and u.endswith("_base")]
+            tight = lambda d, u: d["points"][u[:-len("base")] + "tight"]
+            ratios = [new["points"][u]["f_out_hz"] / old["points"][u]["f_out_hz"] - 1 for u in units
+                      if all(campaign.converged(d["points"][u], tight(d, u), bound) for d in (old, new))]
+            body.append(f"Over {len(ratios)} of the {len(units)} supply, temperature and MOS points "
+                        f"that both [verify]({MOM_GRID}.md) grids cover (`res_typ`, TC = 0), the change "
+                        f"is between {100 * min(ratios):+.3f}% and {100 * max(ratios):+.3f}%.")
     body += ["", "The change comes from the drawn size (the model gives 404.1 fF where the ideal "
              "capacitor was 400 fF) and from the model's series resistance and inductance. Schematic simulation "
              "cannot show the rest: grounding MINUS shorts the model's substrate branch, which is on the "

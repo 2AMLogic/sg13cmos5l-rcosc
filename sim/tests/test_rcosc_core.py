@@ -262,6 +262,18 @@ class InputTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "unverified"):
                     deck.stage(self.work)
 
+    def test_mismatch_refuses_a_dut_its_reference_did_not_verify(self):
+        work, out = self.tmp / "batch", self.tmp / "out"
+        reference = self.tmp / "ref" / "results.json"
+        reference.parent.mkdir()
+        reference.write_text(json.dumps({"netlist_sha256": {"chosen": "0" * 64}, "points": {}}))
+        with mock.patch.object(mismatch, "REFERENCE", reference), \
+                mock.patch.object(campaign.subprocess, "run") as klt, \
+                self.assertRaisesRegex(SystemExit, "not the one ref verified"):
+            mismatch.run(work, out, "commit")
+        klt.assert_not_called()
+        self.assertFalse(out.exists())
+
     def test_mismatch_batch_keeps_good_draws_and_diagnoses_bad_ones_in_csv(self):
         work, out = self.tmp / "batch", self.tmp / "out"
         point = deck.Point(mos="mos_ff_mismatch")
@@ -393,16 +405,21 @@ class CapCampaignTests(unittest.TestCase):
         self.assertIsNone(cap_report.trim_scale(k, [10e6, 9e6, 8e6]))
         self.assertIsNone(cap_report.trim_scale(k, [18e6, 14e6, 17e6]))
 
-    def cap_record(self, spoil=None, rc=50.0):
+    def cap_record(self, spoil=None, rc=50.0, grid_netlist="0" * 64):
         """Write the capacitor record from a synthetic run: period = 12.5 ns of
         delay plus ``rc`` ns times the resistor corner and the MoM multiplier."""
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         here = Path(tmp.name)
         (here / "records").mkdir()
-        (here / "runs" / cap_report.BASELINE).mkdir(parents=True)
-        (here / "runs" / cap_report.BASELINE / "results.json").write_text(json.dumps(
-            {"points": {f"chosen_{deck.Point().id}": {"f_out_hz": 16.08e6}}}))
+        grid = lambda f: {f"chosen_{deck.Point(solver=s).id}": {
+            "clock_ok": True, "settled": True, "t_core_s": 1 / f, "f_out_hz": f}
+            for s in campaign.SOLVERS}
+        for name, f, netlist in ((cap_report.BASELINE, 16.08e6, "old"),
+                                 (cap_report.MOM_GRID, 16.0e6, grid_netlist)):
+            (here / "runs" / name).mkdir(parents=True)
+            (here / "runs" / name / "results.json").write_text(json.dumps(
+                {"netlist_sha256": {"chosen": netlist}, "points": grid(f)}))
         res = {"res_typ": 1.0, "res_bcs": 0.87, "res_wcs": 1.13}
         points = {}
         for p in campaign.natural_points():
@@ -430,6 +447,13 @@ class CapCampaignTests(unittest.TestCase):
         self.assertIn(f"{low:.3f} to {high:.3f} × the drawn", text)
         self.assertIn("| mos_ff | res_wcs | ", text)
         self.assertIn("| mos_tt | 125 | -100 | ", text)
+        self.assertIn("Over 1 of the 1 supply", text)
+        self.assertIn("between -0.498% and -0.498%", text)
+
+    def test_cap_record_ignores_a_grid_of_another_netlist(self):
+        ok, text = self.cap_record(grid_netlist="1" * 64)
+        self.assertTrue(ok)
+        self.assertNotIn("supply, temperature and MOS points", text)
 
     def test_cap_record_fails_off_centre_or_with_an_unverified_corner(self):
         ok, text = self.cap_record(rc=51.0)

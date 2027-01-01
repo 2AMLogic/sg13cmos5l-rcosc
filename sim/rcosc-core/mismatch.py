@@ -3,9 +3,9 @@
 
     python3 sim/rcosc-core/mismatch.py
 
-Use the undivided #18 netlist and all nominal early-turn points plus the
-minimum-duty point in its verified grid. Each seed is one device realization
-evaluated at each selected PVT and both solver settings.
+Use the committed undivided core and all nominal early-turn points plus the
+minimum-duty point in its verified grid (REFERENCE). Each seed is one device
+realization evaluated at each selected PVT and both solver settings.
 """
 
 import argparse
@@ -25,7 +25,9 @@ import deck
 import verify
 
 HERE = Path(__file__).resolve().parent
-REFERENCE = HERE / "runs/20261229-192612-814f9ad-verify/results.json"
+# The verify run of the committed core (MoM timing capacitor, #19). The #25
+# record used 20261229-192612-814f9ad-verify, the ideal-capacitor core.
+REFERENCE = HERE / "runs/20270101-175655-ad47a00-verify/results.json"
 SEEDS = range(101, 133)
 # The #18 verification finished 180 units within the same 3000 s fleet job budget.
 MAX_UNITS_PER_JOB = 180
@@ -140,7 +142,7 @@ def run(work, out, sha):
     deck.stage(work)
     reference = json.loads(REFERENCE.read_text())
     if deck.harness_pdk.sha256_file(work / "dut.spice") != reference["netlist_sha256"]["chosen"]:
-        raise SystemExit("the staged DUT differs from the undivided #18 reference")
+        raise SystemExit(f"the staged DUT is not the one {REFERENCE.parent.name} verified")
     rows, report = run_grid(work, jobs(reference))
     manifest = deck.verify_staged(work)
     manifest.update(git_commit=sha, ngspice=report.get("environment", {}).get("engine_version"),
