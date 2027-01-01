@@ -66,8 +66,9 @@ a Spot fleet submit host. Use a `klt sim` client that can split deck lists
 set `KLT_BATCH_PROVISION_SCRIPT` to its path.
 
 The driver submits the nominal grid and 32 paired MOS mismatch seeds
-at each early-turn point and at the worst duty point from #18. Both solver
-settings use the same seed. The driver checks the staged netlist against #18
+at each early-turn point and at the worst duty point of the verify run named
+in the script (`REFERENCE`). Both solver settings use the same seed. The
+driver checks the staged netlist against that run's
 and reads the comparator input devices' applied PSP threshold shifts from
 ngspice. The per-run CSV includes every attempted
 transient, its status, the deck and waveform hashes, and measurements in SI
@@ -77,6 +78,10 @@ units (duty is a fraction).
 python3 sim/setup_env.py
 python3 sim/rcosc-core/mismatch.py
 ```
+
+The #25 record is of the ideal-capacitor core. `REFERENCE` now names the
+verify run of the MoM core, which selects the same seven early-turn points and
+the same worst-duty point. The study has not been rerun on that core.
 
 The 538 decks run in fleet jobs of at most 180 units. The client waits up to
 600 seconds for capacity. Under `.cache/rcosc-runs/<run-id>/`, the driver

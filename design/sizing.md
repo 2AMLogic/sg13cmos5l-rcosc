@@ -40,22 +40,20 @@ From a rising `EN`, `CAP` starts below `VL` and the latch is set.
 | Latch, gates | | 0.13 L, W 1 to 3 | Minimum length. |
 | Ramp driver | 2/4 then 6/12 | 0.13 L | On-resistance small against `R_tim`. |
 | Output | 1/2 then 3/6 | 0.13 L | Drives 20 fF. |
-| Timing resistor | `RTIM` rppd 1/287.7 | | Retained from #18 to isolate the timing capacitor change. |
+| Timing resistor | `RTIM` rppd 1/287.7 | | Unchanged from #18, so the capacitor change is the only one. |
 
 ## Capacitors
 
 - **Timing capacitor.** `XCTIM` is one `cap_cmomi`, W = 15.13 µm, L = 24.36 µm,
   with a double feed from Metal1 to Metal4. PLUS connects to CAP and MINUS to VSS.
   The 29 × 17 tiles and feed term give 404.101 fF in the pinned nominal model.
-  The PDK PCell at these parameters draws a 26.16 × 15.77 µm bounding box.
-  The size aims to centre the undivided core at 16.000 MHz at typical, 27 °C,
-  1.20 V. The post-#18 400 fF ideal-capacitor baseline measured 16.079884 MHz
-  at that point. The new frequency awaits a batch transient measurement.
+  The PDK PCell at these parameters draws a 26.16 × 15.77 µm bounding box
+  ([geometry record](../sim/rcosc-core/records/20261230-035038-0df6b59-cap-inputs.md)).
+  Measured results are under "Metal timing capacitor" below.
 - **Variation.** The core bench multiplies only the MoM instance by
   `k × (1 + TC × (T − 25 °C))`, with k = 0.75, 1 or 1.25 and TC = ±100 ppm/K.
-  These are the assumptions in [decision record 0001](../spec/decision-records/0001-timing-capacitor.md).
-  The model includes series resistance and inductance. Grounding MINUS shorts
-  the modelled substrate branch. Coupling on CAP needs layout extraction.
+  Both figures are the assumptions of [decision record 0001](../spec/decision-records/0001-timing-capacitor.md),
+  not PDK corners: the PDK's three capacitor sections load one model.
 - **Layout capacitance allowance:** `CLAY_CAP` = 50 fF on `CAP`, and 5 fF on
   each comparator internal node (`HO`, `HD`, `LO`, `LD`). These are
   allowances, not extracted values. Post-layout extraction replaces them.
@@ -70,10 +68,11 @@ remove, and a wider corner spread. Figures: the `-resistor` record in
 ## Not covered
 
 The trim bank is a separate, divided oscillator with its own resistor and
-switched MoM array. Its prior coverage applies to that circuit. [Decision
+switched MoM array. Its coverage record applies to that circuit. [Decision
 record 0003](../spec/decision-records/0003-trim-bank.md) describes the bank.
-Issue #23 tracks migration to the undivided core. Layout extraction, passive mismatch,
-jitter and standby current remain open.
+Issue #23 tracks its move to this core. Layout extraction, passive mismatch
+and standby current remain open. The MOS mismatch study (#25) and the jitter
+estimate (#20) were taken with the ideal capacitor and are not repeated here.
 
 ## Choice against supply sensitivity (issue #18)
 
@@ -125,7 +124,7 @@ What got worse, or is not known:
   spread at these seven points under local MOS mismatch.
 - Supply sensitivity is reduced, not removed.
 
-The #18 baseline measured 16.08 MHz untrimmed, 96 µA and 49% duty at 27 °C.
+With the ideal capacitor this core measured 16.08 MHz untrimmed, 96 µA and 49% duty at 27 °C.
 
 ## Duty cycle and MOS mismatch (issue #25)
 
@@ -143,3 +142,44 @@ and 15.967–17.215 MHz. All 32 settled, and 26 had at least one cycle below
 The worst supply-frequency change on the 45-point nominal grid is 4.58%
 versus 6.59% for the divided core. These measurements use `res_typ`, ideal
 capacitance, and a 20 fF output load. [Per-point results and mismatch settings](../sim/rcosc-core/records/20261230-035641-cbd8797-mismatch.md)
+
+The mismatch draws have not been repeated with the MoM capacitor. The nominal
+grid has been: duty runs from 47.92 to 49.86%, and the same seven points turn early
+([verify record](../sim/rcosc-core/records/20270101-175655-ad47a00-verify.md)).
+
+## Metal timing capacitor (issue #19)
+
+All figures are `CLK_OUT` frequencies from schematic simulation, so comparator
+delay is included. The capacitor factor k and the temperature coefficient are
+the assumed figures of decision record 0001.
+[Capacitor record](../sim/rcosc-core/records/20270101-175535-ad47a00-cap.md)
+
+- **Centre.** At `mos_tt`, `res_typ`, 27 °C, 1.20 V and k = 1 the core runs at
+  15.9654 MHz, 0.216% below 16.000 MHz. The capacitor was drawn at 404.1 fF
+  rather than 400 fF to bring the ideal-capacitor core's 16.08 MHz down to
+  16 MHz. The resistor is unchanged.
+- **Change from the ideal capacitor.** −0.712% at that point, and between
+  −0.724% and −0.695% over the 45 supply, temperature and MOS points. The model
+  gives 404.1 fF where the ideal capacitor was 400 fF, and adds series
+  resistance and inductance. Simulation cannot show coupling from the timing
+  node to substrate or to other wires: the model's substrate branch is on the
+  grounded MINUS side. That needs layout extraction.
+- **Untrimmed spread.** Over five MOS corners, three resistor sections and
+  k = 0.75, 1 and 1.25 at 25 °C and 1.20 V, the core runs from 11.93 to
+  22.30 MHz.
+- **Trim range needed.** Reaching 16 MHz at every one of those points takes
+  0.659 to 1.614 times the drawn 404.1 fF (about 266 to 652 fF, 2.45:1), with
+  this resistor and the 50 fF allowance unchanged. Code headroom comes on top.
+  The #5 bank has not been simulated on this core. By the figures in its
+  decision record (383 units at about 2.0 fF when off, 150 fF of bank wiring)
+  it presents about 0.9 pF at code 0, above the most this core needs, so it
+  cannot be attached to this resistor as it is. Issue #23 re-sizes the
+  resistor and sweeps the bank on this core.
+- **Temperature coefficient.** With −100 and +100 ppm/K the frequency at
+  125 °C and 1.20 V (`mos_tt`) is 16.045 and 15.820 MHz. Over supply and
+  temperature together, at nominal passives and against the same corner at
+  25 °C and 1.20 V, the untrimmed core moves between −3.29% and +2.99%. Most
+  of that is supply. The proposed R6 bound is ±2.5% after trim; it is not
+  ratified, and nothing is graded against it here.
+- **Little else moved.** Typical current is 96.2 µA and duty 49.02%, as with
+  the ideal capacitor. The worst supply change is 4.57%, against 4.58%.

@@ -39,7 +39,9 @@ measured on silicon.
 
 The core's timing capacitor is a fixed Metal1–Metal4 `cap_cmomi`
 ([decision record 0001](spec/decision-records/0001-timing-capacitor.md),
-proposed), simulated with that record's assumed spread.
+proposed), simulated with that record's assumed spread. Untrimmed, the core
+runs at 15.97 MHz at typical
+([capacitor record](sim/rcosc-core/records/20270101-175535-ad47a00-cap.md)).
 
 **Not being built yet:**
 
