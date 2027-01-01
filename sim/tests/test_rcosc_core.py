@@ -393,6 +393,54 @@ class CapCampaignTests(unittest.TestCase):
         self.assertIsNone(cap_report.trim_scale(k, [10e6, 9e6, 8e6]))
         self.assertIsNone(cap_report.trim_scale(k, [18e6, 14e6, 17e6]))
 
+    def cap_record(self, spoil=None, rc=50.0):
+        """Write the capacitor record from a synthetic run: period = 12.5 ns of
+        delay plus ``rc`` ns times the resistor corner and the MoM multiplier."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        here = Path(tmp.name)
+        (here / "records").mkdir()
+        (here / "runs" / cap_report.BASELINE).mkdir(parents=True)
+        (here / "runs" / cap_report.BASELINE / "results.json").write_text(json.dumps(
+            {"points": {f"chosen_{deck.Point().id}": {"f_out_hz": 16.08e6}}}))
+        res = {"res_typ": 1.0, "res_bcs": 0.87, "res_wcs": 1.13}
+        points = {}
+        for p in campaign.natural_points():
+            scale = p.cap_factor * (1 + p.cap_tc_ppm * 1e-6 * (p.temp - 25))
+            period = (12.5 + rc * res[p.res] * scale) * 1e-9
+            points[p.id] = {"clock_ok": True, "settled": True, "t_core_s": period,
+                            "f_out_hz": 1 / period}
+        if spoil:
+            points[spoil.id]["settled"] = False
+        run = SimpleNamespace(points=points, data={
+            "run_id": "r", "git_commit": "abc1234", "netlist_sha256": "0" * 64,
+            "inputs": {"pdk_commit": "pin"}, "convergence_bound": campaign.CONVERGENCE_BOUND,
+            "cap_factors": campaign.CAP_FACTORS, "cap_tc_ppm": campaign.CAP_TC_PPM})
+        with mock.patch.object(campaign, "HERE", here), mock.patch("builtins.print"):
+            ok = cap_report.write(run)
+        return ok, (here / "records" / "r-cap.md").read_text()
+
+    def test_cap_record_states_centring_and_the_range_from_the_joint_extremes(self):
+        ok, text = self.cap_record()
+        self.assertTrue(ok)
+        self.assertIn("measured 16.0000 MHz", text)
+        self.assertIn("(pass against ±0.5%)", text)
+        # slow extreme res_wcs x 1.25 needs 1/(1.13 x 1.25), fast res_bcs x 0.75 needs 1/(0.87 x 0.75)
+        low, high = 1 / (1.13 * 1.25), 1 / (0.87 * 0.75)
+        self.assertIn(f"{low:.3f} to {high:.3f} × the drawn", text)
+        self.assertIn("| mos_ff | res_wcs | ", text)
+        self.assertIn("| mos_tt | 125 | -100 | ", text)
+
+    def test_cap_record_fails_off_centre_or_with_an_unverified_corner(self):
+        ok, text = self.cap_record(rc=51.0)
+        self.assertFalse(ok)
+        self.assertIn("(FAIL against ±0.5%)", text)
+        spoiled = deck.Point(mos="mos_ss", res="res_wcs", cap_factor=1.25, temp=25.0, solver="tight")
+        ok, text = self.cap_record(spoil=spoiled)
+        self.assertFalse(ok)
+        self.assertIn("| mos_ss | res_wcs | 18.2232 | 14.4928 | unverified | unverified |", text)
+        self.assertIn("Unverified: not every joint corner brackets 16 MHz", text)
+
 
 class MismatchTests(unittest.TestCase):
     def test_nonzero_shifts_must_repeat_within_a_seed_and_change_across_seeds(self):

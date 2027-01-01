@@ -70,7 +70,8 @@ class Run:
         d = self.data
         raw = d.get("regrade_of", d["run_id"])
         if self.tc_ppm:
-            name += f"-tc{self.tc_ppm:+d}"
+            # as in the unit names: tcm100 for -100 ppm/K, tcp100 for +100
+            name += f"-tc{'m' if self.tc_ppm < 0 else 'p'}{abs(self.tc_ppm)}"
         head = [
             f"# {title}", "",
             f"- Record: `{d['run_id']}-{name}`",
