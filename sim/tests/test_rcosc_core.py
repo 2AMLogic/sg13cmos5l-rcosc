@@ -20,6 +20,7 @@ import campaign  # noqa: E402
 import deck  # noqa: E402
 import gen_rcosc  # noqa: E402
 import mismatch  # noqa: E402
+import mismatch_report  # noqa: E402
 import probe  # noqa: E402
 import report  # noqa: E402
 
@@ -478,6 +479,83 @@ class MismatchTests(unittest.TestCase):
                 mismatch.check_draws([draw(1, 0.001), draw(1, 0.002), draw(2, 0.002)])
             with self.assertRaisesRegex(ValueError, "distinct"):
                 mismatch.check_draws([draw(1, 0.001), draw(2, 0.001)])
+
+
+class MismatchReportTests(unittest.TestCase):
+    """The reporter against the #25 run, whose record was written by hand."""
+
+    RUN = ROOT / "sim/rcosc-core/runs" / mismatch_report.PREVIOUS
+    JOB = {"jobs": ["klt-sim-a", "klt-sim-b"], "status": "pass", "units": 538, "passed": 538,
+           "client": "0.10.19", "provider": "aws-batch-fleet", "capacity_wait_s": 600.0,
+           "retried": 1}
+
+    def record(self, rows, inputs):
+        reference = json.loads((self.RUN.parent / inputs["reference"] / "results.json").read_text())
+        old_rows, old_inputs = mismatch_report.load(self.RUN)
+        return mismatch_report.markdown(
+            "run-id", mismatch_report.summarize(rows), inputs, deck.NETLIST.read_text(), reference,
+            mismatch_report.summarize(old_rows), old_inputs, self.JOB)
+
+    def test_tables_reproduce_the_earlier_record_from_its_measurements(self):
+        rows, _ = mismatch_report.load(self.RUN)
+        summary = mismatch_report.summarize(rows)
+        earlier = (ROOT / "sim/rcosc-core/records" / f"{self.RUN.name}.md").read_text()
+        tables = (mismatch_report.nominal_table(summary), mismatch_report.duty_table(summary),
+                  mismatch_report.frequency_table(summary))
+        self.assertEqual([len(t) for t in tables], [17, 9, 9])
+        for line in (ln for table in tables for ln in table):
+            self.assertIn(line + "\n", earlier)
+        self.assertEqual(f"{100 * mismatch_report.supply_change(summary['nominal']):.2f}", "4.58")
+        self.assertEqual(f"{100 * summary['period_change']['mismatch']:.5f}", "0.00947")
+        self.assertEqual((summary["pairs"], summary["solver_disagreements"]), (269, 0))
+
+    def test_record_names_the_run_the_netlist_the_capacitor_and_the_fleet_jobs(self):
+        rows, inputs = mismatch_report.load(self.RUN)
+        text = self.record(rows, inputs)
+        self.assertIn(f"SHA-256 `{inputs['sha256']['dut.spice']}`", text)
+        self.assertIn("Timing capacitor: `XCTIM CAP VSS cap_cmomi w=15.13u l=24.36u", text)
+        self.assertIn("**Nothing here is evidence about capacitor spread.**", text)
+        self.assertIn("--wait-for-capacity 600`, client klt 0.10.19: 538 decks in 2 jobs, "
+                      "`klt-sim-a`, `klt-sim-b`. 538 units passed; the report's status is "
+                      "`pass`. Jobs the fleet first refused for capacity, which the client "
+                      "launched in a later retry pass of the same run: 1.", text)
+        self.assertIn("32 of 32 seeds read back the same shifts as in the earlier run", text)
+        self.assertIn("None. All 538 transients are in `draws.csv` with status `settled`", text)
+
+    def test_a_draw_that_did_not_settle_is_listed_and_left_out_of_the_tables(self):
+        rows, inputs = mismatch_report.load(self.RUN)
+        lost = next(r for r in rows if r["mismatch"] and r["solver"] == "base"
+                    and r["point"] == ("mos_ff", 125.0, 1.32) and r["seed"] == 117)
+        lost.update(status="failed", detail="klt unit status error", f_out_hz=None,
+                    duty_min=None, duty_max=None, duty_mean=None, t_core_s=None)
+        summary = mismatch_report.summarize(rows)
+        self.assertEqual(len(summary["draws"]["mos_ff", 125.0, 1.32]), 31)
+        self.assertEqual(summary["pairs"], 268)
+        text = self.record(rows, inputs)
+        self.assertIn("| `mos_ff` | 125 | 1.32 | 31 |", text)
+        self.assertIn("223 of 224 mismatch draws oscillated and settled at the base setting, "
+                      "and 268 of 269", text)
+        self.assertIn("| `mos_ff_mismatch` | 125 | 1.32 | base | 117 | failed | "
+                      "klt unit status error |", text)
+        self.assertNotIn("None. All 538", text)
+
+    def test_fleet_jobs_are_read_from_a_split_or_a_single_job_report(self):
+        wait = {"requested_s": 600.0}
+        job = {"job_id": "a", "client_klt_version": "1"}
+        split = {"status": "pass", "unit_count": 4, "passed": 4, "environment": {"remote": {
+            "provider": "p", "capacity_retry_passes": {"0": 1, "1": 0}, "shards": [
+                {"job_id": "a", "capacity_wait": wait, "remote": job},
+                {"job_id": "b", "capacity_wait": wait, "remote": {**job, "job_id": "b"}}]}}}
+        single = {"status": "pass", "unit_count": 4, "passed": 4, "environment": {
+            "remote": {"provider": "p", "capacity_wait": wait, **job}}}
+        for report, jobs, retried in ((split, ["a", "b"], 1), (single, ["a"], 0)):
+            got = mismatch_report.fleet(report)
+            self.assertEqual((got["jobs"], got["capacity_wait_s"], got["provider"], got["client"],
+                              got["retried"]), (jobs, 600.0, "p", "1", retried))
+        # the shape of a committed single-job report
+        committed = json.loads((ROOT / "sim/rcosc-core/runs/20270101-175535-ad47a00"
+                                / "natural-report.json").read_text())
+        self.assertEqual(mismatch_report.fleet(committed)["jobs"], ["klt-sim-60ff9f5df62c"])
 
 
 class TruncatedDrawTests(unittest.TestCase):

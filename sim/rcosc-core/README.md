@@ -58,17 +58,17 @@ The campaign submits through `klt sim --backend batch --wait-for-capacity 600`.
 If the held-bias job is interrupted, `campaign.py run <id>` verifies the
 free-bias job before reusing it.
 
-## Duty and MOS mismatch (#25)
+## Duty and MOS mismatch (#25, #52)
 
-Run the undivided core's duty and offset study (#25) from a clean checkout on
+Run the undivided core's duty and offset study from a clean checkout on
 a Spot fleet submit host. Use a `klt sim` client that can split deck lists
-(tested with 0.10.14). If the client cannot locate `batch-fleet-provision.sh`,
-set `KLT_BATCH_PROVISION_SCRIPT` to its path.
+(tested with 0.10.14 and 0.10.19). If the client cannot locate
+`batch-fleet-provision.sh`, set `KLT_BATCH_PROVISION_SCRIPT` to its path.
 
 The driver submits the nominal grid and 32 paired MOS mismatch seeds
 at each early-turn point and at the worst duty point of the verify run named
 in the script (`REFERENCE`). Both solver settings use the same seed. The
-driver checks the staged netlist against that run's
+driver checks the staged netlist against that run's netlist hash
 and reads the comparator input devices' applied PSP threshold shifts from
 ngspice. The per-run CSV includes every attempted
 transient, its status, the deck and waveform hashes, and measurements in SI
@@ -77,11 +77,24 @@ units (duty is a fraction).
 ```
 python3 sim/setup_env.py
 python3 sim/rcosc-core/mismatch.py
+python3 sim/rcosc-core/mismatch_report.py sim/rcosc-core/runs/<id>-mismatch
 ```
 
-The #25 record is of the ideal-capacitor core. `REFERENCE` now names the
-verify run of the MoM core, which selects the same seven early-turn points and
-the same worst-duty point. The study has not been rerun on that core.
+`mismatch_report.py` copies the fleet's request and report beside the run and
+writes the record from `draws.csv` and `inputs.json`. A draw that did not
+settle is listed in the record and left out of its tables. The record also
+compares the run with the #25 run named in the script (`PREVIOUS`).
+
+Records:
+
+- [20270101-221134-b5b2a98-mismatch](records/20270101-221134-b5b2a98-mismatch.md):
+  the core with the MoM timing capacitor (#52). All 538 transients settled.
+  At `mos_ff`, 125 °C, 1.32 V the 32 draws span 47.362–48.632% duty and
+  15.851–17.091 MHz.
+- [20261230-035641-cbd8797-mismatch](records/20261230-035641-cbd8797-mismatch.md):
+  the core with the ideal 400 fF capacitor (#25), 47.360–48.630% and
+  15.967–17.215 MHz at the same point. Historical: the record above
+  supersedes it because the timing capacitor changed.
 
 The 538 decks run in fleet jobs of at most 180 units. The client waits up to
 600 seconds for capacity. Under `.cache/rcosc-runs/<run-id>/`, the driver
