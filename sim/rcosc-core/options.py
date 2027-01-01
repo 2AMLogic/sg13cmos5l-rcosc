@@ -4,7 +4,8 @@
     python3 sim/rcosc-core/options.py run [<id>]   # batch fleet; <id> resumes a refused run
     python3 sim/rcosc-core/options.py report sim/rcosc-core/runs/<id>-options
 
-Each option is design/gen_rcosc.py's circuit with the sizes in OPTIONS changed.
+Each option is design/gen_rcosc.py's circuit with the sizes in OPTIONS changed
+and the ideal 400 fF timing capacitor that the #18 records used.
 RTIM is then re-sized from one typical point so that every option runs at the
 baseline's core period there; without that the options would differ in delay
 share for reasons that are not the option. The baseline is left as it was.
@@ -50,7 +51,8 @@ def netlist(work: Path, name: str, sizing: dict) -> str:
     """Write ``dut_<name>.spice`` in ``work`` with ``klt netlist``."""
     pdk = deck.checked_pdk()
     out = f"dut_{name}.spice"
-    (work / "rcosc.sch").write_text(gen_rcosc.build(sizing, timing=lambda sch: sch.cap("CTIM", "400f", "CAP")))
+    ideal = lambda sch: sch.cap("CTIM", "400f", "CAP")
+    (work / "rcosc.sch").write_text(gen_rcosc.build(sizing, timing=ideal))
     env = {**os.environ, "PDK_ROOT": str(pdk.path.parent), "PDK": pdk.path.name}
     subprocess.run(["klt", "netlist", "rcosc.sch", "-o", out, "--block", "--relative-paths",
                     "--backend", "local", "--rcfile",
