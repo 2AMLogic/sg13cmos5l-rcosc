@@ -235,17 +235,41 @@ def gate_source(inner: str, outer: str, tag: str, ohm: float, temp_c: float, nt:
 #: Nodes carrying the extremes of every MOSFET's bias, inside the subcircuit.
 EXCURSION_NODES = tuple((f"{a}{f}", a, f) for a in "xyz" for f in ("min", "max"))
 
+#: Inputs of one source in an extreme's tree. ngspice evaluates a B source's
+#: derivative for each of its inputs on every Newton iteration, and each
+#: derivative of a nested min/max walks the whole expression. One source over
+#: all N devices therefore costs about N squared per iteration, which was some
+#: 60 % of a 61-device core unit's run time. Sources of a few inputs feeding
+#: one another give the same value for about N.
+EXCURSION_FAN_IN = 4
+
 
 def excursion_sources(tags: list[str]) -> list[str]:
     """Running min and max of Vgs (x), Vds (y) and Vsb (z) over all devices, so
-    a run can be checked against the table axes it was interpolated from."""
+    a run can be checked against the table axes it was interpolated from. Each
+    extreme is a tree of ``EXCURSION_FAN_IN``-input sources ending at its node
+    in ``EXCURSION_NODES``."""
     def fold(func: str, items: list[str]) -> str:
         if len(items) == 1:
             return items[0]
         half = len(items) // 2
         return f"{func}({fold(func, items[:half])},{fold(func, items[half:])})"
-    return [f"Be{node} {node} 0 v={fold(func, [f'v({a}{t})' for t in tags])}"
-            for node, a, func in EXCURSION_NODES]
+    lines = []
+    for node, a, func in EXCURSION_NODES:
+        items, level = [f"v({a}{t})" for t in tags], 0
+        while len(items) > EXCURSION_FAN_IN:
+            reduced = []
+            for j in range(0, len(items), EXCURSION_FAN_IN):
+                group = items[j:j + EXCURSION_FAN_IN]
+                if len(group) == 1:  # nothing to reduce: it joins the next level as it is
+                    reduced.append(group[0])
+                    continue
+                mid = f"{node}_{level}_{j // EXCURSION_FAN_IN}"
+                lines.append(f"Be{mid} {mid} 0 v={fold(func, group)}")
+                reduced.append(f"v({mid})")
+            items, level = reduced, level + 1
+        lines.append(f"Be{node} {node} 0 v={fold(func, items)}")
+    return lines
 
 
 def noisy_netlist(netlist: str, ohms: dict[str, float], rg: dict[str, float], temp_c: float,

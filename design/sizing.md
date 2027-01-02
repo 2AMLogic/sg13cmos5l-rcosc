@@ -71,11 +71,16 @@ The trim bank is a separate, divided oscillator with its own resistor and
 switched MoM array. Its coverage record applies to that circuit. [Decision
 record 0003](../spec/decision-records/0003-trim-bank.md) describes the bank.
 Issue #23 tracks its move to this core. Layout extraction, passive mismatch
-and standby current remain open. The jitter estimate (#20), 48.43 ps RMS at
-one nominal point, was taken with the ideal capacitor. Its rerun on this core
-(#52) did not finish within the fleet's job time, so there is no estimate for
-the MoM core yet
-([record](../sim/noise-bench/records/20270101-234635-b5b2a98-core-time.md)).
+and standby current remain open.
+
+The jitter estimate on this core (#52) is 47.42 ps RMS period jitter of
+`CLK_OUT`, with a 95 % interval of 40.77 to 53.25 ps over 8 seeds of 32
+periods each
+([record](../sim/noise-bench/records/20270102-022454-6884b4d.md)). It is one
+nominal point: `mos_tt`, `res_typ`, 27 °C, 1.2 V, 20 fF load, and `cap_cmomi`
+at `cap_typ` with `cap_scale` = 1. It is exploratory and grades no spec row.
+The earlier 48.43 ps (#20) is historical: it was taken with the ideal
+capacitor.
 
 ## Choice against supply sensitivity (issue #18)
 

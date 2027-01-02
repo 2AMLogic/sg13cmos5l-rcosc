@@ -56,18 +56,22 @@ oscillator is measured, the bias dependence has to be modelled or bounded.
 
 The bench above holds each source at one bias. This one follows the operating
 point. One nominal estimate of the core is recorded:
-48.43 ps RMS period jitter (95 % interval 42.33 to 53.84 ps over 8 seeds,
-256 periods; `mos_tt`, `res_typ`, 27 °C, 1.2 V), in record
-[20261230-093529-ff273ab](records/20261230-093529-ff273ab.md). This
-exploratory estimate grades no spec row. The measured window averaged 1.990 µs
-per seed. See the [window clarification](records/20261230-093529-ff273ab-window.md)
-for the comparison with 2048 periods.
+47.42 ps RMS period jitter of `CLK_OUT` (95 % interval 40.77 to 53.25 ps over
+8 seeds, 256 periods; `mos_tt`, `res_typ`, 27 °C, 1.2 V, 20 fF load), in record
+[20270102-022454-6884b4d](records/20270102-022454-6884b4d.md). This
+exploratory estimate grades no spec row. The measured window averaged 2.005 µs
+per seed. The record lists what that window leaves out.
 
-That record is of the core with an ideal 400 fF timing capacitor. The core now
-has a `cap_cmomi` there (issue #19), and **no estimate of that core exists
-yet**. A rerun for issue #52 did not finish: the core units take about 1.35
-times as long with the MoM capacitor and ran into the fleet's job time. See
-record [20270101-234635-b5b2a98-core-time](records/20270101-234635-b5b2a98-core-time.md).
+It is of the core as designed, with the `cap_cmomi` timing capacitor of issue
+#19 at `cap_typ` and `cap_scale` = 1. The earlier figure, 48.43 ps (42.33 to
+53.84 ps), is historical. Record
+[20261230-093529-ff273ab](records/20261230-093529-ff273ab.md) measured the
+core with an ideal 400 fF capacitor there: another netlist, with a mean period
+of 62.192 ns against 62.646 ns now. An estimate belongs to the netlist it was
+run on, so the changed core needed its own run. The two intervals overlap, so
+these runs do not resolve a change in jitter. That record's
+[window clarification](records/20261230-093529-ff273ab-window.md) makes the
+comparison with 2048 periods.
 The bench gives that capacitor no noise source. Its compact model has no noise
 term, and its series resistance (0.57 Ω from the model's formula) is small
 against the 75 kΩ timing resistor, which shares the timing node's noise with
@@ -115,6 +119,9 @@ cd sim && python3 -m harness.biasbench --work /path/to/scratch   # local units +
   resolves, band by band; there is no assumed floor.
 - **Table range**: the core run saves the extremes of Vgs, Vds and Vsb over
   all devices and fails if they leave the tables, which `table3d` would clamp.
+  Each extreme is a tree of 4-input sources (`EXCURSION_FAN_IN`). A single
+  source over all 61 devices gives the same trace and cost about a quarter of
+  a core unit's run time on the fleet (see "Run time").
 
 `bias_plan.json` holds every number; commit it before a run.
 
@@ -132,16 +139,26 @@ python3 -m harness.biasbench --work /path/to/scratch \
 Pass the same two options to `--collect-only`, which is the step that writes
 the record.
 
-**Run time.** The fleet ends a job at 3600 s. With the ideal capacitor a core
-unit with every source cost roughly 750 s per simulated µs, about 2150 s for
-the nominal transient, which stops at 2.8 µs. With the MoM capacitor the same
-unit took 2815 s on a c7i instance and about 3300 s, the unit limit, on a
-c6i, where six of eight seeds were killed. The half-step unit was killed at
-the limit on the c7i
-([record](records/20270101-234635-b5b2a98-core-time.md)). The plan does not
-fit the default fleet profile as it stands. The estimator uses the first 32
-complete periods after settling in each nominal run and 16 in each half-step
-run. The earlier 5 µs transients exceeded the job limit.
+**Run time.** The fleet's SG13CMOS5L image runs under the default profile,
+which ends a job at 3600 s, and klt refuses the longer `simlong` profile for
+this PDK. The plan allows 3300 s per unit and 3500 s per job. Run
+20270102-022454-6884b4d fits: the eight nominal units took 2438 to 2617 s on an
+m6i instance, and on a c7i the half-step unit took 2489 s and the replay
+2118 s. The run before it did not fit
+([record](records/20270101-234635-b5b2a98-core-time.md)): there the replay
+took 2815 s on a c7i, the half-step unit was killed at 3300 s, and six of
+eight seeds were killed on a c6i. The only change to the decks between the two
+is how the bias extremes are formed (see "Table range"). The plan, the solver
+options and the window are the same, and seeds 7201 and 7206, the two that
+finished in the earlier run, give the same figures in both. The
+[run-time note](records/20270102-022454-6884b4d-run-time.md) has the fleet
+checks, the unit times and the probe behind the change.
+
+The margin is small. Scaled by the ratio between the two instance types in
+this run, the half-step unit would take about 3000 s on the slower one. The
+estimator uses the first 32 complete periods after settling in each nominal
+run and 16 in each half-step run. The earlier 5 µs transients exceeded the job
+limit.
 
 ### Collecting a fleet run in a later session
 
@@ -184,15 +201,31 @@ An older fixed-bias job can be collected by ID with `--checks-only RECORD
 
 ## Records
 
+- [20270102-022454-6884b4d](records/20270102-022454-6884b4d.md): the full
+  bias-following run on the core with the `cap_cmomi` timing capacitor (issue
+  #52). All 16 fixed-bias points, the inverter check and the ramp pass and
+  their controls fail where required. Nominal core period jitter 47.42 ps RMS
+  (95 % interval 40.77 to 53.25 ps; exploratory, R11 not graded). It
+  supersedes the core estimate of 20261230-093529-ff273ab.
+  Noise off gave 0.013 ps over 32 periods and 0.031 ps over 16 periods at half
+  step. Noise on at half step and half sample spacing gave 36.75 ps over 16
+  periods. The replay of seed 7201 reproduced its 36.62 ps.
+  Over all twelve core units, after settling, the bias stayed inside the
+  tables: Vgs −0.061 to 1.261 V (table −0.2 to 1.35), Vds 0 to 1.409 V
+  (0 to 1.6), Vsb −0.209 to 1.064 V (−0.4 to 1.3).
+  The [run-time note](records/20270102-022454-6884b4d-run-time.md) covers the
+  fleet profile, the unit times and the change that made the run fit.
 - [20270101-234635-b5b2a98-core-time](records/20270101-234635-b5b2a98-core-time.md):
-  the run for issue #52 on the core with the `cap_cmomi` timing capacitor.
-  **No estimate.** Six of eight seed units and the half-step unit were killed
-  at the 3300 s unit limit. The record gives the unit run times and what the
-  completed units show. It supersedes nothing.
+  the first run for issue #52 on the core with the `cap_cmomi` timing
+  capacitor. **No estimate.** Six of eight seed units and the half-step unit
+  were killed at the 3300 s unit limit. The record gives the unit run times
+  and what the completed units show. It supersedes nothing. The run above
+  completed the measurement.
 - [20261230-093529-ff273ab](records/20261230-093529-ff273ab.md): the full
   bias-following run, on the core with the ideal 400 fF timing capacitor. All 16 fixed-bias points, the inverter check and the
   ramp pass and their controls fail where required; nominal core period jitter
-  48.43 ps RMS (exploratory). The [window clarification](records/20261230-093529-ff273ab-window.md)
+  48.43 ps RMS (exploratory). **Historical:** that netlist is no longer the
+  design, and the run above supersedes this estimate. The [window clarification](records/20261230-093529-ff273ab-window.md)
   corrects this record's interpretation of low-frequency noise.
   Over the noise-on and noise-off runs, after settling, the bias stayed inside
   the tables: Vgs −0.062 to 1.263 V (table −0.2 to 1.35), Vds 0 to 1.409 V

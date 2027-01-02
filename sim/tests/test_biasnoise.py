@@ -53,6 +53,33 @@ class Netlist(unittest.TestCase):
         self.assertEqual(frozen[:3], ["Vx0 x0 0 0.6", "Vy0 y0 0 0.6", "Vz0 z0 0 0.0"])
         self.assertFalse(any("v(g)" in ln for ln in frozen))
 
+    def test_bias_extremes_are_a_tree_of_small_sources_with_the_same_value(self):
+        import random
+        import re
+        for count in (1, 2, bn.EXCURSION_FAN_IN, bn.EXCURSION_FAN_IN + 1, 17, 61):
+            tags = [f"m{i}" for i in range(count)]
+            lines = bn.excursion_sources(tags)
+            rng = random.Random(count)
+            volts = {f"{a}{t}": rng.uniform(-0.5, 1.5) for a in "xyz" for t in tags}
+            for line in lines:
+                name, node, ref, expr = line.split(maxsplit=3)
+                self.assertEqual((name, ref, expr[:2]), (f"Be{node}", "0", "v="))
+                inputs = re.findall(r"v\((\w+)\)", expr)
+                # a source of every device at once is what made a core unit slow
+                self.assertLessEqual(len(inputs), bn.EXCURSION_FAN_IN)
+                self.assertEqual(len(inputs), len(set(inputs)))
+                self.assertNotIn(node, volts)  # defined once, and before it is read
+                quoted = re.sub(r"v\((\w+)\)", r'v("\1")', expr[2:])
+                volts[node] = eval(quoted, {"__builtins__": {}},  # noqa: S307 (generated)
+                                   {"min": min, "max": max, "v": volts.__getitem__})
+            for node, axis, func in bn.EXCURSION_NODES:
+                with self.subTest(count=count, node=node):
+                    expected = {"min": min, "max": max}[func](volts[f"{axis}{t}"] for t in tags)
+                    self.assertEqual(volts[node], expected)
+            # every device reaches its minimum and its maximum exactly once
+            used = re.findall(r"v\(([xyz]m\d+)\)", "\n".join(lines))
+            self.assertEqual(sorted(used), sorted(2 * [f"{a}{t}" for a in "xyz" for t in tags]))
+
     def test_white_only_source_has_no_flicker_term(self):
         m = bn.Mos("m", "d", "g", "0", "0", "sg13_lv_nmos", "w=1u l=1u")
         lines = bn.mos_source(m, "0", 1e-11, flicker=None)
