@@ -1,4 +1,4 @@
-# Oscillator core: topology and sizes (issues #4, #18, #19, #25)
+# Oscillator core: topology and sizes (issues #4, #18, #19, #25, #52)
 
 Schematic stage. Simulated values are in `sim/rcosc-core/records/`; this note
 gives the sizes and the reasons. No spec row is ratified (issue #1).
@@ -71,8 +71,11 @@ The trim bank is a separate, divided oscillator with its own resistor and
 switched MoM array. Its coverage record applies to that circuit. [Decision
 record 0003](../spec/decision-records/0003-trim-bank.md) describes the bank.
 Issue #23 tracks its move to this core. Layout extraction, passive mismatch
-and standby current remain open. The MOS mismatch study (#25) and the jitter
-estimate (#20) were taken with the ideal capacitor and are not repeated here.
+and standby current remain open. The jitter estimate (#20), 48.43 ps RMS at
+one nominal point, was taken with the ideal capacitor. Its rerun on this core
+(#52) did not finish within the fleet's job time, so there is no estimate for
+the MoM core yet
+([record](../sim/noise-bench/records/20270101-234635-b5b2a98-core-time.md)).
 
 ## Choice against supply sensitivity (issue #18)
 
@@ -126,26 +129,38 @@ What got worse, or is not known:
 
 With the ideal capacitor this core measured 16.08 MHz untrimmed, 96 µA and 49% duty at 27 °C.
 
-## Duty cycle and MOS mismatch (issue #25)
+## Duty cycle and MOS mismatch (issues #25, #52)
 
 We retained the undivided sizing to measure the margin available before any
-comparator retuning. At typical supply and temperature in `mos_tt`, the driver
-turns 0.87 ns after the high-threshold crossing and 3.26 ns after the low one.
-The buffered latch output is high for 49.02% of the period. At `mos_ff`,
-125 °C, 1.32 V, CAP stays at least 14.2 mV below the moving high threshold in
-the settled window. Duty falls to 47.913%, below the proposed R8 floor of 48%.
+comparator retuning. The figures in the next two paragraphs are of the
+committed core with the MoM timing capacitor (issue #52).
+[Per-point results and mismatch settings](../sim/rcosc-core/records/20270101-221134-b5b2a98-mismatch.md)
 
-At that same point, 32 local MOS mismatch draws spanned 47.360–48.630% duty
-and 15.967–17.215 MHz. All 32 settled, and 26 had at least one cycle below
+At typical supply and temperature in `mos_tt`, the driver turns 0.87 ns after
+the high-threshold crossing and 3.27 ns after the low one. The buffered latch
+output is high for 49.02% of the period. At `mos_ff`, 125 °C, 1.32 V, CAP
+stays at least 14.2 mV below the moving high threshold in the settled window.
+Duty falls to 47.915%, below the proposed R8 floor of 48%. Nominal duty runs
+from 47.92 to 49.86% over the 45 points, and seven of them turn early.
+
+At that same point, 32 local MOS mismatch draws spanned 47.362–48.632% duty
+and 15.851–17.091 MHz. All 32 settled, and 26 had at least one cycle below
 48%. Each of the seven nominal early-turn points had at least one draw below
-48%. The highest observed duty was 49.290%, within the proposed 52% ceiling.
-The worst supply-frequency change on the 45-point nominal grid is 4.58%
-versus 6.59% for the divided core. These measurements use `res_typ`, ideal
-capacitance, and a 20 fF output load. [Per-point results and mismatch settings](../sim/rcosc-core/records/20261230-035641-cbd8797-mismatch.md)
+48%. The highest observed duty was 49.292%, within the proposed 52% ceiling.
+The worst supply-frequency change on the 45-point nominal grid is 4.57%.
+These measurements use `res_typ`, the MoM capacitor at its nominal value, and
+a 20 fF output load. Only local MOS variation is sampled: the PDK capacitor
+model has no mismatch, so the draws say nothing about capacitor spread.
 
-The mismatch draws have not been repeated with the MoM capacitor. The nominal
-grid has been: duty runs from 47.92 to 49.86%, and the same seven points turn early
-([verify record](../sim/rcosc-core/records/20270101-175655-ad47a00-verify.md)).
+**Historical, ideal 400 fF capacitor (issue #25).** The same seeds on the
+earlier core gave 47.913% nominal duty at `mos_ff`, 125 °C, 1.32 V, and
+47.360–48.630% duty and 15.967–17.215 MHz over the 32 draws there, 26 of them
+with a cycle below 48%. The highest observed duty was 49.290% and the worst
+supply-frequency change 4.58%, versus 6.59% for the divided core. The record
+above supersedes these figures because the timing capacitor changed. At that
+point duty rose by 0.002 percentage points and the mean draw frequency fell
+by 0.72%.
+[Earlier record](../sim/rcosc-core/records/20261230-035641-cbd8797-mismatch.md)
 
 ## Metal timing capacitor (issue #19)
 

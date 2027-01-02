@@ -129,6 +129,163 @@ class Records(unittest.TestCase):
         self.assertIn("0.15 cycles", report)
 
 
+class CoreConditions(unittest.TestCase):
+    """What a record says the core was simulated with, and what it replaces."""
+
+    FULL = "20261230-093529-ff273ab"
+
+    def test_record_names_the_pdk_timing_capacitor_and_counts_the_ideal_ones(self):
+        caps = biasbench.capacitors(NETLIST)
+        self.assertEqual([(c["name"], c["model"]) for c in caps["pdk"]],
+                         [("XCTIM", "cap_cmomi")])
+        self.assertIn("w=15.13u l=24.36u", caps["pdk"][0]["parameters"])
+        self.assertEqual(caps["ideal"], sum(ln[:1] == "C" for ln in NETLIST.splitlines()))
+        # the section and multiplier reported are the ones the deck is written with
+        deck = biasbench.core_deck(archived()["plan"], set(), "dut.spice", 1, 2e-11, 1e-6)
+        self.assertIn(f".lib models/cornerCAP.lib {caps['section']}\n", deck)
+        self.assertIn(f".param cap_scale={caps['cap_scale']}\n", deck)
+        record = archived()
+        record["environment"]["capacitors"] = caps
+        report = biasbench.markdown(record)
+        self.assertNotIn("ideal capacitors as written", report)
+        self.assertIn("`XCTIM` is a PDK `cap_cmomi` capacitor", report)
+        self.assertIn("section `cap_typ` of `cornerCAP.lib` and `cap_scale` = 1. "
+                      "It has no noise source. The other 7 capacitors are ideal", report)
+
+    def test_a_netlist_of_ideal_capacitors_is_still_reported_as_one(self):
+        record = archived()
+        record["environment"]["capacitors"] = biasbench.capacitors("C1 a b 1p\nC2 b c 1p\n")
+        self.assertIn("ideal capacitors as written in the netlist, 20 fF load",
+                      biasbench.markdown(record))
+
+    def test_superseded_estimate_is_cited_from_the_earlier_record(self):
+        cited = biasbench.superseded(self.FULL, "Its timing capacitor was ideal.")
+        old = json.loads((biasbench.BENCH / "records" / f"{self.FULL}.json").read_text())
+        self.assertEqual(cited["netlist_sha256"], old["environment"]["netlist_sha256"])
+        record = archived()
+        self.assertNotIn("## Supersedes", biasbench.markdown(record))
+        record["supersedes_core"] = cited
+        report = biasbench.markdown(record)
+        self.assertIn(f"## Supersedes\n\nThe core period-jitter estimate of record "
+                      f"[{self.FULL}]({self.FULL}.md): 48.43 ps RMS (95 % interval 42.33 to "
+                      f"53.84 ps), netlist SHA-256 `{old['environment']['netlist_sha256']}`. "
+                      "Its timing capacitor was ideal. That record is unchanged", report)
+
+    def test_only_a_full_record_can_be_superseded(self):
+        for stem in ("20261230-074021-1c0d94d", "no-such-record"):  # checks only; absent
+            with self.subTest(stem=stem), self.assertRaises(biasbench.BenchError):
+                biasbench.superseded(stem, "why")
+
+    def test_a_superseded_record_must_be_a_local_markdown_record(self):
+        source = biasbench.BENCH / "records" / f"{self.FULL}.json"
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(biasbench, "BENCH", Path(tmp)):
+            (Path(tmp) / "records").mkdir()
+            shutil.copy2(source, Path(tmp) / "records")
+            for record_id in (self.FULL, str(source.with_suffix("")), f"../records/{self.FULL}"):
+                with self.subTest(record_id=record_id), \
+                        self.assertRaisesRegex(biasbench.BenchError, "no such record"):
+                    biasbench.superseded(record_id, "why")
+
+    def test_supersedes_needs_its_reason_and_a_full_run(self):
+        for argv in (["--supersedes", self.FULL], ["--because", "why"],
+                     ["--supersedes", self.FULL, "--because", "why", "--checks-only", "x"]):
+            with self.subTest(argv=argv), self.assertRaises(SystemExit), \
+                    mock.patch.object(biasbench, "run_bench") as run, \
+                    mock.patch("sys.stderr"):
+                biasbench.main(["--work", "unused", *argv])
+            run.assert_not_called()
+
+
+class FullRun(unittest.TestCase):
+    """run_bench() with the simulator, the PDK and the fleet stubbed out."""
+
+    FULL = CoreConditions.FULL
+
+    def run_bench(self, inverter="pass", during_references=lambda netlist: None):
+        """Exit code, record, its Markdown and the work directory of one run."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        bench, work, netlist = root / "bench", root / "work", root / "rcosc.spice"
+        (bench / "records").mkdir(parents=True)
+        (root / "keep").mkdir()
+        work.mkdir()
+        netlist.write_text(NETLIST)
+        shutil.copy2(biasbench.BENCH / "bias_plan.json", bench)
+        for suffix in (".json", ".md"):
+            shutil.copy2(biasbench.BENCH / "records" / f"{self.FULL}{suffix}", bench / "records")
+        good = ExitDecision().good()
+        good["inverter"]["grade"] = inverter
+        pdk = mock.Mock(path=root / "pdk", osdi_paths=[], version="v")
+        pdk.osdi_problems.return_value = []
+        pdk.provenance.return_value = good["environment"]["pdk"]
+        (pdk.path / "libs.tech/ngspice/models").mkdir(parents=True)
+
+        def tables(plan, work, classes):
+            for c in classes:
+                for kind in "wf":
+                    (work / f"{c}.{kind}.table").write_text("")
+
+        def references(plan, work):
+            during_references(netlist)
+            return {}
+
+        stubs = {
+            "BENCH": bench, "NETLIST": netlist,
+            "find_pdk": lambda _: pdk, "ngspice_version": lambda: "47", "check": lambda *_: [],
+            "_git": lambda *a: "" if a[0] == "status" else "abc1234",
+            "make_tables": tables, "references": references,
+            "gate_resistances": lambda plan, work, classes: dict.fromkeys(classes, 1.0),
+            "known_reference": lambda *_: {}, "inverter_reference": lambda *_: 0.6,
+            "resistances": lambda plan, work, text: {
+                r.name: 1e3 for r in bn.parse(text)[1]},
+            "submit": lambda *_: {}, "copy_evidence": lambda *_: None,
+            "finalize_bundle": lambda _: None,
+            "reserve_record_id": lambda *_, **__: ("new", root / "keep"),
+            "analyse_core": lambda *_: good["core"],
+            "analyse_known": lambda *_: good["known_answer"],
+            "analyse_inverter": lambda *_: good["inverter"],
+            "analyse_density": lambda *_: good["density"],
+        }
+        with mock.patch.multiple(biasbench, **stubs), mock.patch("builtins.print"), \
+                mock.patch.object(bn, "flicker_texts", return_value={}):
+            code = biasbench.main(["--work", str(work), "--supersedes", self.FULL,
+                                   "--because", "Its timing capacitor was ideal."])
+        records = bench / "records"
+        return (code, json.loads((records / "new.json").read_text()),
+                (records / "new.md").read_text(), work)
+
+    def test_a_passing_run_supersedes_the_cited_estimate(self):
+        code, record, report, _ = self.run_bench()
+        self.assertEqual(code, 0)
+        self.assertEqual(record["supersedes_core"]["record"], self.FULL)
+        self.assertIn("## Supersedes\n", report)
+
+    def test_a_failed_check_keeps_the_diagnostics_and_supersedes_nothing(self):
+        code, record, report, _ = self.run_bench(inverter="fail")
+        self.assertEqual(code, 1)
+        self.assertNotIn("supersedes_core", record)
+        self.assertEqual(record["supersession_withheld"]["record"], self.FULL)
+        self.assertIn("rms_period_jitter_s", record["core"])
+        self.assertNotIn("Supersedes", report)
+        self.assertIn("## No replacement estimate\n", report)
+        self.assertIn("it replaces nothing", report)
+
+    def test_a_netlist_changed_during_the_run_does_not_reach_decks_or_record(self):
+        ideal = "".join("CTIM CAP VSS 400f\n" if ln.startswith("XCTIM") else ln
+                        for ln in NETLIST.splitlines(keepends=True))
+        self.assertNotEqual(ideal, NETLIST)
+        _, record, _, work = self.run_bench(during_references=lambda p: p.write_text(ideal))
+        env = record["environment"]
+        self.assertEqual(env["netlist_sha256"], hashlib.sha256(NETLIST.encode()).hexdigest())
+        self.assertEqual([c["name"] for c in env["capacitors"]["pdk"]], ["XCTIM"])
+        duts = list(work.glob("dut-*.spice"))
+        self.assertTrue(duts)
+        for dut in duts:
+            self.assertIn("XCTIM CAP VSS cap_cmomi", dut.read_text())
+
+
 class Analysis(unittest.TestCase):
     def test_seed_interval_pools_variances(self):
         out = noise.seed_interval([3.0, 4.0], 0.95)
