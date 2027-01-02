@@ -176,6 +176,17 @@ class CoreConditions(unittest.TestCase):
             with self.subTest(stem=stem), self.assertRaises(biasbench.BenchError):
                 biasbench.superseded(stem, "why")
 
+    def test_a_superseded_record_must_be_a_local_markdown_record(self):
+        source = biasbench.BENCH / "records" / f"{self.FULL}.json"
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(biasbench, "BENCH", Path(tmp)):
+            (Path(tmp) / "records").mkdir()
+            shutil.copy2(source, Path(tmp) / "records")
+            for record_id in (self.FULL, str(source.with_suffix("")), f"../records/{self.FULL}"):
+                with self.subTest(record_id=record_id), \
+                        self.assertRaisesRegex(biasbench.BenchError, "no such record"):
+                    biasbench.superseded(record_id, "why")
+
     def test_supersedes_needs_its_reason_and_a_full_run(self):
         for argv in (["--supersedes", self.FULL], ["--because", "why"],
                      ["--supersedes", self.FULL, "--because", "why", "--checks-only", "x"]):
@@ -184,6 +195,95 @@ class CoreConditions(unittest.TestCase):
                     mock.patch("sys.stderr"):
                 biasbench.main(["--work", "unused", *argv])
             run.assert_not_called()
+
+
+class FullRun(unittest.TestCase):
+    """run_bench() with the simulator, the PDK and the fleet stubbed out."""
+
+    FULL = CoreConditions.FULL
+
+    def run_bench(self, inverter="pass", during_references=lambda netlist: None):
+        """Exit code, record, its Markdown and the work directory of one run."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        bench, work, netlist = root / "bench", root / "work", root / "rcosc.spice"
+        (bench / "records").mkdir(parents=True)
+        (root / "keep").mkdir()
+        work.mkdir()
+        netlist.write_text(NETLIST)
+        shutil.copy2(biasbench.BENCH / "bias_plan.json", bench)
+        for suffix in (".json", ".md"):
+            shutil.copy2(biasbench.BENCH / "records" / f"{self.FULL}{suffix}", bench / "records")
+        good = ExitDecision().good()
+        good["inverter"]["grade"] = inverter
+        pdk = mock.Mock(path=root / "pdk", osdi_paths=[], version="v")
+        pdk.osdi_problems.return_value = []
+        pdk.provenance.return_value = good["environment"]["pdk"]
+        (pdk.path / "libs.tech/ngspice/models").mkdir(parents=True)
+
+        def tables(plan, work, classes):
+            for c in classes:
+                for kind in "wf":
+                    (work / f"{c}.{kind}.table").write_text("")
+
+        def references(plan, work):
+            during_references(netlist)
+            return {}
+
+        stubs = {
+            "BENCH": bench, "NETLIST": netlist,
+            "find_pdk": lambda _: pdk, "ngspice_version": lambda: "47", "check": lambda *_: [],
+            "_git": lambda *a: "" if a[0] == "status" else "abc1234",
+            "make_tables": tables, "references": references,
+            "gate_resistances": lambda plan, work, classes: dict.fromkeys(classes, 1.0),
+            "known_reference": lambda *_: {}, "inverter_reference": lambda *_: 0.6,
+            "resistances": lambda plan, work, text: {
+                r.name: 1e3 for r in bn.parse(text)[1]},
+            "submit": lambda *_: {}, "copy_evidence": lambda *_: None,
+            "finalize_bundle": lambda _: None,
+            "reserve_record_id": lambda *_, **__: ("new", root / "keep"),
+            "analyse_core": lambda *_: good["core"],
+            "analyse_known": lambda *_: good["known_answer"],
+            "analyse_inverter": lambda *_: good["inverter"],
+            "analyse_density": lambda *_: good["density"],
+        }
+        with mock.patch.multiple(biasbench, **stubs), mock.patch("builtins.print"), \
+                mock.patch.object(bn, "flicker_texts", return_value={}):
+            code = biasbench.main(["--work", str(work), "--supersedes", self.FULL,
+                                   "--because", "Its timing capacitor was ideal."])
+        records = bench / "records"
+        return (code, json.loads((records / "new.json").read_text()),
+                (records / "new.md").read_text(), work)
+
+    def test_a_passing_run_supersedes_the_cited_estimate(self):
+        code, record, report, _ = self.run_bench()
+        self.assertEqual(code, 0)
+        self.assertEqual(record["supersedes_core"]["record"], self.FULL)
+        self.assertIn("## Supersedes\n", report)
+
+    def test_a_failed_check_keeps_the_diagnostics_and_supersedes_nothing(self):
+        code, record, report, _ = self.run_bench(inverter="fail")
+        self.assertEqual(code, 1)
+        self.assertNotIn("supersedes_core", record)
+        self.assertEqual(record["supersession_withheld"]["record"], self.FULL)
+        self.assertIn("rms_period_jitter_s", record["core"])
+        self.assertNotIn("Supersedes", report)
+        self.assertIn("## No replacement estimate\n", report)
+        self.assertIn("it replaces nothing", report)
+
+    def test_a_netlist_changed_during_the_run_does_not_reach_decks_or_record(self):
+        ideal = "".join("CTIM CAP VSS 400f\n" if ln.startswith("XCTIM") else ln
+                        for ln in NETLIST.splitlines(keepends=True))
+        self.assertNotEqual(ideal, NETLIST)
+        _, record, _, work = self.run_bench(during_references=lambda p: p.write_text(ideal))
+        env = record["environment"]
+        self.assertEqual(env["netlist_sha256"], hashlib.sha256(NETLIST.encode()).hexdigest())
+        self.assertEqual([c["name"] for c in env["capacitors"]["pdk"]], ["XCTIM"])
+        duts = list(work.glob("dut-*.spice"))
+        self.assertTrue(duts)
+        for dut in duts:
+            self.assertIn("XCTIM CAP VSS cap_cmomi", dut.read_text())
 
 
 class Analysis(unittest.TestCase):

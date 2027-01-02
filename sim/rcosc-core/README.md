@@ -81,8 +81,11 @@ python3 sim/rcosc-core/mismatch_report.py sim/rcosc-core/runs/<id>-mismatch
 ```
 
 `mismatch_report.py` copies the fleet's request and report beside the run and
-writes the record from `draws.csv` and `inputs.json`. A draw that did not
-settle is listed in the record and left out of its tables. The record also
+writes the record from `draws.csv` and `inputs.json`. It first matches the CSV
+to the units the driver planned and to the fleet report. A repeated or
+unplanned row, or one whose hashes are not its fleet unit's, is refused and no
+record is written. A draw that did not settle, or a planned unit with no row,
+is listed in the record and left out of its tables. The record also
 compares the run with the #25 run named in the script (`PREVIOUS`).
 
 Records:

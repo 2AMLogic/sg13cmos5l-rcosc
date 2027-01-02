@@ -31,7 +31,7 @@ from . import biasnoise as bn
 from . import noise
 from .noisebench import BENCH, _git, graded_band
 from .pdk import SIM_DIR, find_pdk, sha256_file
-from .report import finalize_bundle, reserve_record_id
+from .report import finalize_bundle, record_exists, reserve_record_id
 from .runner import _ERROR_RE, ngspice_executable, ngspice_version
 from .toolchain import check, format_drifts
 
@@ -446,10 +446,9 @@ def check_jobs(plan: dict, work: Path, rg: dict[str, float]) -> dict:
 
 
 def jobs(plan: dict, work: Path, ohms: dict[str, float], rg: dict[str, float],
-         vload: float) -> dict:
+         vload: float, netlist: str) -> dict:
     """Job name -> {unit: (deck text, input files)}; writes the netlists."""
     old = json.loads(OLD_PLAN.read_text())
-    netlist = NETLIST.read_text()
     core = plan["core"]
     temp = plan["point"]["temp_c"]
     mosfets = len(bn.parse(netlist)[0])
@@ -927,6 +926,8 @@ def capacitors(netlist: str) -> dict:
 
 def superseded(record_id: str, reason: str) -> dict:
     """The core estimate of an earlier full record, as a later one cites it."""
+    if not record_exists(BENCH, record_id):
+        raise BenchError(f"{record_id}: no such record in {BENCH / 'records'}")
     old = read_json(BENCH / "records" / f"{record_id}.json")
     try:
         return {"record": record_id, "reason": reason,
@@ -950,7 +951,23 @@ def conditions_markdown(plan: dict, env: dict) -> list[str]:
         "are ideal, as written in the netlist." for c in caps["pdk"]]
 
 
+def supersession(record: dict, cited: dict | None) -> dict:
+    """What the record says about the estimate it was run to replace. Only a run
+    whose checks and controls all graded as required replaces anything."""
+    if not cited:
+        return {}
+    return {"supersedes_core" if exit_code(record) == 0 else "supersession_withheld": cited}
+
+
 def supersedes_markdown(r: dict) -> list[str]:
+    withheld = r.get("supersession_withheld")
+    if withheld:
+        return [
+            "## No replacement estimate", "",
+            f"This run was made to replace the core period-jitter estimate of record "
+            f"[{withheld['record']}]({withheld['record']}.md). At least one check or control "
+            "above did not grade as required, so it replaces nothing. The core figures below "
+            "are diagnostics of a failed run, not an estimate to quote.", ""]
     old = r.get("supersedes_core")
     if not old:
         return []
@@ -1248,8 +1265,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="collect a launched job by ID; name its group on a full run "
                              "(repeat for checks, others, seeds and extra)")
     parser.add_argument("--supersedes", metavar="RECORD",
-                        help="an earlier full record whose core estimate this run replaces; "
-                             "the new record cites it, with --because")
+                        help="an earlier full record whose core estimate this run replaces if "
+                             "every check grades as required; cited with --because")
     parser.add_argument("--because", metavar="REASON",
                         help="why --supersedes applies, one sentence for the record")
     modes = parser.add_mutually_exclusive_group()
@@ -1311,7 +1328,9 @@ def run_bench(args, work: Path) -> int:
     except BenchError as exc:
         print(exc, file=sys.stderr)
         return 2
-    netlist = NETLIST.read_text()
+    # One snapshot: the decks, the recorded hash and the description all use it.
+    source = NETLIST.read_bytes()
+    netlist = source.decode()
     mos, res, _ = bn.parse(netlist)
     classes = classes_of(plan, netlist)
     print("tables", flush=True)
@@ -1325,7 +1344,7 @@ def run_bench(args, work: Path) -> int:
     ka_ref = known_reference(plan, work)
     ohms = resistances(plan, work, netlist)
     vload = inverter_reference(plan, work)
-    todo = jobs(plan, work, ohms, rg, vload)
+    todo = jobs(plan, work, ohms, rg, vload, netlist)
     if args.extra_refused:
         floor = todo.pop("extra")["off"]
         if args.mode != "submit":
@@ -1356,7 +1375,7 @@ def run_bench(args, work: Path) -> int:
         "git": f"{_git('rev-parse', '--short', 'HEAD')} on "
                f"{_git('rev-parse', '--abbrev-ref', 'HEAD')}",
         "plan_commit": _git("log", "-1", "--format=%h", "--", "noise-bench/bias_plan.json"),
-        "netlist_sha256": sha256_file(NETLIST),
+        "netlist_sha256": hashlib.sha256(source).hexdigest(),
         "mosfets": len(mos), "resistors": len(res), "capacitors": capacitors(netlist),
         "jobs": {n: job_id(r) or "unknown" for n, r in reports.items()},
         "not_run": args.extra_refused and (
@@ -1376,7 +1395,7 @@ def run_bench(args, work: Path) -> int:
     }
     record_id, keep = reserve_record_id(SIM_DIR.parent, BENCH,
                                         git={"short": _git("rev-parse", "--short", "HEAD")})
-    record = {"id": record_id, **record, **({"supersedes_core": cited} if cited else {})}
+    record = {"id": record_id, **record, **supersession(record, cited)}
     copy_evidence(evidence_files(plan, work, todo, extra), keep)
     records = BENCH / "records"
     with open(records / f"{record_id}.json", "x") as f:

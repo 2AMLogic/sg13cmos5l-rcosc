@@ -120,7 +120,9 @@ cd sim && python3 -m harness.biasbench --work /path/to/scratch   # local units +
 
 When a run replaces the core estimate of an earlier full record, name that
 record and say why. The new record then cites the earlier estimate, its netlist
-hash and the reason under "Supersedes". The earlier record is not edited.
+hash and the reason under "Supersedes". If any check or control does not grade
+as required, the command returns 1 and the record supersedes nothing: it keeps
+the run's figures as diagnostics. The earlier record is not edited.
 
 ```sh
 python3 -m harness.biasbench --work /path/to/scratch \

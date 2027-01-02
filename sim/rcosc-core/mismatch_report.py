@@ -7,6 +7,10 @@ Every figure is computed from those two files, the fleet report the driver
 left beside the run's scratch directory, and the earlier run named in
 PREVIOUS, which the record cites for comparison. The tables use the base
 solver; the tight one is the convergence check.
+
+The units the driver planned are the denominators. A planned unit without a
+row is listed as missing; a repeated or unplanned row, or one that disagrees
+with the fleet report, is refused and no record is written.
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ from pathlib import Path
 
 import campaign
 import deck
+import mismatch
 
 HERE = Path(__file__).resolve().parent
 #: The #25 study of the core with the ideal 400 fF timing capacitor.
@@ -33,6 +38,8 @@ NUMBERS = ("temp_c", "vdd", "graded_periods", "threshold_unreached_cycles", "t_c
            "cap_minus_vh_max_v", "mhil_delvto_v", "mhir_delvto_v", "mlil_delvto_v",
            "mlir_delvto_v")
 SHIFTS = ("mhil", "mhir", "mlil", "mlir")
+#: Printed for a statistic that the settled transients do not define.
+NA = "not available"
 
 
 def load(run: Path) -> tuple[list[dict], dict]:
@@ -48,10 +55,69 @@ def load(run: Path) -> tuple[list[dict], dict]:
     return rows, json.loads((run / "inputs.json").read_text())
 
 
-def spread(values: list[float]) -> tuple[float, float]:
-    """Mean and sample standard deviation."""
+def reconcile(rows: list[dict], reference: dict, units: list[dict] | None = None) -> list[dict]:
+    """One row per unit the driver planned from ``reference``, in its order. A
+    planned unit with no row gets one with status "missing". ``units`` are the
+    fleet report's; a run collected locally has none."""
+    planned = {(p.mos, p.temp, p.vdd, p.solver, seed): f"{p.id}_{seed}"
+               for p, seed in mismatch.jobs(reference)}
+    found, fleet_units, problems = {}, {}, []
+    for row in rows:
+        key = (row["mos_section"], row["temp_c"], row["vdd"], row["solver"], row["seed"])
+        if key in found or key not in planned:
+            problems.append(f"{'repeated' if key in found else 'unplanned'} row {key}")
+        found[key] = row
+    for u in units or ():
+        if u["id"] in fleet_units or u["id"] not in planned.values():
+            problems.append(f"{'repeated' if u['id'] in fleet_units else 'unplanned'} "
+                            f"fleet unit {u['id']}")
+        fleet_units[u["id"]] = u
+    out = []
+    for key, unit in planned.items():
+        row, u = found.get(key), fleet_units.get(unit, {})
+        if row is None:
+            section, temp, vdd, solver, seed = key
+            mos = section.removesuffix("_mismatch")
+            detail = "no row in draws.csv"
+            if units is not None:
+                detail += f"; fleet unit status: {u.get('status', 'not in the report')}"
+            row = {"mos_section": section, "temp_c": temp, "vdd": vdd, "solver": solver,
+                   "seed": seed, "mos": mos, "mismatch": mos != section,
+                   "point": (mos, temp, vdd), "status": "missing", "detail": detail}
+        elif units is not None and (row["status"] != "failed" or row["wave_sha256"]):
+            # a row with measurements must come from this unit's deck and waveform
+            want = ("pass", row["deck_sha256"], row["wave_sha256"])
+            if (u.get("status"), u.get("deck_sha256"),
+                    (u.get("output_sha256") or {}).get("wave.txt")) != want:
+                problems.append(f"row {key} is not the result of fleet unit {unit}")
+        out.append(row)
+    if problems:
+        raise ValueError("draws.csv does not match the planned units:\n  " + "\n  ".join(problems))
+    return out
+
+
+def mean_sd(values: list[float], digits: int, scale: float = 1) -> str:
+    """Mean ± sample standard deviation, as far as the draws define them."""
+    if not values:
+        return NA
     mean = math.fsum(values) / len(values)
-    return mean, math.sqrt(math.fsum((v - mean) ** 2 for v in values) / (len(values) - 1))
+    if len(values) == 1:
+        return f"{scale * mean:.{digits}f} (one draw, SD {NA})"
+    sd = math.sqrt(math.fsum((v - mean) ** 2 for v in values) / (len(values) - 1))
+    return f"{scale * mean:.{digits}f} ± {scale * sd:.{digits}f}"
+
+
+def duty_span(draws: list[dict]) -> str:
+    return (f"{pct(min(r['duty_min'] for r in draws), 3)}–"
+            f"{pct(max(r['duty_max'] for r in draws), 3)}" if draws else NA)
+
+
+def mhz(draws: list[dict]) -> list[float]:
+    return [r["f_out_hz"] / 1e6 for r in draws]
+
+
+def mhz_span(draws: list[dict]) -> str:
+    return f"{min(mhz(draws)):.4f}–{max(mhz(draws)):.4f}" if draws else NA
 
 
 def early(row: dict) -> bool:
@@ -76,30 +142,37 @@ def summarize(rows: list[dict]) -> dict:
     pairs = [(r, tight[key]) for r in base
              if (key := (r["mos_section"], r["temp_c"], r["vdd"], r["seed"])) in tight]
 
-    def period_change(mismatch: bool) -> float:
+    def period_change(mismatch: bool) -> float | None:
         return max((abs(b["t_core_s"] / a["t_core_s"] - 1) for a, b in pairs
-                    if a["mismatch"] == mismatch), default=math.nan)
+                    if a["mismatch"] == mismatch), default=None)
 
     return {
         "rows": rows, "nominal": nominal, "points": points, "draws": draws,
         "not_settled": [r for r in rows if r["status"] != "settled"],
         "pairs": len(pairs),
         "period_change": {"nominal": period_change(False), "mismatch": period_change(True)},
-        "duty_change": max(abs(b[k] - a[k]) for a, b in pairs for k in ("duty_min", "duty_max")),
+        "duty_change": max((abs(b[k] - a[k]) for a, b in pairs
+                            for k in ("duty_min", "duty_max")), default=None),
         "solver_disagreements": sum(early(a) != early(b) or outside(a) != outside(b)
                                     for a, b in pairs),
     }
 
 
-def supply_change(nominal: dict) -> float:
-    """Worst (f(1.32 V) - f(1.08 V)) / f(1.20 V) over the MOS and temperature pairs."""
+def supply_changes(nominal: dict) -> list[float]:
+    """|f(1.32 V) - f(1.08 V)| / f(1.20 V) of each MOS and temperature pair that
+    settled at all three supplies."""
     lo, mid, hi = SUPPLIES
-    return max(abs(nominal[m, t, hi]["f_out_hz"] - nominal[m, t, lo]["f_out_hz"])
-               / nominal[m, t, mid]["f_out_hz"] for m, t, v in nominal if v == mid)
+    return [abs(nominal[m, t, hi]["f_out_hz"] - nominal[m, t, lo]["f_out_hz"])
+            / nominal[m, t, mid]["f_out_hz"] for m, t, v in nominal
+            if v == mid and (m, t, lo) in nominal and (m, t, hi) in nominal]
 
 
 def pct(x: float, digits: int) -> str:
     return f"{100 * x:.{digits}f}"
+
+
+def pct_or_na(x: float | None, digits: int, unit: str = "%") -> str:
+    return NA if x is None else pct(x, digits) + unit
 
 
 def nominal_table(s: dict) -> list[str]:
@@ -128,11 +201,10 @@ def duty_table(s: dict) -> list[str]:
              "|---|---:|---:|---:|---:|---:|---:|---:|"]
     for p in s["points"]:
         d = s["draws"][p]
-        mean, sd = spread([r["duty_mean"] for r in d])
-        lines.append(
-            f"{point_cells(p)} {len(d)} | {pct(min(r['duty_min'] for r in d), 3)}–"
-            f"{pct(max(r['duty_max'] for r in d), 3)} | {pct(mean, 3)} ± {pct(sd, 3)} | "
-            f"{sum(outside(r)[0] for r in d)} | {sum(early(r) for r in d)} |")
+        counts = (sum(outside(r)[0] for r in d), sum(early(r) for r in d)) if d else (NA, NA)
+        lines.append(f"{point_cells(p)} {len(d)} | {duty_span(d)} | "
+                     f"{mean_sd([r['duty_mean'] for r in d], 3, 100)} | "
+                     f"{counts[0]} | {counts[1]} |")
     return lines
 
 
@@ -140,10 +212,9 @@ def frequency_table(s: dict) -> list[str]:
     lines = ["| MOS | °C | VDD (V) | Nominal (MHz) | Draw range (MHz) | Mean ± sample SD (MHz) |",
              "|---|---:|---:|---:|---:|---:|"]
     for p in s["points"]:
-        f = [r["f_out_hz"] / 1e6 for r in s["draws"][p]]
-        mean, sd = spread(f)
-        lines.append(f"{point_cells(p)} {s['nominal'][p]['f_out_hz'] / 1e6:.4f} | "
-                     f"{min(f):.4f}–{max(f):.4f} | {mean:.4f} ± {sd:.4f} |")
+        d, nominal = s["draws"][p], s["nominal"].get(p)
+        cell = f"{nominal['f_out_hz'] / 1e6:.4f}" if nominal else "not settled"
+        lines.append(f"{point_cells(p)} {cell} | {mhz_span(d)} | {mean_sd(mhz(d), 4)} |")
     return lines
 
 
@@ -155,8 +226,13 @@ def minus(text: str) -> str:
     return text.replace("-", "−")
 
 
-def shift_text(row: dict) -> str:
-    return ", ".join(minus(f"{1e3 * v:+.3f}") for v in shifts(row))
+def shift_text(volts: tuple[float, ...]) -> str:
+    return ", ".join(minus(f"{1e3 * v:+.3f}") for v in volts)
+
+
+def shifts_by_seed(rows: list[dict], seeds: list[int]) -> dict[int, set]:
+    return {seed: {shifts(r) for r in rows if r["mismatch"] and r["seed"] == seed
+                   and r["status"] == "settled"} for seed in seeds}
 
 
 def against_reference(s: dict, reference: dict) -> dict:
@@ -176,16 +252,13 @@ def comparison_table(s: dict, old: dict) -> list[str]:
              "Draw range (MHz), ideal | with MoM | Mean frequency change (%) |",
              "|---|---:|---:|---:|---:|---:|---:|---:|"]
     for p in s["points"]:
-        cells, means = [], []
-        for run in (old, s):
-            d = run["draws"][p]
-            f = [r["f_out_hz"] / 1e6 for r in d]
-            cells.append((f"{pct(min(r['duty_min'] for r in d), 3)}–"
-                          f"{pct(max(r['duty_max'] for r in d), 3)}",
-                          f"{min(f):.4f}–{max(f):.4f}"))
-            means.append(math.fsum(f) / len(f))
-        lines.append(f"{point_cells(p)} {cells[0][0]} | {cells[1][0]} | {cells[0][1]} | "
-                     f"{cells[1][1]} | {minus(f'{100 * (means[1] / means[0] - 1):+.3f}')} |")
+        a, b = old["draws"][p], s["draws"][p]
+        change = NA
+        if a and b:
+            means = [math.fsum(mhz(d)) / len(d) for d in (a, b)]
+            change = minus(f"{100 * (means[1] / means[0] - 1):+.3f}")
+        lines.append(f"{point_cells(p)} {duty_span(a)} | {duty_span(b)} | {mhz_span(a)} | "
+                     f"{mhz_span(b)} | {change} |")
     return lines
 
 
@@ -207,6 +280,8 @@ def markdown(run_id: str, s: dict, inputs: dict, netlist: str, reference: dict,
              old: dict, old_inputs: dict, job: dict) -> str:
     sha = inputs["sha256"]["dut.spice"]
     nominal, points = s["nominal"], s["points"]
+    if not nominal:
+        raise ValueError(f"{run_id}: no nominal point settled, so there is nothing to report")
     cap = next(ln for ln in netlist.splitlines() if " cap_cmomi " in ln)
     solver = deck.SOLVER
     rows = s["rows"]
@@ -217,27 +292,56 @@ def markdown(run_id: str, s: dict, inputs: dict, netlist: str, reference: dict,
     worst = min(nominal, key=lambda p: nominal[p]["duty_min"])
     lowest, highest = (f(r[k] for r in nominal.values())
                        for f, k in ((min, "duty_min"), (max, "duty_max")))
-    typical = nominal["mos_tt", 27.0, 1.2]
+    typical = nominal.get(("mos_tt", 27.0, 1.2))
     ref = against_reference(s, reference)
     seeds = sorted({r["seed"] for r in rows if r["mismatch"]})
-    by_seed = {seed: {shifts(r) for r in rows if r["mismatch"] and r["seed"] == seed
-                      and r["status"] == "settled"} for seed in seeds}
-    old_by_seed = {seed: {shifts(r) for r in old["rows"] if r["mismatch"] and r["seed"] == seed}
-                   for seed in seeds}
-    first = {seed: next(r for r in s["draws"][points[0]] if r["seed"] == seed)
-             for seed in seeds[:2]}
+    by_seed, old_by_seed = (shifts_by_seed(x["rows"], seeds) for x in (s, old))
+    steady = {seed: next(iter(v)) for seed, v in by_seed.items() if len(v) == 1}
+    same_shifts = sum(by_seed[x] == old_by_seed[x] for x in seeds)
+    lost = {kind: [r for r in s["not_settled"] if r["mismatch"] == kind] for kind in (True, False)}
     draws = [r for p in points for r in s["draws"][p]]
     attempted = sum(r["mismatch"] and r["solver"] == "base" for r in rows)
-    w = s["draws"][worst]
+    w = s["draws"].get(worst, [])
     inside = sum(not any(outside(r)) for r in w)
     below_points = sum(any(outside(r)[0] for r in s["draws"][p]) for p in points)
-    w_old = old["draws"][worst]
+    w_old = old["draws"].get(worst, [])
     period = 1 / nominal[worst]["f_out_hz"]
     vh = [1e3 * nominal[p]["cap_minus_vh_max_v"] for p in marked]
     every = sum(nominal[p]["threshold_unreached_cycles"] == nominal[p]["graded_periods"]
                 and nominal[p]["cap_minus_vh_max_v"] < 0 for p in marked)
     low, high = (pct(b, 0) for b in DUTY_BOUNDS)
     name = "`{}`, {:g} °C, {:.2f} V".format
+    changes, pairs = supply_changes(nominal), len(conditions) // len(SUPPLIES)
+    pairs_text = (f"the {pairs}" if len(changes) == pairs else
+                  f"the {len(changes)} (of {pairs}) fully settled")
+
+    if typical and None not in (typical["t_prop_h_s"], typical["t_prop_l_s"]):
+        typical_text = (
+            f"At 27 °C and 1.20 V in `mos_tt`, DRV reverses {1e9 * typical['t_prop_h_s']:.2f} ns "
+            f"after CAP crosses VH and {1e9 * typical['t_prop_l_s']:.2f} ns after CAP crosses VL. "
+            f"This gives {pct(typical['duty_mean'], 2)}% duty at "
+            f"{typical['f_out_hz'] / 1e6:.3f} MHz. ")
+    else:
+        typical_text = f"The delays at 27 °C and 1.20 V in `mos_tt` are {NA}. "
+    marked_text = (
+        f"At {every} of the {len(marked)} marked points, CAP missed the instantaneous high "
+        "threshold in every graded driver cycle. The peak of the sampled difference `CAP − VH` "
+        f"ranged from {minus(f'{min(vh):.2f}')} to {minus(f'{max(vh):.2f}')} mV across the "
+        "marked points. " if marked else "No settled nominal point is marked. ")
+    coverage = (", and they cover the lowest nominal duty" if worst in marked else
+                f", with the lowest nominal duty, {name(*worst)}" if worst in points else
+                f". The lowest settled nominal duty, {name(*worst)}, has no draws")
+    readbacks = (
+        "With mismatch enabled, the readbacks for MHIL, MHIR, MLIL and MLIR were "
+        + " and ".join(f"{shift_text(v)} mV for seed {seed}"
+                       for seed, v in list(steady.items())[:2])
+        if steady else "With mismatch enabled, no seed has a consistent settled readback")
+    repeated = (f"the {len(points)} PVT points and both solvers" if not lost[True] else
+                "that seed's settled transients")
+    worst_text = (
+        f"At the nominal worst point, the high threshold remained unreached in "
+        f"{sum(early(r) for r in w)} of {len(w)} draws, while {inside} draws had duty inside "
+        f"{low}–{high}%. " if w else "No draw settled at the nominal worst point. ")
 
     body = [
         "# Duty cycle and MOS mismatch on the core with the metal timing capacitor", "",
@@ -295,25 +399,21 @@ def markdown(run_id: str, s: dict, inputs: dict, netlist: str, reference: dict,
         f"of the verify run, and the largest core-period difference from it is "
         f"{pct(ref['period_change'], 5)}%. Nominal duty spans {pct(lowest, 4)}–{pct(highest, 4)}%, "
         f"with {len(marked)} early-turn points. The worst 1.08–1.32 V frequency change across "
-        f"the {len(conditions) // len(SUPPLIES)} MOS/temperature pairs is "
-        f"{pct(supply_change(nominal), 2)}%, normalized by the 1.20 V frequency.", "",
-        f"At 27 °C and 1.20 V in `mos_tt`, DRV reverses {1e9 * typical['t_prop_h_s']:.2f} ns "
-        f"after CAP crosses VH and {1e9 * typical['t_prop_l_s']:.2f} ns after CAP crosses VL. "
-        f"This gives {pct(typical['duty_mean'], 2)}% duty at {typical['f_out_hz'] / 1e6:.3f} MHz. "
-        f"At {every} of the {len(marked)} marked points, CAP missed the instantaneous high "
-        "threshold in every graded driver cycle. The peak of the sampled difference `CAP − VH` "
-        f"ranged from {minus(f'{min(vh):.2f}')} to {minus(f'{max(vh):.2f}')} mV across the "
-        "marked points. At the worst "
+        f"{pairs_text} MOS/temperature pairs is "
+        f"{pct_or_na(max(changes, default=None), 2)}, normalized by the 1.20 V frequency."
+        + (" Nominal points with no settled base transient, left out of every nominal figure "
+           f"here: {len(conditions) - len(nominal)}." if len(nominal) < len(conditions) else ""),
+        "",
+        f"{typical_text}{marked_text}At the worst "
         f"duty point, {name(*worst)}, the clock spent "
         f"{1e9 * nominal[worst]['duty_mean'] * period:.2f} ns high and "
         f"{1e9 * (1 - nominal[worst]['duty_mean']) * period:.2f} ns low on average. Nominal "
         f"points with a cycle outside the proposed {low}–{high}% R8 interval: "
         f"{sum(any(outside(r)) for r in nominal.values())}.", "",
         "## Local MOS mismatch", "",
-        f"All {len(marked)} nominal early-turn points are included"
-        + (", and they cover the lowest nominal duty" if worst in marked else
-           f", with the lowest nominal duty, {name(*worst)}") + f". Each point has "
-        f"{len(seeds)} draws (seeds {seeds[0]}–{seeds[-1]} inclusive). A fresh ngspice process "
+        f"All {len(marked)} nominal early-turn points are included{coverage}. Each point has "
+        f"{len(seeds)} {'planned ' if lost[True] else ''}draws "
+        f"(seeds {seeds[0]}–{seeds[-1]} inclusive). A fresh ngspice process "
         "reads `.option seed` before elaborating each deck. Reusing the seeds across corners "
         "and solvers pairs the device realizations. The tables describe spread within each "
         "point.", "",
@@ -323,13 +423,13 @@ def markdown(run_id: str, s: dict, inputs: dict, netlist: str, reference: dict,
         "mobility factor (`factuo`) per MOS instance. Resistors use their nominal section and "
         "the capacitor its one model throughout. Only local MOS variation is sampled.", "",
         "The four comparator input transistors reported zero PSP `delvto` in every nominal "
-        "deck. With mismatch enabled, the readbacks for MHIL, MHIR, MLIL and MLIR were "
-        + " and ".join(f"{shift_text(r)} mV for seed {seed}" for seed, r in first.items())
-        + f". {len({next(iter(v)) for v in by_seed.values() if len(v) == 1})} of {len(seeds)} "
-        "seeds produced distinct four-device readbacks, each repeated across the "
-        f"{len(points)} PVT points and both solvers. "
-        f"{sum(by_seed[x] == old_by_seed[x] for x in seeds)} of {len(seeds)} seeds read back "
-        "the same shifts as in the earlier run, so the two runs compare the same device "
+        f"deck{' that settled' if lost[False] else ''}. {readbacks}. "
+        f"{len(set(steady.values()))} of {len(seeds)} "
+        f"seeds produced distinct four-device readbacks, each repeated across {repeated}. "
+        f"{same_shifts} of {len(seeds)} seeds read back "
+        "the same shifts as in the earlier run, so "
+        + ("the two runs" if same_shifts == len(seeds) else "only those seeds")
+        + " compare the same device "
         "realizations. These probes verify device mismatch in the simulated DUT. The measured "
         "duty and frequency spread includes mismatch throughout the core.", "",
         "For each draw, the bench measures every settled cycle. The duty range below takes "
@@ -341,16 +441,16 @@ def markdown(run_id: str, s: dict, inputs: dict, netlist: str, reference: dict,
         *frequency_table(s), "",
         f"{len(draws)} of {attempted} mismatch draws oscillated and settled at the base setting, "
         f"and {s['pairs']} of {len(rows) // 2} base and tight pairs settled at both. The largest "
-        f"base-to-tight period change was {pct(s['period_change']['nominal'], 5)}% on the "
-        f"nominal grid and {pct(s['period_change']['mismatch'], 5)}% on the mismatch draws. Duty "
-        f"extrema moved by at most {pct(s['duty_change'], 5)} percentage points across all "
+        f"base-to-tight period change was {pct_or_na(s['period_change']['nominal'], 5)} on the "
+        f"nominal grid and {pct_or_na(s['period_change']['mismatch'], 5)} on the mismatch draws. "
+        f"Duty extrema moved by at most "
+        f"{pct_or_na(s['duty_change'], 5, ' percentage points')} across all "
         f"solver pairs. The solvers disagreed on an early-turn flag or a comparison with the "
         f"proposed duty bounds in {s['solver_disagreements']} pairs.", "",
         f"{below_points} of the {len(points)} selected points had at least one draw below "
-        f"{low}%. At the nominal worst point, the high threshold remained unreached in "
-        f"{sum(early(r) for r in w)} of {len(w)} draws, while {inside} draws had duty inside "
-        f"{low}–{high}%. The highest observed cycle duty across the {len(points)} points was "
-        f"{pct(max(r['duty_max'] for r in draws), 3)}%. The figures describe the "
+        f"{low}%. {worst_text}The highest observed cycle duty across the {len(points)} points was "
+        f"{pct_or_na(max((r['duty_max'] for r in draws), default=None), 3)}. "
+        "The figures describe the "
         f"{len(points)} sampled conditions with fixed passives and untrimmed schematic sizing. "
         "A yield estimate for R8 would require the specification's broader process, trim and "
         "mismatch coverage.", "",
@@ -358,18 +458,20 @@ def markdown(run_id: str, s: dict, inputs: dict, netlist: str, reference: dict,
         f"The \"ideal\" columns are recomputed from the [earlier run's measurements]"
         f"(../runs/{PREVIOUS}/draws.csv), which were collected locally; they are historical and "
         "describe a netlist that is no longer the core. Both runs use the same seeds, points "
-        "and solver settings.", "",
+        "and solver settings."
+        + (" Excluded draws are left out of the MoM columns only, so those rows compare "
+           "different sets of draws." if lost[True] else ""), "",
         *comparison_table(s, old), "",
-        f"At {name(*worst)} the draws spanned {pct(min(r['duty_min'] for r in w_old), 3)}–"
-        f"{pct(max(r['duty_max'] for r in w_old), 3)}% duty with the ideal capacitor and "
-        f"{pct(min(r['duty_min'] for r in w), 3)}–{pct(max(r['duty_max'] for r in w), 3)}% with "
+        f"At {name(*worst)} the draws spanned {duty_span(w_old)}{'%' if w_old else ''} duty with "
+        f"the ideal capacitor and {duty_span(w)}{'%' if w else ''} with "
         f"the MoM. Nominal duty there was {pct(old['nominal'][worst]['duty_min'], 3)}% and is "
         f"{pct(nominal[worst]['duty_min'], 3)}%. The [capacitor record]"
         "(20270101-175535-ad47a00-cap.md) gives the frequency change of the same substitution "
         "over the nominal grid.", "",
         "## Failed or excluded draws", ""]
     if s["not_settled"]:
-        body += ["These transients are in `draws.csv` and are left out of every table above.",
+        body += [f"{len(s['not_settled'])} of the {len(rows)} planned transients are left out of "
+                 "every table above. Those with status `missing` have no row in `draws.csv`.",
                  "", "| MOS section | °C | VDD (V) | Solver | Seed | Status | Detail |",
                  "|---|---:|---:|---|---:|---|---|"]
         body += [f"| `{r['mos_section']}` | {r['temp_c']:g} | {r['vdd']:.2f} | {r['solver']} | "
@@ -400,12 +502,16 @@ def write(run: Path) -> Path:
     old_rows, old_inputs = load(HERE / "runs" / PREVIOUS)
     if deck.harness_pdk.sha256_file(deck.NETLIST) != inputs["sha256"]["dut.spice"]:
         sys.exit(f"{run.name} simulated another netlist than design/rcosc.spice")
-    reference = json.loads((HERE / "runs" / inputs["reference"] / "results.json").read_text())
+    reference, old_reference = (
+        json.loads((HERE / "runs" / i["reference"] / "results.json").read_text())
+        for i in (inputs, old_inputs))
+    report = json.loads((run / FLEET[1]).read_text())
+    text = markdown(run.name, summarize(reconcile(rows, reference, report["units"])), inputs,
+                    deck.NETLIST.read_text(), reference,
+                    summarize(reconcile(old_rows, old_reference)), old_inputs, fleet(report))
     record = HERE / "records" / f"{run.name}.md"
     with record.open("x") as f:
-        f.write(markdown(run.name, summarize(rows), inputs, deck.NETLIST.read_text(), reference,
-                         summarize(old_rows), old_inputs,
-                         fleet(json.loads((run / FLEET[1]).read_text()))))
+        f.write(text)
     return record
 
 
