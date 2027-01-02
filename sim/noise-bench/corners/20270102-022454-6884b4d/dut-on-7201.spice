@@ -1,0 +1,778 @@
+** klt-netlist-inputs: {"pdk_variant": "ihp-sg13cmos5l", "rcfile": "xschemrc", "xschem_version": "3.4.7"}
+** sch_path: design/rcosc.sch
+.subckt rcosc VDD VSS EN CLK_OUT
+*.ipin VDD
+*.ipin VSS
+*.ipin EN
+*.opin CLK_OUT
+XMenbn ENB gnm0 VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMenbp ENB gnm1 VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMBP1 NB gnm2 VDD VDD sg13_lv_pmos w=8u l=1u ng=1 m=1 mm_ok=1
+XMBP2 PB gnm3 VDD VDD sg13_lv_pmos w=8u l=1u ng=1 m=1 mm_ok=1
+XMBN1 NB gnm4 VSS VSS sg13_lv_nmos w=3u l=1u ng=1 m=1 mm_ok=1
+XMBN2 PB gnm5 RSX VSS sg13_lv_nmos w=3u l=1u ng=1 m=4 mm_ok=1
+XRBIAS RSX VSS VSS rppd w=1u l=40u m=1 b=0 mm_ok=1
+XMSTP ST gnm6 VDD VDD sg13_lv_pmos w=0.3u l=20u ng=1 m=1 mm_ok=1
+XMSTN ST gnm7 VSS VSS sg13_lv_nmos w=10u l=0.25u ng=1 m=1 mm_ok=1
+XMSTK PB gnm8 VSS VSS sg13_lv_nmos w=0.5u l=0.5u ng=1 m=1 mm_ok=1
+XMSTOFF ST gnm9 VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMOFFP PB gnm10 VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMOFFN NB gnm11 VSS VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMREF RTOP gnm12 VDD VDD sg13_lv_pmos w=20u l=0.13u ng=1 m=1 mm_ok=1
+XRREF1 RTOP VH VSS rppd w=0.5u l=160u m=1 b=0 mm_ok=1
+XRREF2 VH VL VSS rppd w=0.5u l=160u m=1 b=0 mm_ok=1
+XRREF3 VL VSS VSS rppd w=0.5u l=160u m=1 b=0 mm_ok=1
+CVH VH VSS 100f m=1
+CVL VL VSS 100f m=1
+XMHT HS gnm13 VSS VSS sg13_lv_nmos w=3u l=1u ng=1 m=4 mm_ok=1
+XMHIL HD gnm14 HS VSS sg13_lv_nmos w=8u l=0.25u ng=1 m=1 mm_ok=1
+XMHIR HO gnm15 HS VSS sg13_lv_nmos w=8u l=0.25u ng=1 m=1 mm_ok=1
+XMHML HD gnm16 VDD VDD sg13_lv_pmos w=6u l=0.25u ng=1 m=1 mm_ok=1
+XMHMR HO gnm17 VDD VDD sg13_lv_pmos w=6u l=0.25u ng=1 m=1 mm_ok=1
+XMHKO HO gnm18 VDD VDD sg13_lv_pmos w=0.5u l=0.13u ng=1 m=1 mm_ok=1
+XMHKD HD gnm19 VDD VDD sg13_lv_pmos w=0.5u l=0.13u ng=1 m=1 mm_ok=1
+XMhi1n HB gnm20 VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMhi1p HB gnm21 VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMhi2n CMPH gnm22 VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMhi2p CMPH gnm23 VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMLT LS gnm24 VDD VDD sg13_lv_pmos w=8u l=1u ng=1 m=4 mm_ok=1
+XMLIL LD gnm25 LS VDD sg13_lv_pmos w=16u l=0.25u ng=1 m=1 mm_ok=1
+XMLIR LO gnm26 LS VDD sg13_lv_pmos w=16u l=0.25u ng=1 m=1 mm_ok=1
+XMLML LD gnm27 VSS VSS sg13_lv_nmos w=3u l=0.25u ng=1 m=1 mm_ok=1
+XMLMR LO gnm28 VSS VSS sg13_lv_nmos w=3u l=0.25u ng=1 m=1 mm_ok=1
+XMLKO LO gnm29 VSS VSS sg13_lv_nmos w=0.5u l=0.13u ng=1 m=1 mm_ok=1
+XMLKD LD gnm30 VSS VSS sg13_lv_nmos w=0.5u l=0.13u ng=1 m=1 mm_ok=1
+XMli1n LB gnm31 VSS VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMli1p LB gnm32 VDD VDD sg13_lv_pmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMli2n CMPL gnm33 VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMli2p CMPL gnm34 VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMsnpa SN gnm35 VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMsnpb SN gnm36 VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMsnna SN gnm37 sn_mid VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMsnnb sn_mid gnm38 VSS VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMrnpa RN gnm39 VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMrnpb RN gnm40 VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMrnna RN gnm41 rn_mid VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMrnnb rn_mid gnm42 VSS VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMqpa CHG gnm43 VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMqpb CHG gnm44 VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMqna CHG gnm45 q_mid VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMqnb q_mid gnm46 VSS VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMQBRNp CHGB gnm47 VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMQBCHGp CHGB gnm48 VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMQBENp CHGB gnm49 VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMQBn1 CHGB gnm50 QB1 VSS sg13_lv_nmos w=3u l=0.13u ng=1 m=1 mm_ok=1
+XMQBn2 QB1 gnm51 QB2 VSS sg13_lv_nmos w=3u l=0.13u ng=1 m=1 mm_ok=1
+XMQBn3 QB2 gnm52 VSS VSS sg13_lv_nmos w=3u l=0.13u ng=1 m=1 mm_ok=1
+XMd1n DB gnm53 VSS VSS sg13_lv_nmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMd1p DB gnm54 VDD VDD sg13_lv_pmos w=4u l=0.13u ng=1 m=1 mm_ok=1
+XMd2n DRV gnm55 VSS VSS sg13_lv_nmos w=6u l=0.13u ng=1 m=1 mm_ok=1
+XMd2p DRV gnm56 VDD VDD sg13_lv_pmos w=12u l=0.13u ng=1 m=1 mm_ok=1
+XRTIM DRV CAP VSS rppd w=1u l=287.7u m=1 b=0 mm_ok=1
+XCTIM CAP VSS cap_cmomi w=15.13u l=24.36u mmin=1 mmax=4 feed=double subblock=0 m='cap_scale' mm_ok=1
+CLAY_CAP CAP VSS 50f m=1
+CLAY_HO HO VSS 5f m=1
+CLAY_HD HD VSS 5f m=1
+CLAY_LO LO VSS 5f m=1
+CLAY_LD LD VSS 5f m=1
+XMo1n OB gnm57 VSS VSS sg13_lv_nmos w=1u l=0.13u ng=1 m=1 mm_ok=1
+XMo1p OB gnm58 VDD VDD sg13_lv_pmos w=2u l=0.13u ng=1 m=1 mm_ok=1
+XMo2n CLK_OUT gnm59 VSS VSS sg13_lv_nmos w=3u l=0.13u ng=1 m=1 mm_ok=1
+XMo2p CLK_OUT gnm60 VDD VDD sg13_lv_pmos w=6u l=0.13u ng=1 m=1 mm_ok=1
+* injected noise: 61 MOSFETs, 5 resistors, scale 1.0
+Bxm0 xm0 0 v=v(EN)-min(v(ENB),v(VSS))
+Bym0 ym0 0 v=abs(v(ENB)-v(VSS))
+Bzm0 zm0 0 v=min(v(ENB),v(VSS))-v(VSS)
+awm0 %v(xm0) %v(ym0) %v(zm0) %v(awm0) tabwn_w1u_l0_13u_ng1_m1
+Vnwm0 nwm0 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm0 %v(xm0) %v(ym0) %v(zm0) %v(afm0) tabfn_w1u_l0_13u_ng1_m1
+Bim0 ENB VSS i=1.5811388300841899e-07*v(awm0)*v(nwm0)+1e-09*v(afm0)*v(nfm0)
+Vegm0 egm0 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm0 gnm0 EN v=0.0002037643675851641*v(egm0)
+Bxm1 xm1 0 v=max(v(ENB),v(VDD))-v(EN)
+Bym1 ym1 0 v=abs(v(ENB)-v(VDD))
+Bzm1 zm1 0 v=v(VDD)-max(v(ENB),v(VDD))
+awm1 %v(xm1) %v(ym1) %v(zm1) %v(awm1) tabwp_w2u_l0_13u_ng1_m1
+Vnwm1 nwm1 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm1 %v(xm1) %v(ym1) %v(zm1) %v(afm1) tabfp_w2u_l0_13u_ng1_m1
+Bim1 ENB VDD i=1.5811388300841899e-07*v(awm1)*v(nwm1)+1e-09*v(afm1)*v(nfm1)
+Vegm1 egm1 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm1 gnm1 EN v=3.208210746966764e-05*v(egm1)
+Bxm2 xm2 0 v=max(v(NB),v(VDD))-v(PB)
+Bym2 ym2 0 v=abs(v(NB)-v(VDD))
+Bzm2 zm2 0 v=v(VDD)-max(v(NB),v(VDD))
+awm2 %v(xm2) %v(ym2) %v(zm2) %v(awm2) tabwp_w8u_l1u_ng1_m1
+Vnwm2 nwm2 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm2 %v(xm2) %v(ym2) %v(zm2) %v(afm2) tabfp_w8u_l1u_ng1_m1
+Bim2 NB VDD i=1.5811388300841899e-07*v(awm2)*v(nwm2)+1e-09*v(afm2)*v(nfm2)
+Vegm2 egm2 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm2 gnm2 PB v=6.882297776195958e-06*v(egm2)
+Bxm3 xm3 0 v=max(v(PB),v(VDD))-v(PB)
+Bym3 ym3 0 v=abs(v(PB)-v(VDD))
+Bzm3 zm3 0 v=v(VDD)-max(v(PB),v(VDD))
+awm3 %v(xm3) %v(ym3) %v(zm3) %v(awm3) tabwp_w8u_l1u_ng1_m1
+Vnwm3 nwm3 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm3 %v(xm3) %v(ym3) %v(zm3) %v(afm3) tabfp_w8u_l1u_ng1_m1
+Bim3 PB VDD i=1.5811388300841899e-07*v(awm3)*v(nwm3)+1e-09*v(afm3)*v(nfm3)
+Vegm3 egm3 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm3 gnm3 PB v=6.882297776195958e-06*v(egm3)
+Bxm4 xm4 0 v=v(NB)-min(v(NB),v(VSS))
+Bym4 ym4 0 v=abs(v(NB)-v(VSS))
+Bzm4 zm4 0 v=min(v(NB),v(VSS))-v(VSS)
+awm4 %v(xm4) %v(ym4) %v(zm4) %v(awm4) tabwn_w3u_l1u_ng1_m1
+Vnwm4 nwm4 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm4 %v(xm4) %v(ym4) %v(zm4) %v(afm4) tabfn_w3u_l1u_ng1_m1
+Bim4 NB VSS i=1.5811388300841899e-07*v(awm4)*v(nwm4)+1e-09*v(afm4)*v(nfm4)
+Vegm4 egm4 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm4 gnm4 NB v=4.241693559049013e-05*v(egm4)
+Bxm5 xm5 0 v=v(NB)-min(v(PB),v(RSX))
+Bym5 ym5 0 v=abs(v(PB)-v(RSX))
+Bzm5 zm5 0 v=min(v(PB),v(RSX))-v(VSS)
+awm5 %v(xm5) %v(ym5) %v(zm5) %v(awm5) tabwn_w3u_l1u_ng1_m4
+Vnwm5 nwm5 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm5 %v(xm5) %v(ym5) %v(zm5) %v(afm5) tabfn_w3u_l1u_ng1_m4
+Bim5 PB RSX i=1.5811388300841899e-07*v(awm5)*v(nwm5)+1e-09*v(afm5)*v(nfm5)
+Vegm5 egm5 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm5 gnm5 NB v=2.120846779524384e-05*v(egm5)
+Bxm6 xm6 0 v=max(v(ST),v(VDD))-v(ENB)
+Bym6 ym6 0 v=abs(v(ST)-v(VDD))
+Bzm6 zm6 0 v=v(VDD)-max(v(ST),v(VDD))
+awm6 %v(xm6) %v(ym6) %v(zm6) %v(awm6) tabwp_w0_3u_l20u_ng1_m1
+Vnwm6 nwm6 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm6 %v(xm6) %v(ym6) %v(zm6) %v(afm6) tabfp_w0_3u_l20u_ng1_m1
+Bim6 ST VDD i=1.5811388300841899e-07*v(awm6)*v(nwm6)+1e-09*v(afm6)*v(nfm6)
+Vegm6 egm6 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm6 gnm6 ENB v=8.290622648301425e-06*v(egm6)
+Bxm7 xm7 0 v=v(NB)-min(v(ST),v(VSS))
+Bym7 ym7 0 v=abs(v(ST)-v(VSS))
+Bzm7 zm7 0 v=min(v(ST),v(VSS))-v(VSS)
+awm7 %v(xm7) %v(ym7) %v(zm7) %v(awm7) tabwn_w10u_l0_25u_ng1_m1
+Vnwm7 nwm7 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm7 %v(xm7) %v(ym7) %v(zm7) %v(afm7) tabfn_w10u_l0_25u_ng1_m1
+Bim7 ST VSS i=1.5811388300841899e-07*v(awm7)*v(nwm7)+1e-09*v(afm7)*v(nfm7)
+Vegm7 egm7 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm7 gnm7 NB v=4.6465424886308445e-05*v(egm7)
+Bxm8 xm8 0 v=v(ST)-min(v(PB),v(VSS))
+Bym8 ym8 0 v=abs(v(PB)-v(VSS))
+Bzm8 zm8 0 v=min(v(PB),v(VSS))-v(VSS)
+awm8 %v(xm8) %v(ym8) %v(zm8) %v(awm8) tabwn_w0_5u_l0_5u_ng1_m1
+Vnwm8 nwm8 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm8 %v(xm8) %v(ym8) %v(zm8) %v(afm8) tabfn_w0_5u_l0_5u_ng1_m1
+Bim8 PB VSS i=1.5811388300841899e-07*v(awm8)*v(nwm8)+1e-09*v(afm8)*v(nfm8)
+Vegm8 egm8 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm8 gnm8 ST v=0.0001469365750882713*v(egm8)
+Bxm9 xm9 0 v=v(ENB)-min(v(ST),v(VSS))
+Bym9 ym9 0 v=abs(v(ST)-v(VSS))
+Bzm9 zm9 0 v=min(v(ST),v(VSS))-v(VSS)
+awm9 %v(xm9) %v(ym9) %v(zm9) %v(awm9) tabwn_w1u_l0_13u_ng1_m1
+Vnwm9 nwm9 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm9 %v(xm9) %v(ym9) %v(zm9) %v(afm9) tabfn_w1u_l0_13u_ng1_m1
+Bim9 ST VSS i=1.5811388300841899e-07*v(awm9)*v(nwm9)+1e-09*v(afm9)*v(nfm9)
+Vegm9 egm9 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm9 gnm9 ENB v=0.0002037643675851641*v(egm9)
+Bxm10 xm10 0 v=max(v(PB),v(VDD))-v(EN)
+Bym10 ym10 0 v=abs(v(PB)-v(VDD))
+Bzm10 zm10 0 v=v(VDD)-max(v(PB),v(VDD))
+awm10 %v(xm10) %v(ym10) %v(zm10) %v(awm10) tabwp_w2u_l0_13u_ng1_m1
+Vnwm10 nwm10 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm10 %v(xm10) %v(ym10) %v(zm10) %v(afm10) tabfp_w2u_l0_13u_ng1_m1
+Bim10 PB VDD i=1.5811388300841899e-07*v(awm10)*v(nwm10)+1e-09*v(afm10)*v(nfm10)
+Vegm10 egm10 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm10 gnm10 EN v=3.208210746966764e-05*v(egm10)
+Bxm11 xm11 0 v=v(ENB)-min(v(NB),v(VSS))
+Bym11 ym11 0 v=abs(v(NB)-v(VSS))
+Bzm11 zm11 0 v=min(v(NB),v(VSS))-v(VSS)
+awm11 %v(xm11) %v(ym11) %v(zm11) %v(awm11) tabwn_w2u_l0_13u_ng1_m1
+Vnwm11 nwm11 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm11 %v(xm11) %v(ym11) %v(zm11) %v(afm11) tabfn_w2u_l0_13u_ng1_m1
+Bim11 NB VSS i=1.5811388300841899e-07*v(awm11)*v(nwm11)+1e-09*v(afm11)*v(nfm11)
+Vegm11 egm11 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm11 gnm11 ENB v=0.00014408316608372092*v(egm11)
+Bxm12 xm12 0 v=max(v(RTOP),v(VDD))-v(ENB)
+Bym12 ym12 0 v=abs(v(RTOP)-v(VDD))
+Bzm12 zm12 0 v=v(VDD)-max(v(RTOP),v(VDD))
+awm12 %v(xm12) %v(ym12) %v(zm12) %v(awm12) tabwp_w20u_l0_13u_ng1_m1
+Vnwm12 nwm12 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm12 %v(xm12) %v(ym12) %v(zm12) %v(afm12) tabfp_w20u_l0_13u_ng1_m1
+Bim12 RTOP VDD i=1.5811388300841899e-07*v(awm12)*v(nwm12)+1e-09*v(afm12)*v(nfm12)
+Vegm12 egm12 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm12 gnm12 ENB v=1.0145253174250023e-05*v(egm12)
+Bxm13 xm13 0 v=v(NB)-min(v(HS),v(VSS))
+Bym13 ym13 0 v=abs(v(HS)-v(VSS))
+Bzm13 zm13 0 v=min(v(HS),v(VSS))-v(VSS)
+awm13 %v(xm13) %v(ym13) %v(zm13) %v(awm13) tabwn_w3u_l1u_ng1_m4
+Vnwm13 nwm13 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm13 %v(xm13) %v(ym13) %v(zm13) %v(afm13) tabfn_w3u_l1u_ng1_m4
+Bim13 HS VSS i=1.5811388300841899e-07*v(awm13)*v(nwm13)+1e-09*v(afm13)*v(nfm13)
+Vegm13 egm13 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm13 gnm13 NB v=2.120846779524384e-05*v(egm13)
+Bxm14 xm14 0 v=v(CAP)-min(v(HD),v(HS))
+Bym14 ym14 0 v=abs(v(HD)-v(HS))
+Bzm14 zm14 0 v=min(v(HD),v(HS))-v(VSS)
+awm14 %v(xm14) %v(ym14) %v(zm14) %v(awm14) tabwn_w8u_l0_25u_ng1_m1
+Vnwm14 nwm14 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm14 %v(xm14) %v(ym14) %v(zm14) %v(afm14) tabfn_w8u_l0_25u_ng1_m1
+Bim14 HD HS i=1.5811388300841899e-07*v(awm14)*v(nwm14)+1e-09*v(afm14)*v(nfm14)
+Vegm14 egm14 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm14 gnm14 CAP v=5.194992432461346e-05*v(egm14)
+Bxm15 xm15 0 v=v(VH)-min(v(HO),v(HS))
+Bym15 ym15 0 v=abs(v(HO)-v(HS))
+Bzm15 zm15 0 v=min(v(HO),v(HS))-v(VSS)
+awm15 %v(xm15) %v(ym15) %v(zm15) %v(awm15) tabwn_w8u_l0_25u_ng1_m1
+Vnwm15 nwm15 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm15 %v(xm15) %v(ym15) %v(zm15) %v(afm15) tabfn_w8u_l0_25u_ng1_m1
+Bim15 HO HS i=1.5811388300841899e-07*v(awm15)*v(nwm15)+1e-09*v(afm15)*v(nfm15)
+Vegm15 egm15 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm15 gnm15 VH v=5.194992432461346e-05*v(egm15)
+Bxm16 xm16 0 v=max(v(HD),v(VDD))-v(HD)
+Bym16 ym16 0 v=abs(v(HD)-v(VDD))
+Bzm16 zm16 0 v=v(VDD)-max(v(HD),v(VDD))
+awm16 %v(xm16) %v(ym16) %v(zm16) %v(awm16) tabwp_w6u_l0_25u_ng1_m1
+Vnwm16 nwm16 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm16 %v(xm16) %v(ym16) %v(zm16) %v(afm16) tabfp_w6u_l0_25u_ng1_m1
+Bim16 HD VDD i=1.5811388300841899e-07*v(awm16)*v(nwm16)+1e-09*v(afm16)*v(nfm16)
+Vegm16 egm16 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm16 gnm16 HD v=1.4388352059942792e-05*v(egm16)
+Bxm17 xm17 0 v=max(v(HO),v(VDD))-v(HD)
+Bym17 ym17 0 v=abs(v(HO)-v(VDD))
+Bzm17 zm17 0 v=v(VDD)-max(v(HO),v(VDD))
+awm17 %v(xm17) %v(ym17) %v(zm17) %v(awm17) tabwp_w6u_l0_25u_ng1_m1
+Vnwm17 nwm17 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm17 %v(xm17) %v(ym17) %v(zm17) %v(afm17) tabfp_w6u_l0_25u_ng1_m1
+Bim17 HO VDD i=1.5811388300841899e-07*v(awm17)*v(nwm17)+1e-09*v(afm17)*v(nfm17)
+Vegm17 egm17 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm17 gnm17 HD v=1.4388352059942792e-05*v(egm17)
+Bxm18 xm18 0 v=max(v(HO),v(VDD))-v(EN)
+Bym18 ym18 0 v=abs(v(HO)-v(VDD))
+Bzm18 zm18 0 v=v(VDD)-max(v(HO),v(VDD))
+awm18 %v(xm18) %v(ym18) %v(zm18) %v(awm18) tabwp_w0_5u_l0_13u_ng1_m1
+Vnwm18 nwm18 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm18 %v(xm18) %v(ym18) %v(zm18) %v(afm18) tabfp_w0_5u_l0_13u_ng1_m1
+Bim18 HO VDD i=1.5811388300841899e-07*v(awm18)*v(nwm18)+1e-09*v(afm18)*v(nfm18)
+Vegm18 egm18 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm18 gnm18 EN v=6.416421493935293e-05*v(egm18)
+Bxm19 xm19 0 v=max(v(HD),v(VDD))-v(EN)
+Bym19 ym19 0 v=abs(v(HD)-v(VDD))
+Bzm19 zm19 0 v=v(VDD)-max(v(HD),v(VDD))
+awm19 %v(xm19) %v(ym19) %v(zm19) %v(awm19) tabwp_w0_5u_l0_13u_ng1_m1
+Vnwm19 nwm19 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm19 %v(xm19) %v(ym19) %v(zm19) %v(afm19) tabfp_w0_5u_l0_13u_ng1_m1
+Bim19 HD VDD i=1.5811388300841899e-07*v(awm19)*v(nwm19)+1e-09*v(afm19)*v(nfm19)
+Vegm19 egm19 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm19 gnm19 EN v=6.416421493935293e-05*v(egm19)
+Bxm20 xm20 0 v=v(HO)-min(v(HB),v(VSS))
+Bym20 ym20 0 v=abs(v(HB)-v(VSS))
+Bzm20 zm20 0 v=min(v(HB),v(VSS))-v(VSS)
+awm20 %v(xm20) %v(ym20) %v(zm20) %v(awm20) tabwn_w1u_l0_13u_ng1_m1
+Vnwm20 nwm20 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm20 %v(xm20) %v(ym20) %v(zm20) %v(afm20) tabfn_w1u_l0_13u_ng1_m1
+Bim20 HB VSS i=1.5811388300841899e-07*v(awm20)*v(nwm20)+1e-09*v(afm20)*v(nfm20)
+Vegm20 egm20 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm20 gnm20 HO v=0.0002037643675851641*v(egm20)
+Bxm21 xm21 0 v=max(v(HB),v(VDD))-v(HO)
+Bym21 ym21 0 v=abs(v(HB)-v(VDD))
+Bzm21 zm21 0 v=v(VDD)-max(v(HB),v(VDD))
+awm21 %v(xm21) %v(ym21) %v(zm21) %v(awm21) tabwp_w2u_l0_13u_ng1_m1
+Vnwm21 nwm21 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm21 %v(xm21) %v(ym21) %v(zm21) %v(afm21) tabfp_w2u_l0_13u_ng1_m1
+Bim21 HB VDD i=1.5811388300841899e-07*v(awm21)*v(nwm21)+1e-09*v(afm21)*v(nfm21)
+Vegm21 egm21 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm21 gnm21 HO v=3.208210746966764e-05*v(egm21)
+Bxm22 xm22 0 v=v(HB)-min(v(CMPH),v(VSS))
+Bym22 ym22 0 v=abs(v(CMPH)-v(VSS))
+Bzm22 zm22 0 v=min(v(CMPH),v(VSS))-v(VSS)
+awm22 %v(xm22) %v(ym22) %v(zm22) %v(awm22) tabwn_w1u_l0_13u_ng1_m1
+Vnwm22 nwm22 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm22 %v(xm22) %v(ym22) %v(zm22) %v(afm22) tabfn_w1u_l0_13u_ng1_m1
+Bim22 CMPH VSS i=1.5811388300841899e-07*v(awm22)*v(nwm22)+1e-09*v(afm22)*v(nfm22)
+Vegm22 egm22 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm22 gnm22 HB v=0.0002037643675851641*v(egm22)
+Bxm23 xm23 0 v=max(v(CMPH),v(VDD))-v(HB)
+Bym23 ym23 0 v=abs(v(CMPH)-v(VDD))
+Bzm23 zm23 0 v=v(VDD)-max(v(CMPH),v(VDD))
+awm23 %v(xm23) %v(ym23) %v(zm23) %v(awm23) tabwp_w2u_l0_13u_ng1_m1
+Vnwm23 nwm23 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm23 %v(xm23) %v(ym23) %v(zm23) %v(afm23) tabfp_w2u_l0_13u_ng1_m1
+Bim23 CMPH VDD i=1.5811388300841899e-07*v(awm23)*v(nwm23)+1e-09*v(afm23)*v(nfm23)
+Vegm23 egm23 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm23 gnm23 HB v=3.208210746966764e-05*v(egm23)
+Bxm24 xm24 0 v=max(v(LS),v(VDD))-v(PB)
+Bym24 ym24 0 v=abs(v(LS)-v(VDD))
+Bzm24 zm24 0 v=v(VDD)-max(v(LS),v(VDD))
+awm24 %v(xm24) %v(ym24) %v(zm24) %v(awm24) tabwp_w8u_l1u_ng1_m4
+Vnwm24 nwm24 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm24 %v(xm24) %v(ym24) %v(zm24) %v(afm24) tabfp_w8u_l1u_ng1_m4
+Bim24 LS VDD i=1.5811388300841899e-07*v(awm24)*v(nwm24)+1e-09*v(afm24)*v(nfm24)
+Vegm24 egm24 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm24 gnm24 PB v=3.4411488880984895e-06*v(egm24)
+Bxm25 xm25 0 v=max(v(LD),v(LS))-v(VL)
+Bym25 ym25 0 v=abs(v(LD)-v(LS))
+Bzm25 zm25 0 v=v(VDD)-max(v(LD),v(LS))
+awm25 %v(xm25) %v(ym25) %v(zm25) %v(awm25) tabwp_w16u_l0_25u_ng1_m1
+Vnwm25 nwm25 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm25 %v(xm25) %v(ym25) %v(zm25) %v(afm25) tabfp_w16u_l0_25u_ng1_m1
+Bim25 LD LS i=1.5811388300841899e-07*v(awm25)*v(nwm25)+1e-09*v(afm25)*v(nfm25)
+Vegm25 egm25 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm25 gnm25 VL v=8.811030196594675e-06*v(egm25)
+Bxm26 xm26 0 v=max(v(LO),v(LS))-v(CAP)
+Bym26 ym26 0 v=abs(v(LO)-v(LS))
+Bzm26 zm26 0 v=v(VDD)-max(v(LO),v(LS))
+awm26 %v(xm26) %v(ym26) %v(zm26) %v(awm26) tabwp_w16u_l0_25u_ng1_m1
+Vnwm26 nwm26 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm26 %v(xm26) %v(ym26) %v(zm26) %v(afm26) tabfp_w16u_l0_25u_ng1_m1
+Bim26 LO LS i=1.5811388300841899e-07*v(awm26)*v(nwm26)+1e-09*v(afm26)*v(nfm26)
+Vegm26 egm26 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm26 gnm26 CAP v=8.811030196594675e-06*v(egm26)
+Bxm27 xm27 0 v=v(LD)-min(v(LD),v(VSS))
+Bym27 ym27 0 v=abs(v(LD)-v(VSS))
+Bzm27 zm27 0 v=min(v(LD),v(VSS))-v(VSS)
+awm27 %v(xm27) %v(ym27) %v(zm27) %v(awm27) tabwn_w3u_l0_25u_ng1_m1
+Vnwm27 nwm27 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm27 %v(xm27) %v(ym27) %v(zm27) %v(afm27) tabfn_w3u_l0_25u_ng1_m1
+Bim27 LD VSS i=1.5811388300841899e-07*v(awm27)*v(nwm27)+1e-09*v(afm27)*v(nfm27)
+Vegm27 egm27 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm27 gnm27 LD v=8.483387118096967e-05*v(egm27)
+Bxm28 xm28 0 v=v(LD)-min(v(LO),v(VSS))
+Bym28 ym28 0 v=abs(v(LO)-v(VSS))
+Bzm28 zm28 0 v=min(v(LO),v(VSS))-v(VSS)
+awm28 %v(xm28) %v(ym28) %v(zm28) %v(awm28) tabwn_w3u_l0_25u_ng1_m1
+Vnwm28 nwm28 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm28 %v(xm28) %v(ym28) %v(zm28) %v(afm28) tabfn_w3u_l0_25u_ng1_m1
+Bim28 LO VSS i=1.5811388300841899e-07*v(awm28)*v(nwm28)+1e-09*v(afm28)*v(nfm28)
+Vegm28 egm28 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm28 gnm28 LD v=8.483387118096967e-05*v(egm28)
+Bxm29 xm29 0 v=v(ENB)-min(v(LO),v(VSS))
+Bym29 ym29 0 v=abs(v(LO)-v(VSS))
+Bzm29 zm29 0 v=min(v(LO),v(VSS))-v(VSS)
+awm29 %v(xm29) %v(ym29) %v(zm29) %v(awm29) tabwn_w0_5u_l0_13u_ng1_m1
+Vnwm29 nwm29 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm29 %v(xm29) %v(ym29) %v(zm29) %v(afm29) tabfn_w0_5u_l0_13u_ng1_m1
+Bim29 LO VSS i=1.5811388300841899e-07*v(awm29)*v(nwm29)+1e-09*v(afm29)*v(nfm29)
+Vegm29 egm29 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm29 gnm29 ENB v=0.0002881663321677005*v(egm29)
+Bxm30 xm30 0 v=v(ENB)-min(v(LD),v(VSS))
+Bym30 ym30 0 v=abs(v(LD)-v(VSS))
+Bzm30 zm30 0 v=min(v(LD),v(VSS))-v(VSS)
+awm30 %v(xm30) %v(ym30) %v(zm30) %v(awm30) tabwn_w0_5u_l0_13u_ng1_m1
+Vnwm30 nwm30 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm30 %v(xm30) %v(ym30) %v(zm30) %v(afm30) tabfn_w0_5u_l0_13u_ng1_m1
+Bim30 LD VSS i=1.5811388300841899e-07*v(awm30)*v(nwm30)+1e-09*v(afm30)*v(nfm30)
+Vegm30 egm30 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm30 gnm30 ENB v=0.0002881663321677005*v(egm30)
+Bxm31 xm31 0 v=v(LO)-min(v(LB),v(VSS))
+Bym31 ym31 0 v=abs(v(LB)-v(VSS))
+Bzm31 zm31 0 v=min(v(LB),v(VSS))-v(VSS)
+awm31 %v(xm31) %v(ym31) %v(zm31) %v(awm31) tabwn_w2u_l0_13u_ng1_m1
+Vnwm31 nwm31 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm31 %v(xm31) %v(ym31) %v(zm31) %v(afm31) tabfn_w2u_l0_13u_ng1_m1
+Bim31 LB VSS i=1.5811388300841899e-07*v(awm31)*v(nwm31)+1e-09*v(afm31)*v(nfm31)
+Vegm31 egm31 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm31 gnm31 LO v=0.00014408316608372092*v(egm31)
+Bxm32 xm32 0 v=max(v(LB),v(VDD))-v(LO)
+Bym32 ym32 0 v=abs(v(LB)-v(VDD))
+Bzm32 zm32 0 v=v(VDD)-max(v(LB),v(VDD))
+awm32 %v(xm32) %v(ym32) %v(zm32) %v(awm32) tabwp_w1u_l0_13u_ng1_m1
+Vnwm32 nwm32 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm32 %v(xm32) %v(ym32) %v(zm32) %v(afm32) tabfp_w1u_l0_13u_ng1_m1
+Bim32 LB VDD i=1.5811388300841899e-07*v(awm32)*v(nwm32)+1e-09*v(afm32)*v(nfm32)
+Vegm32 egm32 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm32 gnm32 LO v=4.537095149316177e-05*v(egm32)
+Bxm33 xm33 0 v=v(LB)-min(v(CMPL),v(VSS))
+Bym33 ym33 0 v=abs(v(CMPL)-v(VSS))
+Bzm33 zm33 0 v=min(v(CMPL),v(VSS))-v(VSS)
+awm33 %v(xm33) %v(ym33) %v(zm33) %v(awm33) tabwn_w1u_l0_13u_ng1_m1
+Vnwm33 nwm33 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm33 %v(xm33) %v(ym33) %v(zm33) %v(afm33) tabfn_w1u_l0_13u_ng1_m1
+Bim33 CMPL VSS i=1.5811388300841899e-07*v(awm33)*v(nwm33)+1e-09*v(afm33)*v(nfm33)
+Vegm33 egm33 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm33 gnm33 LB v=0.0002037643675851641*v(egm33)
+Bxm34 xm34 0 v=max(v(CMPL),v(VDD))-v(LB)
+Bym34 ym34 0 v=abs(v(CMPL)-v(VDD))
+Bzm34 zm34 0 v=v(VDD)-max(v(CMPL),v(VDD))
+awm34 %v(xm34) %v(ym34) %v(zm34) %v(awm34) tabwp_w2u_l0_13u_ng1_m1
+Vnwm34 nwm34 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm34 %v(xm34) %v(ym34) %v(zm34) %v(afm34) tabfp_w2u_l0_13u_ng1_m1
+Bim34 CMPL VDD i=1.5811388300841899e-07*v(awm34)*v(nwm34)+1e-09*v(afm34)*v(nfm34)
+Vegm34 egm34 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm34 gnm34 LB v=3.208210746966764e-05*v(egm34)
+Bxm35 xm35 0 v=max(v(SN),v(VDD))-v(CMPL)
+Bym35 ym35 0 v=abs(v(SN)-v(VDD))
+Bzm35 zm35 0 v=v(VDD)-max(v(SN),v(VDD))
+awm35 %v(xm35) %v(ym35) %v(zm35) %v(awm35) tabwp_w2u_l0_13u_ng1_m1
+Vnwm35 nwm35 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm35 %v(xm35) %v(ym35) %v(zm35) %v(afm35) tabfp_w2u_l0_13u_ng1_m1
+Bim35 SN VDD i=1.5811388300841899e-07*v(awm35)*v(nwm35)+1e-09*v(afm35)*v(nfm35)
+Vegm35 egm35 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm35 gnm35 CMPL v=3.208210746966764e-05*v(egm35)
+Bxm36 xm36 0 v=max(v(SN),v(VDD))-v(EN)
+Bym36 ym36 0 v=abs(v(SN)-v(VDD))
+Bzm36 zm36 0 v=v(VDD)-max(v(SN),v(VDD))
+awm36 %v(xm36) %v(ym36) %v(zm36) %v(awm36) tabwp_w2u_l0_13u_ng1_m1
+Vnwm36 nwm36 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm36 %v(xm36) %v(ym36) %v(zm36) %v(afm36) tabfp_w2u_l0_13u_ng1_m1
+Bim36 SN VDD i=1.5811388300841899e-07*v(awm36)*v(nwm36)+1e-09*v(afm36)*v(nfm36)
+Vegm36 egm36 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm36 gnm36 EN v=3.208210746966764e-05*v(egm36)
+Bxm37 xm37 0 v=v(CMPL)-min(v(SN),v(sn_mid))
+Bym37 ym37 0 v=abs(v(SN)-v(sn_mid))
+Bzm37 zm37 0 v=min(v(SN),v(sn_mid))-v(VSS)
+awm37 %v(xm37) %v(ym37) %v(zm37) %v(awm37) tabwn_w2u_l0_13u_ng1_m1
+Vnwm37 nwm37 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm37 %v(xm37) %v(ym37) %v(zm37) %v(afm37) tabfn_w2u_l0_13u_ng1_m1
+Bim37 SN sn_mid i=1.5811388300841899e-07*v(awm37)*v(nwm37)+1e-09*v(afm37)*v(nfm37)
+Vegm37 egm37 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm37 gnm37 CMPL v=0.00014408316608372092*v(egm37)
+Bxm38 xm38 0 v=v(EN)-min(v(sn_mid),v(VSS))
+Bym38 ym38 0 v=abs(v(sn_mid)-v(VSS))
+Bzm38 zm38 0 v=min(v(sn_mid),v(VSS))-v(VSS)
+awm38 %v(xm38) %v(ym38) %v(zm38) %v(awm38) tabwn_w2u_l0_13u_ng1_m1
+Vnwm38 nwm38 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm38 %v(xm38) %v(ym38) %v(zm38) %v(afm38) tabfn_w2u_l0_13u_ng1_m1
+Bim38 sn_mid VSS i=1.5811388300841899e-07*v(awm38)*v(nwm38)+1e-09*v(afm38)*v(nfm38)
+Vegm38 egm38 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm38 gnm38 EN v=0.00014408316608372092*v(egm38)
+Bxm39 xm39 0 v=max(v(RN),v(VDD))-v(CMPH)
+Bym39 ym39 0 v=abs(v(RN)-v(VDD))
+Bzm39 zm39 0 v=v(VDD)-max(v(RN),v(VDD))
+awm39 %v(xm39) %v(ym39) %v(zm39) %v(awm39) tabwp_w2u_l0_13u_ng1_m1
+Vnwm39 nwm39 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm39 %v(xm39) %v(ym39) %v(zm39) %v(afm39) tabfp_w2u_l0_13u_ng1_m1
+Bim39 RN VDD i=1.5811388300841899e-07*v(awm39)*v(nwm39)+1e-09*v(afm39)*v(nfm39)
+Vegm39 egm39 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm39 gnm39 CMPH v=3.208210746966764e-05*v(egm39)
+Bxm40 xm40 0 v=max(v(RN),v(VDD))-v(EN)
+Bym40 ym40 0 v=abs(v(RN)-v(VDD))
+Bzm40 zm40 0 v=v(VDD)-max(v(RN),v(VDD))
+awm40 %v(xm40) %v(ym40) %v(zm40) %v(awm40) tabwp_w2u_l0_13u_ng1_m1
+Vnwm40 nwm40 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm40 %v(xm40) %v(ym40) %v(zm40) %v(afm40) tabfp_w2u_l0_13u_ng1_m1
+Bim40 RN VDD i=1.5811388300841899e-07*v(awm40)*v(nwm40)+1e-09*v(afm40)*v(nfm40)
+Vegm40 egm40 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm40 gnm40 EN v=3.208210746966764e-05*v(egm40)
+Bxm41 xm41 0 v=v(CMPH)-min(v(RN),v(rn_mid))
+Bym41 ym41 0 v=abs(v(RN)-v(rn_mid))
+Bzm41 zm41 0 v=min(v(RN),v(rn_mid))-v(VSS)
+awm41 %v(xm41) %v(ym41) %v(zm41) %v(awm41) tabwn_w2u_l0_13u_ng1_m1
+Vnwm41 nwm41 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm41 %v(xm41) %v(ym41) %v(zm41) %v(afm41) tabfn_w2u_l0_13u_ng1_m1
+Bim41 RN rn_mid i=1.5811388300841899e-07*v(awm41)*v(nwm41)+1e-09*v(afm41)*v(nfm41)
+Vegm41 egm41 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm41 gnm41 CMPH v=0.00014408316608372092*v(egm41)
+Bxm42 xm42 0 v=v(EN)-min(v(rn_mid),v(VSS))
+Bym42 ym42 0 v=abs(v(rn_mid)-v(VSS))
+Bzm42 zm42 0 v=min(v(rn_mid),v(VSS))-v(VSS)
+awm42 %v(xm42) %v(ym42) %v(zm42) %v(awm42) tabwn_w2u_l0_13u_ng1_m1
+Vnwm42 nwm42 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm42 %v(xm42) %v(ym42) %v(zm42) %v(afm42) tabfn_w2u_l0_13u_ng1_m1
+Bim42 rn_mid VSS i=1.5811388300841899e-07*v(awm42)*v(nwm42)+1e-09*v(afm42)*v(nfm42)
+Vegm42 egm42 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm42 gnm42 EN v=0.00014408316608372092*v(egm42)
+Bxm43 xm43 0 v=max(v(CHG),v(VDD))-v(SN)
+Bym43 ym43 0 v=abs(v(CHG)-v(VDD))
+Bzm43 zm43 0 v=v(VDD)-max(v(CHG),v(VDD))
+awm43 %v(xm43) %v(ym43) %v(zm43) %v(awm43) tabwp_w2u_l0_13u_ng1_m1
+Vnwm43 nwm43 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm43 %v(xm43) %v(ym43) %v(zm43) %v(afm43) tabfp_w2u_l0_13u_ng1_m1
+Bim43 CHG VDD i=1.5811388300841899e-07*v(awm43)*v(nwm43)+1e-09*v(afm43)*v(nfm43)
+Vegm43 egm43 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm43 gnm43 SN v=3.208210746966764e-05*v(egm43)
+Bxm44 xm44 0 v=max(v(CHG),v(VDD))-v(CHGB)
+Bym44 ym44 0 v=abs(v(CHG)-v(VDD))
+Bzm44 zm44 0 v=v(VDD)-max(v(CHG),v(VDD))
+awm44 %v(xm44) %v(ym44) %v(zm44) %v(awm44) tabwp_w2u_l0_13u_ng1_m1
+Vnwm44 nwm44 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm44 %v(xm44) %v(ym44) %v(zm44) %v(afm44) tabfp_w2u_l0_13u_ng1_m1
+Bim44 CHG VDD i=1.5811388300841899e-07*v(awm44)*v(nwm44)+1e-09*v(afm44)*v(nfm44)
+Vegm44 egm44 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm44 gnm44 CHGB v=3.208210746966764e-05*v(egm44)
+Bxm45 xm45 0 v=v(SN)-min(v(CHG),v(q_mid))
+Bym45 ym45 0 v=abs(v(CHG)-v(q_mid))
+Bzm45 zm45 0 v=min(v(CHG),v(q_mid))-v(VSS)
+awm45 %v(xm45) %v(ym45) %v(zm45) %v(awm45) tabwn_w2u_l0_13u_ng1_m1
+Vnwm45 nwm45 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm45 %v(xm45) %v(ym45) %v(zm45) %v(afm45) tabfn_w2u_l0_13u_ng1_m1
+Bim45 CHG q_mid i=1.5811388300841899e-07*v(awm45)*v(nwm45)+1e-09*v(afm45)*v(nfm45)
+Vegm45 egm45 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm45 gnm45 SN v=0.00014408316608372092*v(egm45)
+Bxm46 xm46 0 v=v(CHGB)-min(v(q_mid),v(VSS))
+Bym46 ym46 0 v=abs(v(q_mid)-v(VSS))
+Bzm46 zm46 0 v=min(v(q_mid),v(VSS))-v(VSS)
+awm46 %v(xm46) %v(ym46) %v(zm46) %v(awm46) tabwn_w2u_l0_13u_ng1_m1
+Vnwm46 nwm46 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm46 %v(xm46) %v(ym46) %v(zm46) %v(afm46) tabfn_w2u_l0_13u_ng1_m1
+Bim46 q_mid VSS i=1.5811388300841899e-07*v(awm46)*v(nwm46)+1e-09*v(afm46)*v(nfm46)
+Vegm46 egm46 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm46 gnm46 CHGB v=0.00014408316608372092*v(egm46)
+Bxm47 xm47 0 v=max(v(CHGB),v(VDD))-v(RN)
+Bym47 ym47 0 v=abs(v(CHGB)-v(VDD))
+Bzm47 zm47 0 v=v(VDD)-max(v(CHGB),v(VDD))
+awm47 %v(xm47) %v(ym47) %v(zm47) %v(awm47) tabwp_w2u_l0_13u_ng1_m1
+Vnwm47 nwm47 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm47 %v(xm47) %v(ym47) %v(zm47) %v(afm47) tabfp_w2u_l0_13u_ng1_m1
+Bim47 CHGB VDD i=1.5811388300841899e-07*v(awm47)*v(nwm47)+1e-09*v(afm47)*v(nfm47)
+Vegm47 egm47 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm47 gnm47 RN v=3.208210746966764e-05*v(egm47)
+Bxm48 xm48 0 v=max(v(CHGB),v(VDD))-v(CHG)
+Bym48 ym48 0 v=abs(v(CHGB)-v(VDD))
+Bzm48 zm48 0 v=v(VDD)-max(v(CHGB),v(VDD))
+awm48 %v(xm48) %v(ym48) %v(zm48) %v(awm48) tabwp_w2u_l0_13u_ng1_m1
+Vnwm48 nwm48 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm48 %v(xm48) %v(ym48) %v(zm48) %v(afm48) tabfp_w2u_l0_13u_ng1_m1
+Bim48 CHGB VDD i=1.5811388300841899e-07*v(awm48)*v(nwm48)+1e-09*v(afm48)*v(nfm48)
+Vegm48 egm48 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm48 gnm48 CHG v=3.208210746966764e-05*v(egm48)
+Bxm49 xm49 0 v=max(v(CHGB),v(VDD))-v(EN)
+Bym49 ym49 0 v=abs(v(CHGB)-v(VDD))
+Bzm49 zm49 0 v=v(VDD)-max(v(CHGB),v(VDD))
+awm49 %v(xm49) %v(ym49) %v(zm49) %v(awm49) tabwp_w2u_l0_13u_ng1_m1
+Vnwm49 nwm49 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm49 %v(xm49) %v(ym49) %v(zm49) %v(afm49) tabfp_w2u_l0_13u_ng1_m1
+Bim49 CHGB VDD i=1.5811388300841899e-07*v(awm49)*v(nwm49)+1e-09*v(afm49)*v(nfm49)
+Vegm49 egm49 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm49 gnm49 EN v=3.208210746966764e-05*v(egm49)
+Bxm50 xm50 0 v=v(RN)-min(v(CHGB),v(QB1))
+Bym50 ym50 0 v=abs(v(CHGB)-v(QB1))
+Bzm50 zm50 0 v=min(v(CHGB),v(QB1))-v(VSS)
+awm50 %v(xm50) %v(ym50) %v(zm50) %v(awm50) tabwn_w3u_l0_13u_ng1_m1
+Vnwm50 nwm50 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm50 %v(xm50) %v(ym50) %v(zm50) %v(afm50) tabfn_w3u_l0_13u_ng1_m1
+Bim50 CHGB QB1 i=1.5811388300841899e-07*v(awm50)*v(nwm50)+1e-09*v(afm50)*v(nfm50)
+Vegm50 egm50 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm50 gnm50 RN v=0.00011764341247658614*v(egm50)
+Bxm51 xm51 0 v=v(CHG)-min(v(QB1),v(QB2))
+Bym51 ym51 0 v=abs(v(QB1)-v(QB2))
+Bzm51 zm51 0 v=min(v(QB1),v(QB2))-v(VSS)
+awm51 %v(xm51) %v(ym51) %v(zm51) %v(awm51) tabwn_w3u_l0_13u_ng1_m1
+Vnwm51 nwm51 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm51 %v(xm51) %v(ym51) %v(zm51) %v(afm51) tabfn_w3u_l0_13u_ng1_m1
+Bim51 QB1 QB2 i=1.5811388300841899e-07*v(awm51)*v(nwm51)+1e-09*v(afm51)*v(nfm51)
+Vegm51 egm51 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm51 gnm51 CHG v=0.00011764341247658614*v(egm51)
+Bxm52 xm52 0 v=v(EN)-min(v(QB2),v(VSS))
+Bym52 ym52 0 v=abs(v(QB2)-v(VSS))
+Bzm52 zm52 0 v=min(v(QB2),v(VSS))-v(VSS)
+awm52 %v(xm52) %v(ym52) %v(zm52) %v(awm52) tabwn_w3u_l0_13u_ng1_m1
+Vnwm52 nwm52 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm52 %v(xm52) %v(ym52) %v(zm52) %v(afm52) tabfn_w3u_l0_13u_ng1_m1
+Bim52 QB2 VSS i=1.5811388300841899e-07*v(awm52)*v(nwm52)+1e-09*v(afm52)*v(nfm52)
+Vegm52 egm52 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm52 gnm52 EN v=0.00011764341247658614*v(egm52)
+Bxm53 xm53 0 v=v(CHG)-min(v(DB),v(VSS))
+Bym53 ym53 0 v=abs(v(DB)-v(VSS))
+Bzm53 zm53 0 v=min(v(DB),v(VSS))-v(VSS)
+awm53 %v(xm53) %v(ym53) %v(zm53) %v(awm53) tabwn_w2u_l0_13u_ng1_m1
+Vnwm53 nwm53 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm53 %v(xm53) %v(ym53) %v(zm53) %v(afm53) tabfn_w2u_l0_13u_ng1_m1
+Bim53 DB VSS i=1.5811388300841899e-07*v(awm53)*v(nwm53)+1e-09*v(afm53)*v(nfm53)
+Vegm53 egm53 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm53 gnm53 CHG v=0.00014408316608372092*v(egm53)
+Bxm54 xm54 0 v=max(v(DB),v(VDD))-v(CHG)
+Bym54 ym54 0 v=abs(v(DB)-v(VDD))
+Bzm54 zm54 0 v=v(VDD)-max(v(DB),v(VDD))
+awm54 %v(xm54) %v(ym54) %v(zm54) %v(awm54) tabwp_w4u_l0_13u_ng1_m1
+Vnwm54 nwm54 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm54 %v(xm54) %v(ym54) %v(zm54) %v(afm54) tabfp_w4u_l0_13u_ng1_m1
+Bim54 DB VDD i=1.5811388300841899e-07*v(awm54)*v(nwm54)+1e-09*v(afm54)*v(nfm54)
+Vegm54 egm54 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm54 gnm54 CHG v=2.26854757465666e-05*v(egm54)
+Bxm55 xm55 0 v=v(DB)-min(v(DRV),v(VSS))
+Bym55 ym55 0 v=abs(v(DRV)-v(VSS))
+Bzm55 zm55 0 v=min(v(DRV),v(VSS))-v(VSS)
+awm55 %v(xm55) %v(ym55) %v(zm55) %v(awm55) tabwn_w6u_l0_13u_ng1_m1
+Vnwm55 nwm55 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm55 %v(xm55) %v(ym55) %v(zm55) %v(afm55) tabfn_w6u_l0_13u_ng1_m1
+Bim55 DRV VSS i=1.5811388300841899e-07*v(awm55)*v(nwm55)+1e-09*v(afm55)*v(nfm55)
+Vegm55 egm55 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm55 gnm55 DB v=8.318645472411916e-05*v(egm55)
+Bxm56 xm56 0 v=max(v(DRV),v(VDD))-v(DB)
+Bym56 ym56 0 v=abs(v(DRV)-v(VDD))
+Bzm56 zm56 0 v=v(VDD)-max(v(DRV),v(VDD))
+awm56 %v(xm56) %v(ym56) %v(zm56) %v(awm56) tabwp_w12u_l0_13u_ng1_m1
+Vnwm56 nwm56 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm56 %v(xm56) %v(ym56) %v(zm56) %v(afm56) tabfp_w12u_l0_13u_ng1_m1
+Bim56 DRV VDD i=1.5811388300841899e-07*v(awm56)*v(nwm56)+1e-09*v(afm56)*v(nfm56)
+Vegm56 egm56 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm56 gnm56 DB v=1.3097465528978142e-05*v(egm56)
+Bxm57 xm57 0 v=v(CHG)-min(v(OB),v(VSS))
+Bym57 ym57 0 v=abs(v(OB)-v(VSS))
+Bzm57 zm57 0 v=min(v(OB),v(VSS))-v(VSS)
+awm57 %v(xm57) %v(ym57) %v(zm57) %v(awm57) tabwn_w1u_l0_13u_ng1_m1
+Vnwm57 nwm57 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm57 %v(xm57) %v(ym57) %v(zm57) %v(afm57) tabfn_w1u_l0_13u_ng1_m1
+Bim57 OB VSS i=1.5811388300841899e-07*v(awm57)*v(nwm57)+1e-09*v(afm57)*v(nfm57)
+Vegm57 egm57 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm57 gnm57 CHG v=0.0002037643675851641*v(egm57)
+Bxm58 xm58 0 v=max(v(OB),v(VDD))-v(CHG)
+Bym58 ym58 0 v=abs(v(OB)-v(VDD))
+Bzm58 zm58 0 v=v(VDD)-max(v(OB),v(VDD))
+awm58 %v(xm58) %v(ym58) %v(zm58) %v(awm58) tabwp_w2u_l0_13u_ng1_m1
+Vnwm58 nwm58 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm58 %v(xm58) %v(ym58) %v(zm58) %v(afm58) tabfp_w2u_l0_13u_ng1_m1
+Bim58 OB VDD i=1.5811388300841899e-07*v(awm58)*v(nwm58)+1e-09*v(afm58)*v(nfm58)
+Vegm58 egm58 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm58 gnm58 CHG v=3.208210746966764e-05*v(egm58)
+Bxm59 xm59 0 v=v(OB)-min(v(CLK_OUT),v(VSS))
+Bym59 ym59 0 v=abs(v(CLK_OUT)-v(VSS))
+Bzm59 zm59 0 v=min(v(CLK_OUT),v(VSS))-v(VSS)
+awm59 %v(xm59) %v(ym59) %v(zm59) %v(awm59) tabwn_w3u_l0_13u_ng1_m1
+Vnwm59 nwm59 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm59 %v(xm59) %v(ym59) %v(zm59) %v(afm59) tabfn_w3u_l0_13u_ng1_m1
+Bim59 CLK_OUT VSS i=1.5811388300841899e-07*v(awm59)*v(nwm59)+1e-09*v(afm59)*v(nfm59)
+Vegm59 egm59 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm59 gnm59 OB v=0.00011764341247658614*v(egm59)
+Bxm60 xm60 0 v=max(v(CLK_OUT),v(VDD))-v(OB)
+Bym60 ym60 0 v=abs(v(CLK_OUT)-v(VDD))
+Bzm60 zm60 0 v=v(VDD)-max(v(CLK_OUT),v(VDD))
+awm60 %v(xm60) %v(ym60) %v(zm60) %v(awm60) tabwp_w6u_l0_13u_ng1_m1
+Vnwm60 nwm60 0 dc 0 trrandom(2 2e-11 0 1 0)
+afm60 %v(xm60) %v(ym60) %v(zm60) %v(afm60) tabfp_w6u_l0_13u_ng1_m1
+Bim60 CLK_OUT VDD i=1.5811388300841899e-07*v(awm60)*v(nwm60)+1e-09*v(afm60)*v(nfm60)
+Vegm60 egm60 0 dc 0 trrandom(2 2e-11 0 1 0)
+Bgm60 gnm60 OB v=1.8522613383794474e-05*v(egm60)
+Bexmin_0_0 xmin_0_0 0 v=min(min(v(xm0),v(xm1)),min(v(xm2),v(xm3)))
+Bexmin_0_1 xmin_0_1 0 v=min(min(v(xm4),v(xm5)),min(v(xm6),v(xm7)))
+Bexmin_0_2 xmin_0_2 0 v=min(min(v(xm8),v(xm9)),min(v(xm10),v(xm11)))
+Bexmin_0_3 xmin_0_3 0 v=min(min(v(xm12),v(xm13)),min(v(xm14),v(xm15)))
+Bexmin_0_4 xmin_0_4 0 v=min(min(v(xm16),v(xm17)),min(v(xm18),v(xm19)))
+Bexmin_0_5 xmin_0_5 0 v=min(min(v(xm20),v(xm21)),min(v(xm22),v(xm23)))
+Bexmin_0_6 xmin_0_6 0 v=min(min(v(xm24),v(xm25)),min(v(xm26),v(xm27)))
+Bexmin_0_7 xmin_0_7 0 v=min(min(v(xm28),v(xm29)),min(v(xm30),v(xm31)))
+Bexmin_0_8 xmin_0_8 0 v=min(min(v(xm32),v(xm33)),min(v(xm34),v(xm35)))
+Bexmin_0_9 xmin_0_9 0 v=min(min(v(xm36),v(xm37)),min(v(xm38),v(xm39)))
+Bexmin_0_10 xmin_0_10 0 v=min(min(v(xm40),v(xm41)),min(v(xm42),v(xm43)))
+Bexmin_0_11 xmin_0_11 0 v=min(min(v(xm44),v(xm45)),min(v(xm46),v(xm47)))
+Bexmin_0_12 xmin_0_12 0 v=min(min(v(xm48),v(xm49)),min(v(xm50),v(xm51)))
+Bexmin_0_13 xmin_0_13 0 v=min(min(v(xm52),v(xm53)),min(v(xm54),v(xm55)))
+Bexmin_0_14 xmin_0_14 0 v=min(min(v(xm56),v(xm57)),min(v(xm58),v(xm59)))
+Bexmin_1_0 xmin_1_0 0 v=min(min(v(xmin_0_0),v(xmin_0_1)),min(v(xmin_0_2),v(xmin_0_3)))
+Bexmin_1_1 xmin_1_1 0 v=min(min(v(xmin_0_4),v(xmin_0_5)),min(v(xmin_0_6),v(xmin_0_7)))
+Bexmin_1_2 xmin_1_2 0 v=min(min(v(xmin_0_8),v(xmin_0_9)),min(v(xmin_0_10),v(xmin_0_11)))
+Bexmin_1_3 xmin_1_3 0 v=min(min(v(xmin_0_12),v(xmin_0_13)),min(v(xmin_0_14),v(xm60)))
+Bexmin xmin 0 v=min(min(v(xmin_1_0),v(xmin_1_1)),min(v(xmin_1_2),v(xmin_1_3)))
+Bexmax_0_0 xmax_0_0 0 v=max(max(v(xm0),v(xm1)),max(v(xm2),v(xm3)))
+Bexmax_0_1 xmax_0_1 0 v=max(max(v(xm4),v(xm5)),max(v(xm6),v(xm7)))
+Bexmax_0_2 xmax_0_2 0 v=max(max(v(xm8),v(xm9)),max(v(xm10),v(xm11)))
+Bexmax_0_3 xmax_0_3 0 v=max(max(v(xm12),v(xm13)),max(v(xm14),v(xm15)))
+Bexmax_0_4 xmax_0_4 0 v=max(max(v(xm16),v(xm17)),max(v(xm18),v(xm19)))
+Bexmax_0_5 xmax_0_5 0 v=max(max(v(xm20),v(xm21)),max(v(xm22),v(xm23)))
+Bexmax_0_6 xmax_0_6 0 v=max(max(v(xm24),v(xm25)),max(v(xm26),v(xm27)))
+Bexmax_0_7 xmax_0_7 0 v=max(max(v(xm28),v(xm29)),max(v(xm30),v(xm31)))
+Bexmax_0_8 xmax_0_8 0 v=max(max(v(xm32),v(xm33)),max(v(xm34),v(xm35)))
+Bexmax_0_9 xmax_0_9 0 v=max(max(v(xm36),v(xm37)),max(v(xm38),v(xm39)))
+Bexmax_0_10 xmax_0_10 0 v=max(max(v(xm40),v(xm41)),max(v(xm42),v(xm43)))
+Bexmax_0_11 xmax_0_11 0 v=max(max(v(xm44),v(xm45)),max(v(xm46),v(xm47)))
+Bexmax_0_12 xmax_0_12 0 v=max(max(v(xm48),v(xm49)),max(v(xm50),v(xm51)))
+Bexmax_0_13 xmax_0_13 0 v=max(max(v(xm52),v(xm53)),max(v(xm54),v(xm55)))
+Bexmax_0_14 xmax_0_14 0 v=max(max(v(xm56),v(xm57)),max(v(xm58),v(xm59)))
+Bexmax_1_0 xmax_1_0 0 v=max(max(v(xmax_0_0),v(xmax_0_1)),max(v(xmax_0_2),v(xmax_0_3)))
+Bexmax_1_1 xmax_1_1 0 v=max(max(v(xmax_0_4),v(xmax_0_5)),max(v(xmax_0_6),v(xmax_0_7)))
+Bexmax_1_2 xmax_1_2 0 v=max(max(v(xmax_0_8),v(xmax_0_9)),max(v(xmax_0_10),v(xmax_0_11)))
+Bexmax_1_3 xmax_1_3 0 v=max(max(v(xmax_0_12),v(xmax_0_13)),max(v(xmax_0_14),v(xm60)))
+Bexmax xmax 0 v=max(max(v(xmax_1_0),v(xmax_1_1)),max(v(xmax_1_2),v(xmax_1_3)))
+Beymin_0_0 ymin_0_0 0 v=min(min(v(ym0),v(ym1)),min(v(ym2),v(ym3)))
+Beymin_0_1 ymin_0_1 0 v=min(min(v(ym4),v(ym5)),min(v(ym6),v(ym7)))
+Beymin_0_2 ymin_0_2 0 v=min(min(v(ym8),v(ym9)),min(v(ym10),v(ym11)))
+Beymin_0_3 ymin_0_3 0 v=min(min(v(ym12),v(ym13)),min(v(ym14),v(ym15)))
+Beymin_0_4 ymin_0_4 0 v=min(min(v(ym16),v(ym17)),min(v(ym18),v(ym19)))
+Beymin_0_5 ymin_0_5 0 v=min(min(v(ym20),v(ym21)),min(v(ym22),v(ym23)))
+Beymin_0_6 ymin_0_6 0 v=min(min(v(ym24),v(ym25)),min(v(ym26),v(ym27)))
+Beymin_0_7 ymin_0_7 0 v=min(min(v(ym28),v(ym29)),min(v(ym30),v(ym31)))
+Beymin_0_8 ymin_0_8 0 v=min(min(v(ym32),v(ym33)),min(v(ym34),v(ym35)))
+Beymin_0_9 ymin_0_9 0 v=min(min(v(ym36),v(ym37)),min(v(ym38),v(ym39)))
+Beymin_0_10 ymin_0_10 0 v=min(min(v(ym40),v(ym41)),min(v(ym42),v(ym43)))
+Beymin_0_11 ymin_0_11 0 v=min(min(v(ym44),v(ym45)),min(v(ym46),v(ym47)))
+Beymin_0_12 ymin_0_12 0 v=min(min(v(ym48),v(ym49)),min(v(ym50),v(ym51)))
+Beymin_0_13 ymin_0_13 0 v=min(min(v(ym52),v(ym53)),min(v(ym54),v(ym55)))
+Beymin_0_14 ymin_0_14 0 v=min(min(v(ym56),v(ym57)),min(v(ym58),v(ym59)))
+Beymin_1_0 ymin_1_0 0 v=min(min(v(ymin_0_0),v(ymin_0_1)),min(v(ymin_0_2),v(ymin_0_3)))
+Beymin_1_1 ymin_1_1 0 v=min(min(v(ymin_0_4),v(ymin_0_5)),min(v(ymin_0_6),v(ymin_0_7)))
+Beymin_1_2 ymin_1_2 0 v=min(min(v(ymin_0_8),v(ymin_0_9)),min(v(ymin_0_10),v(ymin_0_11)))
+Beymin_1_3 ymin_1_3 0 v=min(min(v(ymin_0_12),v(ymin_0_13)),min(v(ymin_0_14),v(ym60)))
+Beymin ymin 0 v=min(min(v(ymin_1_0),v(ymin_1_1)),min(v(ymin_1_2),v(ymin_1_3)))
+Beymax_0_0 ymax_0_0 0 v=max(max(v(ym0),v(ym1)),max(v(ym2),v(ym3)))
+Beymax_0_1 ymax_0_1 0 v=max(max(v(ym4),v(ym5)),max(v(ym6),v(ym7)))
+Beymax_0_2 ymax_0_2 0 v=max(max(v(ym8),v(ym9)),max(v(ym10),v(ym11)))
+Beymax_0_3 ymax_0_3 0 v=max(max(v(ym12),v(ym13)),max(v(ym14),v(ym15)))
+Beymax_0_4 ymax_0_4 0 v=max(max(v(ym16),v(ym17)),max(v(ym18),v(ym19)))
+Beymax_0_5 ymax_0_5 0 v=max(max(v(ym20),v(ym21)),max(v(ym22),v(ym23)))
+Beymax_0_6 ymax_0_6 0 v=max(max(v(ym24),v(ym25)),max(v(ym26),v(ym27)))
+Beymax_0_7 ymax_0_7 0 v=max(max(v(ym28),v(ym29)),max(v(ym30),v(ym31)))
+Beymax_0_8 ymax_0_8 0 v=max(max(v(ym32),v(ym33)),max(v(ym34),v(ym35)))
+Beymax_0_9 ymax_0_9 0 v=max(max(v(ym36),v(ym37)),max(v(ym38),v(ym39)))
+Beymax_0_10 ymax_0_10 0 v=max(max(v(ym40),v(ym41)),max(v(ym42),v(ym43)))
+Beymax_0_11 ymax_0_11 0 v=max(max(v(ym44),v(ym45)),max(v(ym46),v(ym47)))
+Beymax_0_12 ymax_0_12 0 v=max(max(v(ym48),v(ym49)),max(v(ym50),v(ym51)))
+Beymax_0_13 ymax_0_13 0 v=max(max(v(ym52),v(ym53)),max(v(ym54),v(ym55)))
+Beymax_0_14 ymax_0_14 0 v=max(max(v(ym56),v(ym57)),max(v(ym58),v(ym59)))
+Beymax_1_0 ymax_1_0 0 v=max(max(v(ymax_0_0),v(ymax_0_1)),max(v(ymax_0_2),v(ymax_0_3)))
+Beymax_1_1 ymax_1_1 0 v=max(max(v(ymax_0_4),v(ymax_0_5)),max(v(ymax_0_6),v(ymax_0_7)))
+Beymax_1_2 ymax_1_2 0 v=max(max(v(ymax_0_8),v(ymax_0_9)),max(v(ymax_0_10),v(ymax_0_11)))
+Beymax_1_3 ymax_1_3 0 v=max(max(v(ymax_0_12),v(ymax_0_13)),max(v(ymax_0_14),v(ym60)))
+Beymax ymax 0 v=max(max(v(ymax_1_0),v(ymax_1_1)),max(v(ymax_1_2),v(ymax_1_3)))
+Bezmin_0_0 zmin_0_0 0 v=min(min(v(zm0),v(zm1)),min(v(zm2),v(zm3)))
+Bezmin_0_1 zmin_0_1 0 v=min(min(v(zm4),v(zm5)),min(v(zm6),v(zm7)))
+Bezmin_0_2 zmin_0_2 0 v=min(min(v(zm8),v(zm9)),min(v(zm10),v(zm11)))
+Bezmin_0_3 zmin_0_3 0 v=min(min(v(zm12),v(zm13)),min(v(zm14),v(zm15)))
+Bezmin_0_4 zmin_0_4 0 v=min(min(v(zm16),v(zm17)),min(v(zm18),v(zm19)))
+Bezmin_0_5 zmin_0_5 0 v=min(min(v(zm20),v(zm21)),min(v(zm22),v(zm23)))
+Bezmin_0_6 zmin_0_6 0 v=min(min(v(zm24),v(zm25)),min(v(zm26),v(zm27)))
+Bezmin_0_7 zmin_0_7 0 v=min(min(v(zm28),v(zm29)),min(v(zm30),v(zm31)))
+Bezmin_0_8 zmin_0_8 0 v=min(min(v(zm32),v(zm33)),min(v(zm34),v(zm35)))
+Bezmin_0_9 zmin_0_9 0 v=min(min(v(zm36),v(zm37)),min(v(zm38),v(zm39)))
+Bezmin_0_10 zmin_0_10 0 v=min(min(v(zm40),v(zm41)),min(v(zm42),v(zm43)))
+Bezmin_0_11 zmin_0_11 0 v=min(min(v(zm44),v(zm45)),min(v(zm46),v(zm47)))
+Bezmin_0_12 zmin_0_12 0 v=min(min(v(zm48),v(zm49)),min(v(zm50),v(zm51)))
+Bezmin_0_13 zmin_0_13 0 v=min(min(v(zm52),v(zm53)),min(v(zm54),v(zm55)))
+Bezmin_0_14 zmin_0_14 0 v=min(min(v(zm56),v(zm57)),min(v(zm58),v(zm59)))
+Bezmin_1_0 zmin_1_0 0 v=min(min(v(zmin_0_0),v(zmin_0_1)),min(v(zmin_0_2),v(zmin_0_3)))
+Bezmin_1_1 zmin_1_1 0 v=min(min(v(zmin_0_4),v(zmin_0_5)),min(v(zmin_0_6),v(zmin_0_7)))
+Bezmin_1_2 zmin_1_2 0 v=min(min(v(zmin_0_8),v(zmin_0_9)),min(v(zmin_0_10),v(zmin_0_11)))
+Bezmin_1_3 zmin_1_3 0 v=min(min(v(zmin_0_12),v(zmin_0_13)),min(v(zmin_0_14),v(zm60)))
+Bezmin zmin 0 v=min(min(v(zmin_1_0),v(zmin_1_1)),min(v(zmin_1_2),v(zmin_1_3)))
+Bezmax_0_0 zmax_0_0 0 v=max(max(v(zm0),v(zm1)),max(v(zm2),v(zm3)))
+Bezmax_0_1 zmax_0_1 0 v=max(max(v(zm4),v(zm5)),max(v(zm6),v(zm7)))
+Bezmax_0_2 zmax_0_2 0 v=max(max(v(zm8),v(zm9)),max(v(zm10),v(zm11)))
+Bezmax_0_3 zmax_0_3 0 v=max(max(v(zm12),v(zm13)),max(v(zm14),v(zm15)))
+Bezmax_0_4 zmax_0_4 0 v=max(max(v(zm16),v(zm17)),max(v(zm18),v(zm19)))
+Bezmax_0_5 zmax_0_5 0 v=max(max(v(zm20),v(zm21)),max(v(zm22),v(zm23)))
+Bezmax_0_6 zmax_0_6 0 v=max(max(v(zm24),v(zm25)),max(v(zm26),v(zm27)))
+Bezmax_0_7 zmax_0_7 0 v=max(max(v(zm28),v(zm29)),max(v(zm30),v(zm31)))
+Bezmax_0_8 zmax_0_8 0 v=max(max(v(zm32),v(zm33)),max(v(zm34),v(zm35)))
+Bezmax_0_9 zmax_0_9 0 v=max(max(v(zm36),v(zm37)),max(v(zm38),v(zm39)))
+Bezmax_0_10 zmax_0_10 0 v=max(max(v(zm40),v(zm41)),max(v(zm42),v(zm43)))
+Bezmax_0_11 zmax_0_11 0 v=max(max(v(zm44),v(zm45)),max(v(zm46),v(zm47)))
+Bezmax_0_12 zmax_0_12 0 v=max(max(v(zm48),v(zm49)),max(v(zm50),v(zm51)))
+Bezmax_0_13 zmax_0_13 0 v=max(max(v(zm52),v(zm53)),max(v(zm54),v(zm55)))
+Bezmax_0_14 zmax_0_14 0 v=max(max(v(zm56),v(zm57)),max(v(zm58),v(zm59)))
+Bezmax_1_0 zmax_1_0 0 v=max(max(v(zmax_0_0),v(zmax_0_1)),max(v(zmax_0_2),v(zmax_0_3)))
+Bezmax_1_1 zmax_1_1 0 v=max(max(v(zmax_0_4),v(zmax_0_5)),max(v(zmax_0_6),v(zmax_0_7)))
+Bezmax_1_2 zmax_1_2 0 v=max(max(v(zmax_0_8),v(zmax_0_9)),max(v(zmax_0_10),v(zmax_0_11)))
+Bezmax_1_3 zmax_1_3 0 v=max(max(v(zmax_0_12),v(zmax_0_13)),max(v(zmax_0_14),v(zm60)))
+Bezmax zmax 0 v=max(max(v(zmax_1_0),v(zmax_1_1)),max(v(zmax_1_2),v(zmax_1_3)))
+aflk0 %v([nfm0 nfm1 nfm2 nfm3 nfm4 nfm5 nfm6 nfm7]) flk0
+.model flk0 filesource (file="flicker-7201-0.txt" amploffset=[0 0 0 0 0 0 0 0] amplscale=[1 1 1 1 1 1 1 1] timeoffset=0 timescale=1 timerelative=false amplstep=false)
+aflk1 %v([nfm8 nfm9 nfm10 nfm11 nfm12 nfm13 nfm14 nfm15]) flk1
+.model flk1 filesource (file="flicker-7201-1.txt" amploffset=[0 0 0 0 0 0 0 0] amplscale=[1 1 1 1 1 1 1 1] timeoffset=0 timescale=1 timerelative=false amplstep=false)
+aflk2 %v([nfm16 nfm17 nfm18 nfm19 nfm20 nfm21 nfm22 nfm23]) flk2
+.model flk2 filesource (file="flicker-7201-2.txt" amploffset=[0 0 0 0 0 0 0 0] amplscale=[1 1 1 1 1 1 1 1] timeoffset=0 timescale=1 timerelative=false amplstep=false)
+aflk3 %v([nfm24 nfm25 nfm26 nfm27 nfm28 nfm29 nfm30 nfm31]) flk3
+.model flk3 filesource (file="flicker-7201-3.txt" amploffset=[0 0 0 0 0 0 0 0] amplscale=[1 1 1 1 1 1 1 1] timeoffset=0 timescale=1 timerelative=false amplstep=false)
+aflk4 %v([nfm32 nfm33 nfm34 nfm35 nfm36 nfm37 nfm38 nfm39]) flk4
+.model flk4 filesource (file="flicker-7201-4.txt" amploffset=[0 0 0 0 0 0 0 0] amplscale=[1 1 1 1 1 1 1 1] timeoffset=0 timescale=1 timerelative=false amplstep=false)
+aflk5 %v([nfm40 nfm41 nfm42 nfm43 nfm44 nfm45 nfm46 nfm47]) flk5
+.model flk5 filesource (file="flicker-7201-5.txt" amploffset=[0 0 0 0 0 0 0 0] amplscale=[1 1 1 1 1 1 1 1] timeoffset=0 timescale=1 timerelative=false amplstep=false)
+aflk6 %v([nfm48 nfm49 nfm50 nfm51 nfm52 nfm53 nfm54 nfm55]) flk6
+.model flk6 filesource (file="flicker-7201-6.txt" amploffset=[0 0 0 0 0 0 0 0] amplscale=[1 1 1 1 1 1 1 1] timeoffset=0 timescale=1 timerelative=false amplstep=false)
+aflk7 %v([nfm56 nfm57 nfm58 nfm59 nfm60]) flk7
+.model flk7 filesource (file="flicker-7201-7.txt" amploffset=[0 0 0 0 0] amplscale=[1 1 1 1 1] timeoffset=0 timescale=1 timerelative=false amplstep=false)
+Vnrr0 nrr0 0 dc 0 trrandom(2 2e-11 0 1 0)
+Brr0 RSX VSS i=1.9953896638232773e-07*v(nrr0)
+Vnrr1 nrr1 0 dc 0 trrandom(2 2e-11 0 1 0)
+Brr1 RTOP VH i=7.093652531349305e-08*v(nrr1)
+Vnrr2 nrr2 0 dc 0 trrandom(2 2e-11 0 1 0)
+Brr2 VH VL i=7.093652531349305e-08*v(nrr2)
+Vnrr3 nrr3 0 dc 0 trrandom(2 2e-11 0 1 0)
+Brr3 VL VSS i=7.093652531349305e-08*v(nrr3)
+Vnrr4 nrr4 0 dc 0 trrandom(2 2e-11 0 1 0)
+Brr4 DRV CAP i=7.461889884883645e-08*v(nrr4)
+.ends
